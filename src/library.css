@@ -439,7 +439,7 @@ a.rl-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow
 .rl-tab:hover{background:var(--surface-2)}
 .rl-tab>a,.rl-tab.rl-tab-home,.rl-tab.rl-tab-compare{display:flex;align-items:center;gap:7px;height:100%;padding:0 12px;text-decoration:none;color:inherit!important;min-width:0}
 .rl-tab>a{padding-right:4px}
-.rl-tab b{font-weight:700;color:var(--text)}
+.rl-tab b{font-weight:700;color:var(--text);white-space:nowrap}
 .rl-tab>a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);max-width:140px}
 .rl-tab button{border:0;background:none;width:24px;height:24px;margin-right:5px;border-radius:6px;font-size:16px;line-height:1;color:var(--muted);flex:none}
 .rl-tab button:hover{background:var(--line);color:var(--text)}

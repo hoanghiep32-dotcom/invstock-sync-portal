@@ -1860,12 +1860,21 @@ function Markdown({ text }) {
       i++; blocks.push(<pre key={blocks.length}><code>{body.join('\n')}</code></pre>); continue
     }
     const h = /^(#{1,4})\s+(.*)$/.exec(line)
-    if (h) { const L = Math.min(h[1].length + 1, 5); blocks.push(React.createElement(`h${L}`, { key: blocks.length }, mdInline(h[2], blocks.length))); i++; continue }
+    // Tiêu đề là khóa module (financial_forensics) thì hiện tên tiếng Việt của module.
+    if (h) { const L = Math.min(h[1].length + 1, 5); const t = MODULES[h[2].trim()] || h[2]; blocks.push(React.createElement(`h${L}`, { key: blocks.length }, mdInline(t, blocks.length))); i++; continue }
     if (/^\s*([-*]|\d+\.)\s+/.test(line)) {
       const ordered = /^\s*\d+\./.test(line), items = []
       while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*]|\d+\.)\s+/, ''))
       const Tag = ordered ? 'ol' : 'ul'
       blocks.push(<Tag key={blocks.length}>{items.map((t, k) => <li key={k}>{mdInline(t, `${blocks.length}-${k}`)}</li>)}</Tag>); continue
+    }
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      const rows = []
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(lines[i++].trim().slice(1, -1).split('|').map(c => c.trim()))
+      const body = rows.filter(r => !r.every(c => /^:?-{2,}:?$/.test(c)))
+      const [head, ...rest] = body
+      blocks.push(<div className="rl-table-wrap" key={blocks.length}><table className="rl-table"><thead><tr>{head.map((c, k) => <th key={k}>{mdInline(c, k)}</th>)}</tr></thead>
+        <tbody>{rest.map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j}>{CODE_VI[c] ? <span title={c}>{CODE_VI[c]}</span> : mdInline(c, j)}</td>)}</tr>)}</tbody></table></div>); continue
     }
     if (line.startsWith('>')) {
       const body = []
@@ -1873,7 +1882,7 @@ function Markdown({ text }) {
       blocks.push(<blockquote key={blocks.length}>{mdInline(body.join(' '), blocks.length)}</blockquote>); continue
     }
     const para = []
-    while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|```|>|\s*([-*]|\d+\.)\s)/.test(lines[i])) para.push(lines[i++])
+    while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|```|>|\s*\||\s*([-*]|\d+\.)\s)/.test(lines[i])) para.push(lines[i++])
     blocks.push(<p key={blocks.length}>{mdInline(para.join(' '), blocks.length)}</p>)
   }
   return <div className="rl-md">{blocks}</div>
@@ -1924,7 +1933,7 @@ function NotePage({ ticker, exchange, id }) {
           {p.risks?.length > 0 && <section className="rl-section"><h2>Rủi ro</h2><BulletList items={p.risks} /></section>}
           {p.gaps?.length > 0 && <section className="rl-section"><Gaps title="Còn thiếu" items={p.gaps.map(g => `${g.description} (${g.materiality === 'MATERIAL' ? 'trọng yếu' : 'nhỏ'}): ${g.impact}`)} /></section>}
           {p.impact_review?.length > 0 && <section className="rl-section"><h2>Tác động tới bài chính</h2>
-            <ul className="rl-impact">{p.impact_review.map((r, k) => <li key={k}><code>{r.path}</code> <Badge map={IMPACT} value={r.result} code={false} /> <Term>{r.reason}</Term></li>)}</ul>
+            <ul className="rl-impact">{p.impact_review.map((r, k) => <li key={k}><b title={r.path}>{blockTitle(r.path)}</b> <Badge map={IMPACT} value={r.result} code={false} /> <Term>{r.reason}</Term></li>)}</ul>
           </section>}
           {p.sources?.length > 0 && <SourcesBlock sources={p.sources} />}
         </>}

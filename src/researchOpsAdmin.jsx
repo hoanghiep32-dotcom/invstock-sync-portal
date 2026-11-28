@@ -92,7 +92,7 @@ function IntegrationBox({ op, session, callFn, onDone }) {
       expected_head: pv.head.record_id, expected_bundle_sha256: pv.bundle_sha256, approval_text: approval }, session)
     setBusy(false)
     if (!r.ok || !r.data.success) { setMsg(errText(r.data)); if (r.data?.errors) setPv({ ...pv, blockers: r.data.errors }); return }
-    onDone(`Đã tạo R${r.data.result.revision} (SHA-256 ${r.data.result.sha256.slice(0, 12)}…), đã đọc lại khớp. Bản này CHƯA xuất bản: vào mục 2 để xuất bản khi sẵn sàng.`)
+    onDone(`Đã tạo R${r.data.result.revision} (SHA-256 ${r.data.result.sha256.slice(0, 12)}…), đã đọc lại khớp. Bản này CHƯA xuất bản: vào tab Xuất bản khi sẵn sàng.`)
   }
   const changed = pv?.entries?.filter(e => e.disposition === 'CHANGED') || []
   return <div style={{ marginTop: 8 }}>
@@ -148,7 +148,7 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
 
   return <section className="panel" id="khoi-chuyen-de">
     <div className="section-head"><h2>Khối, chuyên đề & tác vụ</h2><button className="button subtle" onClick={load}>Tải lại</button></div>
-    <p className="muted">Manifest kê 27 khối của mỗi bản, dựng từ bytes gốc. Chuyên đề được duyệt đúng SHA-256 rồi xuất bản riêng; không làm đổi bản hiện hành, điểm hay quyết định. Tác vụ có bản ứng viên (CANDIDATE_SNAPSHOT) được tích hợp thành bản mới sau khi xem trước và duyệt đúng bundle SHA-256; bản mới chưa được xuất bản cho tới khi anh/chị xuất bản ở mục 2.</p>
+    <p className="muted">Manifest kê 27 khối của mỗi bản, dựng từ bytes gốc. Chuyên đề được duyệt đúng SHA-256 rồi xuất bản riêng; không làm đổi bản hiện hành, điểm hay quyết định. Tác vụ có bản ứng viên (CANDIDATE_SNAPSHOT) được tích hợp thành bản mới sau khi xem trước và duyệt đúng bundle SHA-256; bản mới chưa được xuất bản cho tới khi bạn xuất bản ở tab Xuất bản.</p>
     {error && <div className="error">{error}</div>}
     {msg && <div className="message">{msg}</div>}
 
