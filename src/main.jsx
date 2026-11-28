@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
-import PublicLibrary from './library.jsx'
+import PublicLibrary, { ReaderPreview, recordFromPayload } from './library.jsx'
 import './library.css'
 import GlossaryAdminPanel from './glossaryAdmin.jsx'
 import ResearchOpsPanel from './researchOpsAdmin.jsx'
-import { TodoPanel, useAdminLists, matches } from './adminTodo.jsx'
+import { TodoPanel, useAdminLists, matches, countTodo } from './adminTodo.jsx'
 
 // InvStock Sync Portal – chuẩn v2.0.0
 // Quy trình (file 08): PREVIEW -> duyệt đúng SHA-256 -> SYNC -> VERIFY. Xuất bản là bước riêng của admin.
@@ -63,33 +63,67 @@ function SignIn() {
   </main>
 }
 
+// Nhập nhiều file cùng lúc: mỗi file tự chạy Preview, nhưng sync vẫn duyệt TỪNG file (8 ký tự cuối + ghi chú),
+// vì mỗi lần duyệt gắn với đúng bytes của một file.
 function SyncPanel({ session, onSynced }) {
-  const [file, setFile] = useState(null)
-  const [b64, setB64] = useState('')
+  const [files, setFiles] = useState([])
+  const [viewing, setViewing] = useState(null)
+  async function pick(e) {
+    const list = [...(e.target.files || [])]
+    e.target.value = ''
+    const read = await Promise.all(list.map(async f => {
+      const buf = await f.arrayBuffer()
+      let parsed = null
+      try { parsed = JSON.parse(new TextDecoder('utf-8').decode(buf)) } catch { /* lỗi JSON sẽ hiện ở Preview */ }
+      return { id: `${f.name}:${f.size}:${f.lastModified}`, file: f, b64: toBase64(buf), parsed }
+    }))
+    setFiles(cur => [...cur, ...read.filter(r => !cur.some(c => c.id === r.id))])
+  }
+  const remove = id => setFiles(cur => cur.filter(f => f.id !== id))
+  return <section className="panel">
+    <div className="section-head"><h2>Đồng bộ file JSON v2</h2>{files.length > 0 && <button className="button subtle" onClick={() => setFiles([])}>Bỏ tất cả</button>}</div>
+    <p className="muted">Chọn một hoặc nhiều file đã chạy validate.py. Mỗi file được kiểm tra riêng; hash tính trên chính bytes của file, không định dạng lại. Sync vẫn duyệt từng file.</p>
+    <div className="file-row">
+      <span className="button secondary file-button">Chọn file JSON<input type="file" accept=".json,application/json" multiple onChange={pick} /></span>
+      <span className="muted">{files.length ? `${files.length} file trong hàng chờ` : 'Chưa chọn file'}</span>
+    </div>
+    {files.map(f => <SyncItem key={f.id} item={f} session={session} onSynced={onSynced} onRemove={() => remove(f.id)} onView={setViewing} />)}
+    {viewing && <PreviewOverlay data={viewing} onClose={() => setViewing(null)} />}
+  </section>
+}
+
+function PreviewOverlay({ data, onClose }) {
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
+  }, [onClose])
+  return <div className="preview-overlay" role="dialog" aria-modal="true" aria-label="Xem như người đọc">
+    <div className="preview-bar"><b>Xem như người đọc · {data.ticker} R{data.revision}</b><span className="muted">Chưa sync, chưa xuất bản. Esc để đóng.</span><button className="button secondary" onClick={onClose}>Đóng</button></div>
+    <div className="preview-scroll"><ReaderPreview data={data} /></div>
+  </div>
+}
+
+function SyncItem({ item, session, onSynced, onRemove, onView }) {
+  const { file, b64 } = item
   const [preview, setPreview] = useState(null)
   const [hashConfirm, setHashConfirm] = useState('')
   const [approvalText, setApprovalText] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
+  const local = item.parsed ? recordFromPayload(item.parsed) : null
 
-  function reset() { setPreview(null); setHashConfirm(''); setApprovalText(''); setResult(null); setError('') }
-
-  async function pick(e) {
-    reset()
-    const f = e.target.files?.[0]
-    if (!f) return
-    setFile(f)
-    setB64(toBase64(await f.arrayBuffer()))
-  }
-
-  async function runPreview() {
-    setBusy(true); setError(''); setResult(null)
-    const r = await callFn('lib-sync', { action: 'preview', payload_base64: b64 }, session)
-    if (!r.ok) setError(r.data.error || `Lỗi ${r.status}`)
-    else setPreview(r.data)
-    setBusy(false)
-  }
+  useEffect(() => {
+    let live = true
+    callFn('lib-sync', { action: 'preview', payload_base64: b64 }, session).then(r => {
+      if (!live) return
+      if (!r.ok) setError(r.data.error || `Lỗi ${r.status}`); else setPreview(r.data)
+      setBusy(false)
+    })
+    return () => { live = false }
+  }, [b64, session])
 
   async function runSync() {
     setBusy(true); setError('')
@@ -103,33 +137,35 @@ function SyncPanel({ session, onSynced }) {
 
   const tail = preview?.sha256 ? preview.sha256.slice(-8) : ''
   const tailOk = Boolean(tail) && hashConfirm.trim().toLowerCase() === tail
-  const canSync = preview?.valid && !preview.blockers?.length && tailOk && approvalText.trim().length >= 8
+  const canSync = preview?.valid && !preview.blockers?.length && tailOk && approvalText.trim().length >= 8 && !result?.success
+  const state = result?.success ? ['ok', 'Đã sync'] : busy && !preview ? ['', 'Đang kiểm tra…'] : error && !preview ? ['bad', 'Lỗi'] : !preview ? ['', ''] : !preview.valid ? ['bad', 'Không đạt validator'] : preview.blockers?.length ? ['bad', 'Chưa thể sync'] : ['warn', 'Chờ duyệt']
+  const rec = preview?.record
 
-  return <section className="panel">
-    <h2>1. Đồng bộ file JSON v2</h2>
-    <p className="muted">Chọn đúng file đã chạy validate.py. Hash tính trên chính bytes của file, không định dạng lại.</p>
+  return <details className="sync-item" open={!result?.success}>
+    <summary>
+      <b>{rec ? (rec.ticker ? `${rec.ticker} R${rec.revision}` : `Screening ${rec.universe} R${rec.revision}`) : file.name}</b>
+      <span className="muted">{file.name} · {file.size.toLocaleString('vi-VN')} bytes</span>
+      {state[1] && <span className={`pill ${state[0]}`}>{state[1]}</span>}
+    </summary>
     <div className="file-row">
-      <span className="button secondary file-button">Chọn file JSON<input type="file" accept=".json,application/json" onChange={pick} /></span>
-      <span className="muted">{file ? `${file.name} · ${file.size.toLocaleString('vi-VN')} bytes` : 'Chưa chọn file'}</span>
+      {local && <button className="button secondary" onClick={() => onView(local)}>Xem như người đọc</button>}
+      {!result?.success && <button className="button subtle" onClick={onRemove}>Bỏ khỏi hàng chờ</button>}
     </div>
-    <button className="button primary" disabled={!b64 || busy} onClick={runPreview}>Preview</button>
-
     {preview && <>
       <div className="summary-grid">
         <div className="summary-cell"><span>Kết quả kiểm tra</span><strong className={preview.valid ? '' : 'danger'}>{preview.valid ? 'Đạt validator v2.0.0' : 'Không đạt'}</strong></div>
         <div className="summary-cell"><span>SHA-256 (máy chủ tính)</span><code>{preview.sha256.slice(0, -8)}<mark>{preview.sha256.slice(-8)}</mark></code></div>
-        {preview.record && <>
-          <div className="summary-cell"><span>Loại / mã</span><strong>{preview.record.record_type} · {preview.record.ticker ? `${preview.record.ticker} (${preview.record.exchange})` : preview.record.universe}</strong></div>
-          <div className="summary-cell"><span>record_id · revision</span><strong>{preview.record.record_id} · R{preview.record.revision}</strong></div>
-          <div className="summary-cell"><span>parent_id</span><strong>{preview.record.parent_id || '— (bản đầu tiên)'}</strong></div>
-          <div className="summary-cell"><span>as_of · cutoff</span><strong>{preview.record.as_of} · {preview.record.cutoff}</strong></div>
-          <div className="summary-cell"><span>Quyết định · Risk gate</span><strong>{fmt(preview.record.decision_status)} · {fmt(preview.record.risk_gate)}</strong></div>
+        {rec && <>
+          <div className="summary-cell"><span>record_id · revision</span><strong>{rec.record_id} · R{rec.revision}</strong></div>
+          <div className="summary-cell"><span>parent_id</span><strong>{rec.parent_id || '— (bản đầu tiên)'}</strong></div>
+          <div className="summary-cell"><span>as_of · cutoff</span><strong>{rec.as_of} · {rec.cutoff}</strong></div>
+          <div className="summary-cell"><span>Quyết định · Risk gate</span><strong>{fmt(rec.decision_status)} · {fmt(rec.risk_gate)}</strong></div>
           <div className="summary-cell"><span>Thao tác dự kiến</span><strong>{preview.intended}</strong></div>
         </>}
       </div>
       {!!preview.errors?.length && <div className="error"><b>Lỗi kiểm tra:</b><ul>{preview.errors.map((e, i) => <li key={i}>{e}</li>)}</ul></div>}
       {!!preview.blockers?.length && <div className="error"><b>Chưa thể sync:</b><ul>{preview.blockers.map(b => <li key={b}>{b}</li>)}</ul></div>}
-      {preview.valid && !preview.blockers?.length && <div className="approval">
+      {preview.valid && !preview.blockers?.length && !result?.success && <div className="approval">
         <label>Gõ 8 ký tự cuối của SHA-256 ở trên (phần tô đậm) để xác nhận bạn duyệt đúng bản này</label>
         <input value={hashConfirm} onChange={e => setHashConfirm(e.target.value)} placeholder="8 ký tự cuối" maxLength={8} spellCheck="false" autoComplete="off" style={{ maxWidth: 200, fontFamily: 'ui-monospace, monospace' }} />
         {hashConfirm.trim().length === 8 && !tailOk && <div className="error">Chưa khớp 8 ký tự cuối của bản đang xem.</div>}
@@ -141,8 +177,8 @@ function SyncPanel({ session, onSynced }) {
     {error && <div className="error">{error}</div>}
     {result?.success && <div className="panel success-panel"><div className="success-title">SYNCED & VERIFIED</div>
       <dl className="result-grid"><dt>record_id</dt><dd>{result.record?.record_id}</dd><dt>SHA-256 đọc lại</dt><dd>{result.read_back_sha256}</dd></dl>
-      <p className="muted">Bản ghi đã vào thư viện nhưng chưa công khai. Xuất bản ở mục 2.</p></div>}
-  </section>
+      <p className="muted">Bản ghi đã vào thư viện nhưng chưa công khai. Xuất bản ở tab Xuất bản.</p></div>}
+  </details>
 }
 
 const ROLE_VI = { current: 'Hiện hành', historical: 'Bản lịch sử', withdrawn: 'Đã thu hồi' }
@@ -182,13 +218,26 @@ function RecordsPanel({ session, refreshKey, filter = '' }) {
   const revOf = id => rows.find(r => r.record_id === id)?.revision
   const shown = rows.filter(r => matches(filter, r.ticker, r.universe, r.strategy))
   return <section className="panel" id="xuat-ban">
-    <div className="section-head"><h2>2. Thư viện & xuất bản</h2><button className="button subtle" onClick={load}>Tải lại</button></div>
+    <div className="section-head"><h2>Thư viện & xuất bản</h2><button className="button subtle" onClick={load}>Tải lại</button></div>
     <p className="muted">Chỉ bản đã VERIFIED mới xuất bản được. Mỗi mã có một bản hiện hành; xuất bản bản mới thì bản cũ chuyển thành bản lịch sử (vẫn đọc được). Đưa bản cũ trở lại, khôi phục hoặc thu hồi đều cần lý do và được ghi nhật ký.</p>
     {error && <div className="error">{error}</div>}
     {msg && <div className="message">{msg}</div>}
     {!rows.length && <p className="muted">Chưa có bản ghi nào.</p>}
     {rows.length > 0 && filter.trim() && <p className="muted">Đang lọc theo “{filter.trim()}”: {shown.length} / {rows.length} bản ghi.</p>}
-    {shown.map(row => {
+    {groupRows(shown, row => lineageOf(row) || roles[row.record_id]?.lineage_key || `screening:${row.universe}`).map(g => {
+      const gCur = currentOf(g.key)
+      const gCurRow = g.rows.find(r => r.record_id === gCur)
+      const pending = g.rows.filter(r => verified.has(r.record_id) && !roles[r.record_id] && r.record_id !== gCur).length
+      const unverified = g.rows.filter(r => !verified.has(r.record_id)).length
+      const first = g.rows[0]
+      return <details className="record-group" key={g.key} open={Boolean(filter.trim()) || pending > 0 || g.rows.length === 1}>
+        <summary>
+          <b>{first.ticker ? `${first.ticker} · ${first.exchange}` : `Screening · ${first.universe}`}</b>
+          <span className="muted">{g.rows.length} bản{gCurRow ? ` · hiện hành R${gCurRow.revision}` : ' · chưa có bản hiện hành'}</span>
+          {pending > 0 && <span className="pill warn">{pending} chờ xuất bản</span>}
+          {unverified > 0 && <span className="pill">{unverified} chưa verified</span>}
+        </summary>
+        {g.rows.map(row => {
       const role = roles[row.record_id]
       const key = lineageOf(row) || role?.lineage_key
       const cur = key ? currentOf(key) : null
@@ -219,8 +268,18 @@ function RecordsPanel({ session, refreshKey, filter = '' }) {
             onChange={e => setReason({ ...reason, [row.record_id]: e.target.value })} style={{ minWidth: 260 }} />}
         </div>
       </div>
+        })}
+      </details>
     })}
   </section>
+}
+
+// Gom bản ghi theo chuỗi (mỗi mã một nhóm), bản mới nhất lên đầu; nhóm sắp theo tên mã.
+function groupRows(rows, keyOf) {
+  const m = new Map()
+  rows.forEach(r => { const k = keyOf(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r) })
+  return [...m.entries()].map(([key, rs]) => ({ key, rows: [...rs].sort((a, b) => (b.revision ?? 0) - (a.revision ?? 0)) }))
+    .sort((a, b) => String(a.rows[0].ticker || `~${a.rows[0].universe}`).localeCompare(String(b.rows[0].ticker || `~${b.rows[0].universe}`)))
 }
 
 // Quay lại đúng trang thư viện đang đọc dở (bài và tab đang mở được lưu trong trình duyệt).
@@ -248,8 +307,30 @@ function Admin() {
   return <AdminHome session={session} refreshKey={refreshKey} setRefreshKey={setRefreshKey} filter={filter} setFilter={setFilter} />
 }
 
+const ADMIN_TABS = [
+  { id: 'tong-quan', label: 'Việc cần làm' },
+  { id: 'nhap', label: 'Nhập dữ liệu' },
+  { id: 'xuat-ban', label: 'Xuất bản' },
+  { id: 'khoi-chuyen-de', label: 'Khối & chuyên đề' },
+  { id: 'thuat-ngu', label: 'Thuật ngữ' }
+]
+const tabFromHash = () => { const h = window.location.hash.slice(1); return ADMIN_TABS.some(t => t.id === h) ? h : 'tong-quan' }
+
+// Admin chia theo việc: mỗi tab một trang, địa chỉ #tab để quay lại đúng chỗ. Hộp việc cần làm luôn là tab đầu.
 function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
   const lists = useAdminLists(session, callFn, refreshKey)
+  const [tab, setTab] = useState(tabFromHash)
+  useEffect(() => {
+    const on = () => { setTab(tabFromHash()); window.scrollTo(0, 0) }
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  const go = id => { if (window.location.hash.slice(1) !== id) window.location.hash = id; else setTab(id) }
+  const pendingCount = id => {
+    if (!lists.pub) return 0
+    const groups = { 'xuat-ban': ['publish', 'verify', 'stale'], 'khoi-chuyen-de': ['manifest', 'note-review', 'note-publish', 'integrate'] }[id]
+    return groups ? countTodo(lists, groups) : 0
+  }
   return <main className="shell">
     <header className="topbar">
       <div><div className="eyebrow">INVSTOCK SYNC PORTAL · CHUẨN v2.0.0</div><h1>Đồng bộ & xuất bản</h1></div>
@@ -259,18 +340,22 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
         <button className="button subtle" onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
       </div>
     </header>
-    <div className="notice">Sync không tự xuất bản. Sau khi sync, bản ghi là bất biến; muốn sửa phải tạo revision mới có parent_id.</div>
-    <TodoPanel lists={lists} onFilter={t => { setFilter(t); document.getElementById('xuat-ban')?.scrollIntoView({ behavior: 'smooth' }) }} />
-    <SyncPanel session={session} onSynced={() => setRefreshKey(k => k + 1)} />
-    <div className="filter-bar">
+    <nav className="admin-tabs" role="tablist">{ADMIN_TABS.map(t => <a key={t.id} href={`#${t.id}`} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''}>
+      {t.label}{pendingCount(t.id) > 0 && <span className="count">{pendingCount(t.id)}</span>}</a>)}</nav>
+    {tab === 'tong-quan' && <>
+      <div className="notice">Sync không tự xuất bản. Sau khi sync, bản ghi là bất biến; muốn sửa phải tạo revision mới có parent_id.</div>
+      <TodoPanel lists={lists} onFilter={t => { setFilter(t); go('xuat-ban') }} />
+    </>}
+    {tab === 'nhap' && <SyncPanel session={session} onSynced={() => setRefreshKey(k => k + 1)} />}
+    {(tab === 'xuat-ban' || tab === 'khoi-chuyen-de') && <div className="filter-bar">
       <label htmlFor="admin-filter">Lọc theo mã</label>
       <input id="admin-filter" type="search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Ví dụ: FPT" />
       {filter && <button className="button subtle" onClick={() => setFilter('')}>Bỏ lọc</button>}
-      <span className="muted">Áp dụng cho mục 2 và 3.</span>
-    </div>
-    <RecordsPanel session={session} refreshKey={refreshKey} filter={filter} />
-    <ResearchOpsPanel session={session} callFn={callFn} refreshKey={refreshKey} filter={filter} />
-    <GlossaryAdminPanel session={session} callFn={callFn} />
+      <span className="muted">Giữ nguyên khi chuyển giữa tab Xuất bản và Khối & chuyên đề.</span>
+    </div>}
+    {tab === 'xuat-ban' && <RecordsPanel session={session} refreshKey={refreshKey} filter={filter} />}
+    {tab === 'khoi-chuyen-de' && <ResearchOpsPanel session={session} callFn={callFn} refreshKey={refreshKey} filter={filter} />}
+    {tab === 'thuat-ngu' && <GlossaryAdminPanel session={session} callFn={callFn} />}
     <footer>InvStock Tracker · Admin</footer>
   </main>
 }

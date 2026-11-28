@@ -56,6 +56,10 @@ function buildTodo(pub, ops) {
   return groups
 }
 
+export function countTodo(lists, keys) {
+  return buildTodo(lists.pub, lists.ops).filter(g => keys.includes(g.key)).reduce((n, g) => n + g.items.length, 0)
+}
+
 export function TodoPanel({ lists, onFilter }) {
   const groups = buildTodo(lists.pub, lists.ops)
   const open = groups.filter(g => g.items.length)

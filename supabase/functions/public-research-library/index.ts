@@ -1,4 +1,4 @@
-// public-research-library v7 (list trả thêm previous): chỉ đọc bản đã xuất bản. Khách xem 'public'; người đã đăng nhập xem thêm 'members'.
+// public-research-library v8 (list trả thêm previous, icb_code, bảng icb; thêm action=search): chỉ đọc bản đã xuất bản. Khách xem 'public'; người đã đăng nhập xem thêm 'members'.
 // GET ?action=list | ?action=research&ticker=FPT[&exchange=HOSE] | ?action=screening&lineage_key=...
 //     ?action=history&ticker=FPT[&exchange=HOSE] | ?action=history&lineage_key=...   (các bản từng xuất bản của chuỗi)
 //     ?action=record&id=<record_id>                                                 (đường dẫn cố định một bản)
@@ -6,6 +6,7 @@
 //     ?action=notes&ticker=FPT[&exchange=HOSE]   (chuyên đề đã xuất bản; không ảnh hưởng con trỏ current)
 //     ?action=note&id=<note_version_id>          (toàn văn một chuyên đề)
 //     ?action=blocks&ticker=FPT[&exchange=HOSE]  (revision từng block theo manifest của các bản được phép xem; không trả hash)
+//     ?action=search&q=...                       (tìm trong nội dung các bản hiện hành được phép xem; trả đoạn trích, tối đa 40 kết quả)
 // Bản đã thu hồi (withdrawn) không bao giờ trả nội dung; chỉ trả ngày thu hồi cho người có quyền xem bản đó.
 import { cors, json, serviceClient, callerId } from "../_shared/common.ts";
 
@@ -53,7 +54,47 @@ Deno.serve(async (req) => {
           .map((h: any) => h.record).sort((a: any, b: any) => b.revision - a.revision)[0];
         if (prev) i.previous = prev;
       }
-      return json({ success: true, research: items.filter((i) => i.record_type === "research"), screenings: items.filter((i) => i.record_type === "screening") }, 200, cache);
+      // Phân ngành ICB: chỉ đọc nếu bảng đã được tạo (migration 20261128_lib_icb_01). Lỗi thì bỏ qua, giao diện tự suy ra.
+      let icb: any[] = [];
+      const tickers = [...new Set(items.map((i: any) => i.ticker).filter(Boolean))];
+      if (tickers.length) {
+        const { data: secs, error: se } = await db.from("securities").select("ticker,exchange,icb_code").in("ticker", tickers);
+        if (!se) for (const i of items as any[]) {
+          const s = (secs ?? []).find((x: any) => x.ticker === i.ticker && x.exchange === (i.exchange ?? "HOSE"));
+          if (s?.icb_code) i.icb_code = s.icb_code;
+        }
+        const { data: ic, error: ie } = await db.from("lib_icb").select("code,level,parent,name_vi,name_en,sort_order").order("sort_order");
+        if (!ie) icb = ic ?? [];
+      }
+      return json({ success: true, research: items.filter((i) => i.record_type === "research"), screenings: items.filter((i) => i.record_type === "screening"), icb }, 200, cache);
+    }
+    if (action === "search") {
+      const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+      const raw = (q.get("q") ?? "").trim().slice(0, 80);
+      const needle = fold(raw);
+      if (needle.length < 2) return json({ error: "query_too_short" }, 400);
+      const { data, error } = await db.from("lib_publications")
+        .select("lineage_key,visibility,record:lib_records(record_id,record_type,ticker,exchange,company,revision,payload)").in("visibility", vis).limit(500);
+      if (error) throw error;
+      const hits: any[] = [];
+      const walk = (v: any, path: string, rec: any) => {
+        if (hits.length >= 40) return;
+        if (typeof v === "string") {
+          const f = fold(v);
+          const at = f.indexOf(needle);
+          if (at >= 0 && v.length >= 12) {
+            const from = Math.max(0, at - 60), to = Math.min(v.length, at + needle.length + 90);
+            hits.push({ lineage_key: rec.lineage_key, record_type: rec.record_type, ticker: rec.ticker, exchange: rec.exchange, company: rec.company, revision: rec.revision,
+              path, snippet: (from ? "…" : "") + v.slice(from, to) + (to < v.length ? "…" : ""), at: at - from + (from ? 1 : 0), len: needle.length });
+          }
+        } else if (Array.isArray(v)) v.forEach((x, k) => walk(x, `${path}[${k}]`, rec));
+        else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) {
+          if (/sha256|hash|_id$|^id$|source_ids|refs/.test(k)) continue;
+          walk(x, path ? `${path}.${k}` : k, rec);
+        }
+      };
+      for (const p of (data ?? []) as any[]) if (p.record) walk(p.record.payload, "", { ...p.record, lineage_key: p.lineage_key });
+      return json({ success: true, q: raw, hits, truncated: hits.length >= 40 }, 200, cache);
     }
     const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
     if (action === "record") {
