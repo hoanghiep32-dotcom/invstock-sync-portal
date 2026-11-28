@@ -1883,7 +1883,12 @@ function Markdown({ text }) {
     }
     const para = []
     while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|```|>|\s*\||\s*([-*]|\d+\.)\s)/.test(lines[i])) para.push(lines[i++])
-    blocks.push(<p key={blocks.length}>{mdInline(para.join(' '), blocks.length)}</p>)
+    // Đoạn dày đặc số liệu nối bằng dấu chấm phẩy (thường gặp trong chuyên đề) được tách thành gạch đầu dòng cho dễ đọc.
+    // Chỉ đổi cách hiển thị, không sửa nội dung gốc.
+    const text = para.join(' ')
+    const parts = text.length > 160 ? text.split(/;\s+|\.\s+(?=[A-ZĐÀ-Ỹ0-9])/u).map(x => x.trim().replace(/[.;]$/, '')).map(x => x.charAt(0).toUpperCase() + x.slice(1)).filter(Boolean) : []
+    if (parts.length >= 3) blocks.push(<ul key={blocks.length} className="rl-md-split">{parts.map((t, k) => <li key={k}>{mdInline(t, `${blocks.length}-${k}`)}</li>)}</ul>)
+    else blocks.push(<p key={blocks.length}>{mdInline(text, blocks.length)}</p>)
   }
   return <div className="rl-md">{blocks}</div>
 }

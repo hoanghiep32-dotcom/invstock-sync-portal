@@ -793,3 +793,4 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
   .rl-kbd-hint{display:none}
   .rl-topbar-nav a[href="/nganh"]{display:none}
 }
+.rl-md-split{margin:4px 0 12px;padding-left:20px}.rl-md-split li{margin:3px 0;line-height:1.6;font-variant-numeric:tabular-nums}
