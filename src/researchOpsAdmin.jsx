@@ -5,9 +5,9 @@ import { matches } from './adminTodo.jsx'
 // Mọi bước đều qua Edge Function lib-research-ops (chỉ admin). Không bước nào đổi bản hiện hành: tích hợp tạo bản mới chưa xuất bản.
 
 const ERR_VI = {
-  APPROVAL_HASH_MISMATCH: 'Nội dung đã khác bản anh/chị vừa xem (sai SHA-256). Tải lại rồi duyệt lại.',
+  APPROVAL_HASH_MISMATCH: 'Nội dung đã khác bản bạn vừa xem (sai SHA-256). Tải lại rồi duyệt lại.',
   not_approved: 'Chuyên đề chưa được duyệt.',
-  reason_required: 'Cần nhập lý do.',
+  reason_required: 'Cần nhập lý do (ít nhất 5 ký tự khi công khai).',
   manifest_not_registered: 'Bản này chưa có manifest.',
   validation_failed: 'File chưa đạt contract, xem danh sách lỗi.',
   integration_blocked: 'Chưa tích hợp được, xem danh sách lỗi.',
@@ -192,6 +192,12 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
               {n.requested_visibility === 'public' && <option value="public">Công khai</option>}
             </select>
             <button className="button secondary" onClick={() => act({ action: 'publish_note', note_version_id: n.note_version_id, expected_sha256: n.sha256, visibility: input(n.note_version_id, 'vis') || 'members' }, res => `Đã xuất bản (${res.visibility}).`)}>Xuất bản chuyên đề</button>
+          </>}
+          {n.status === 'approved' && n.requested_visibility !== 'public' && !(pub?.role === 'published' && pub.visibility === 'public') && <>
+            <input type="text" placeholder="Lý do công khai (bắt buộc, lưu vào nhật ký)" value={input(n.note_version_id, 'pubwhy')} onChange={e => setInput(n.note_version_id, 'pubwhy', e.target.value)} style={{ minWidth: 260 }} />
+            <button className="button secondary" disabled={input(n.note_version_id, 'pubwhy').trim().length < 5}
+              title="Note tự ghi phạm vi thành viên. Admin vẫn có thể công khai; nội dung và SHA-256 của Note không đổi."
+              onClick={() => act({ action: 'publish_note_public_override', note_version_id: n.note_version_id, expected_sha256: n.sha256, reason: input(n.note_version_id, 'pubwhy').trim() }, res => res.status === 'unchanged' ? 'Chuyên đề đã công khai từ trước.' : 'Đã công khai chuyên đề (ghi lý do vào nhật ký).')}>Công khai (ghi lý do)</button>
           </>}
           {pub?.role === 'published' && <button className="button subtle" disabled={!input(n.note_version_id, 'why').trim()} onClick={() => act({ action: 'withdraw_note', note_version_id: n.note_version_id, reason: input(n.note_version_id, 'why') }, () => 'Đã thu hồi chuyên đề.')}>Thu hồi</button>}
           {(n.status === 'draft' || pub?.role === 'published') && <input type="text" placeholder="Lý do / ghi chú (bắt buộc khi từ chối hoặc thu hồi)" value={input(n.note_version_id, 'why')} onChange={e => setInput(n.note_version_id, 'why', e.target.value)} style={{ minWidth: 260 }} />}
