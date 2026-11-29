@@ -3,6 +3,7 @@ import './style.css'
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { GlossaryProvider, GlossaryScope, GlossaryPage, Term, useGlossaryTerms } from './glossary.jsx'
 import { ICB, icbOf, icbName, icbChildren } from './icb.js'
+import { AccountButton, queuePrefsSync, useAccount, PREFS_EVENT } from './account.jsx'
 
 // Thư viện công khai v2 – giao diện đọc.
 // Chỉ đọc bản đã xuất bản qua Edge Function public-research-library.
@@ -339,7 +340,7 @@ function TopBar({ children, progress }) {
         <span className="rl-brand-text"><strong>INVSTOCK TRACKER</strong><small>INVESTMENT RESEARCH</small></span>
       </a>
       <div className="rl-topbar-mid">{children}</div>
-      <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin">Admin</a></nav>
+      <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a><AccountButton /></nav>
     </div>
     <TabStrip />
     {progress !== undefined && <div className="rl-progress" style={{ transform: `scaleX(${progress})` }} />}
@@ -447,7 +448,7 @@ const screeningHref = item => `/screening/${encodeURIComponent(item.lineage_key)
 const compareHref = items => `/compare?items=${items.map(i => `${i.ticker}.${i.exchange || 'HOSE'}`).join(',')}`
 const researchTab = (item, company) => ({ path: researchHref(item), kind: 'research', ticker: item.ticker, exchange: item.exchange || 'HOSE', title: item.ticker, sub: company || item.company || 'Full Research' })
 
-// Danh sách theo dõi: lưu trong trình duyệt (chưa có tài khoản). Đồng bộ giữa các tab qua sự kiện storage.
+// Danh sách theo dõi: lưu trong trình duyệt; đã đăng nhập thì đồng bộ theo tài khoản (account.jsx). Đồng bộ giữa các tab qua sự kiện storage.
 const WATCH_KEY = 'invstock_watch_v1'
 const watchId = item => `${item.ticker}:${item.exchange || 'HOSE'}`
 const watchListeners = new Set()
@@ -456,14 +457,15 @@ function toggleWatch(item) {
   const id = watchId(item), cur = readWatch()
   storage.set(WATCH_KEY, cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id])
   watchListeners.forEach(fn => fn())
+  queuePrefsSync()
 }
 function useWatch() {
   const [list, setList] = useState(readWatch)
   useEffect(() => {
     const fn = () => setList(readWatch())
     const onStorage = e => { if (e.key === WATCH_KEY) fn() }
-    watchListeners.add(fn); window.addEventListener('storage', onStorage)
-    return () => { watchListeners.delete(fn); window.removeEventListener('storage', onStorage) }
+    watchListeners.add(fn); window.addEventListener('storage', onStorage); window.addEventListener(PREFS_EVENT, fn)
+    return () => { watchListeners.delete(fn); window.removeEventListener('storage', onStorage); window.removeEventListener(PREFS_EVENT, fn) }
   }, [])
   return useMemo(() => new Set(list), [list])
 }
@@ -495,7 +497,12 @@ function SavedFilters({ f, set }) {
   const [saved, setSaved] = useState(() => { const v = storage.get(SAVED_KEY, []); return Array.isArray(v) ? v : [] })
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState('')
-  const persist = next => { setSaved(next); storage.set(SAVED_KEY, next) }
+  const persist = next => { setSaved(next); storage.set(SAVED_KEY, next); queuePrefsSync() }
+  useEffect(() => {
+    const on = () => { const v = storage.get(SAVED_KEY, []); setSaved(Array.isArray(v) ? v : []) }
+    window.addEventListener(PREFS_EVENT, on)
+    return () => window.removeEventListener(PREFS_EVENT, on)
+  }, [])
   const active = FILTER_KEYS.some(k => f[k])
   const same = s => FILTER_KEYS.every(k => (s.filter[k] || '') === (f[k] || ''))
   const save = e => {
@@ -577,6 +584,132 @@ function ScoreMeter({ value, provisional }) {
   </div>
 }
 
+/* ---------- Giá thị trường mới nhất (API công khai không chính thức, cập nhật sau giờ đóng cửa) ---------- */
+
+const PRICES_API = `${SUPABASE_URL}/functions/v1/market-prices?action=latest`
+const HISTORY_API = `${SUPABASE_URL}/functions/v1/market-prices?action=history`
+const PROVIDER_VI = { vndirect_public: 'VNDirect', vietcap_public: 'Vietcap', dnse_public: 'DNSE' }
+let pricesPromise = null
+const loadPrices = () => (pricesPromise ??= fetch(PRICES_API, { headers: { apikey: SUPABASE_KEY } })
+  .then(r => r.ok ? r.json() : null).then(d => d?.success ? d : null).catch(() => null))
+
+// Không có giá (hàm chưa bật, lỗi mạng) thì trả null và giao diện giữ nguyên như cũ.
+function useMarketPrice(ticker) {
+  const [d, setD] = useState(null)
+  useEffect(() => { let on = true; loadPrices().then(x => { if (on) setD(x) }); return () => { on = false } }, [])
+  const q = d?.prices?.[String(ticker || '').toUpperCase()]
+  return q && isNum(q.close) ? { ...q, updated_at: d.updated_at } : null
+}
+
+const ageDays = date => (Date.now() - new Date(`${date}T15:00:00+07:00`).getTime()) / 86400000
+const liveMos = (fv, px) => isNum(fv) && fv > 0 && isNum(px) ? (fv - px) / fv : null
+const signedPct = v => isNum(v) ? `${v > 0 ? '+' : ''}${pct(v)}` : ''
+const shortDate = v => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? `${+m[2]}/${+m[1]}` : String(v || '') }
+
+function CardMarket({ item }) {
+  const q = useMarketPrice(item.ticker)
+  if (!q) return null
+  const m = liveMos(item.fair_value, q.close)
+  const ok = isNum(m) && isNum(item.required_mos) && m >= item.required_mos
+  return <div className="rl-card-market" title={`Giá đóng cửa phiên ${dateText(q.trade_date)} · nguồn ${PROVIDER_VI[q.provider] || q.provider} (không chính thức). Biên an toàn tính lại theo giá này với giá trị ước tính của bài.`}>
+    <span>Giá {shortDate(q.trade_date)} <b>{price(q.close)}</b>{isNum(q.change) && <em className={q.change > 0 ? 'up' : q.change < 0 ? 'down' : ''}>{signedPct(q.change)}</em>}</span>
+    {isNum(m) && <span>Biên an toàn theo giá này <b className={ok ? 'good' : ''}>{pct(m)}</b></span>}
+  </div>
+}
+
+function MarketBand({ data, p }) {
+  const q = useMarketPrice(data.ticker)
+  if (!q) return null
+  const v = p.valuation || {}
+  const fv = v.fair_value ?? data.fair_value, req = v.required_mos ?? data.required_mos, maxBuy = v.max_buy ?? data.max_buy
+  const refPx = v.price ?? data.price, refDate = v.price_date ?? data.price_date
+  const m = liveMos(fv, q.close), up = isNum(fv) && q.close > 0 ? (fv - q.close) / q.close : null
+  const ok = isNum(m) && isNum(req) && m >= req
+  const stale = ageDays(q.trade_date) > 6
+  // Sự kiện quyền (cổ tức, thưởng, phát hành) sau ngày giá tham chiếu: giá trị ước tính trong bài tính trên số cổ phiếu cũ.
+  const event = q.adjustment_before && refDate && String(q.adjustment_before) >= String(refDate).slice(0, 10)
+  const src = PROVIDER_VI[q.provider] || q.provider
+  return <section className="rl-market" aria-label="Giá thị trường mới nhất">
+    <div className="rl-market-main">
+      <span className="rl-market-label">Giá thị trường mới nhất</span>
+      <strong>{price(q.close)}<small> đ</small></strong>
+      {isNum(q.change) && <em className={q.change > 0 ? 'up' : q.change < 0 ? 'down' : ''}>{signedPct(q.change)}</em>}
+      <span className="rl-muted">phiên {dateText(q.trade_date)}{stale ? ' · giá cũ' : ''}</span>
+    </div>
+    <dl className="rl-market-facts">
+      <div><dt>Biên an toàn theo giá này</dt><dd className={isNum(m) ? (ok ? 'good' : 'warn') : ''}>{pct(m)}</dd></div>
+      <div><dt>Tiềm năng tăng theo giá này</dt><dd>{pct(up)}</dd></div>
+      <div><dt>So với giá mua tối đa</dt><dd>{isNum(maxBuy) ? (q.close <= maxBuy ? <span className="good">Thấp hơn {price(maxBuy)}</span> : <>Cao hơn {price(maxBuy)}</>) : '—'}</dd></div>
+    </dl>
+    {event && <p className="rl-market-warn">Có sự kiện quyền (cổ tức, thưởng hoặc phát hành thêm) sau ngày giá tham chiếu của bài. Giá trị ước tính trong bài chưa điều chỉnh theo sự kiện này, nên biên an toàn theo giá mới chỉ để tham khảo.</p>}
+    <PriceChart ticker={data.ticker} fv={fv} maxBuy={maxBuy} />
+    <p className="rl-market-note">Bài phân tích không thay đổi: các con số ở trên dùng giá tham chiếu {isNum(refPx) ? `${price(refPx)} đ ngày ${dateText(refDate)}` : 'trong bài'}. Nguồn giá: {src} (API công khai không chính thức), cập nhật sau giờ đóng cửa và có thể chậm hoặc sai. Không phải khuyến nghị đầu tư.</p>
+  </section>
+}
+
+
+// Biểu đồ giá đóng cửa (giá đã điều chỉnh quyền để đường giá liền mạch), kèm hai mốc của bài: giá trị ước tính và giá mua tối đa.
+const RANGES = [['3T', 92], ['6T', 183], ['1N', 366]]
+function PriceChart({ ticker, fv, maxBuy }) {
+  const [bars, setBars] = useState(null)
+  const [range, setRange] = useState(183)
+  const [w, setW] = useState(0)
+  const [hover, setHover] = useState(null)
+  const box = useRef(null)
+  useEffect(() => {
+    let on = true
+    fetch(`${HISTORY_API}&ticker=${encodeURIComponent(ticker)}&days=400`, { headers: { apikey: SUPABASE_KEY } })
+      .then(r => r.ok ? r.json() : null).then(d => { if (on) setBars(d?.success ? d.bars : []) }).catch(() => { if (on) setBars([]) })
+    return () => { on = false }
+  }, [ticker])
+  useLayoutEffect(() => {
+    if (!box.current) return
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)))
+    ro.observe(box.current)
+    return () => ro.disconnect()
+  }, [bars])
+  if (!bars || bars.length < 5) return null
+  const from = new Date(Date.now() - range * 86400000).toISOString().slice(0, 10)
+  const pts = bars.filter(b => b.trade_date >= from).map(b => ({ d: b.trade_date, v: Number(b.adjusted_close ?? b.close) })).filter(p => p.v > 0)
+  const H = 200, L = 8, R = 96, T = 12, B = 24
+  const refs = [isNum(fv) && { v: fv, label: 'Giá trị ước tính', cls: 'fv' }, isNum(maxBuy) && { v: maxBuy, label: 'Mua tối đa', cls: 'mb' }].filter(Boolean)
+  const vals = [...pts.map(p => p.v), ...refs.map(r => r.v)]
+  const lo = Math.min(...vals) * 0.97, hi = Math.max(...vals) * 1.03
+  const iw = Math.max(1, w - L - R), x = i => L + (pts.length > 1 ? (i / (pts.length - 1)) * iw : 0), y = v => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B)
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('')
+  const ticks = [0, Math.floor((pts.length - 1) / 2), pts.length - 1].filter((v, i, a) => a.indexOf(v) === i)
+  const onMove = e => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const i = Math.round(((e.clientX - r.left - L) / iw) * (pts.length - 1))
+    setHover(Math.max(0, Math.min(pts.length - 1, i)))
+  }
+  const hp = hover !== null ? pts[hover] : null
+  const first = pts[0], last = pts[pts.length - 1]
+  const chg = first && last ? last.v / first.v - 1 : null
+  return <div className="rl-chart">
+    <div className="rl-chart-head">
+      <span>Giá đóng cửa {ticker}{isNum(chg) && <> · <b className={chg >= 0 ? 'up' : 'down'}>{signedPct(chg)}</b> trong {RANGES.find(r => r[1] === range)?.[0].replace('T', ' tháng').replace('1N', '1 năm')}</>}</span>
+      <div className="rl-chart-ranges" role="group" aria-label="Khoảng thời gian">{RANGES.map(([k, d]) =>
+        <button key={k} type="button" aria-pressed={range === d} className={range === d ? 'on' : ''} onClick={() => { setRange(d); setHover(null) }}>{k}</button>)}</div>
+    </div>
+    <div className="rl-chart-plot" ref={box}>
+      {w > 0 && pts.length > 1 && <svg width={w} height={H} role="img" aria-label={`Biểu đồ giá ${ticker} từ ${dateText(first.d)} đến ${dateText(last.d)}, từ ${price(first.v)} đến ${price(last.v)} đồng`}
+        onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+        {refs.map(r => <g key={r.cls} className={`ref ${r.cls}`}>
+          <line x1={L} x2={L + iw} y1={y(r.v)} y2={y(r.v)} />
+          <text x={L + iw + 6} y={y(r.v) - 2}>{r.label}</text><text x={L + iw + 6} y={y(r.v) + 10} className="v">{price(r.v)}</text>
+        </g>)}
+        <path d={path} className="line" />
+        {ticks.map(i => <text key={i} x={x(i)} y={H - 6} className="tick" textAnchor={i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}>{shortDate(pts[i].d)}</text>)}
+        {!hp && <circle cx={x(pts.length - 1)} cy={y(last.v)} r="4" className="dot" />}
+        {hp && <g><line className="cross" x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} /><circle cx={x(hover)} cy={y(hp.v)} r="4" className="dot" /></g>}
+      </svg>}
+      {hp && <div className="rl-chart-tip" style={{ left: Math.min(Math.max(x(hover), 60), w - 60) }}><b>{price(hp.v)} đ</b>{dateText(hp.d)}</div>}
+    </div>
+    <small className="rl-muted">Giá đã điều chỉnh theo cổ tức, thưởng và phát hành thêm, nên các phiên cũ có thể khác giá giao dịch thực tế hôm đó.</small>
+  </div>
+}
+
 function ResearchCard({ item }) {
   const provisional = item.official_total == null && item.normalized_score != null
   return <a className="rl-card" href={researchHref(item)}>
@@ -595,6 +728,7 @@ function ResearchCard({ item }) {
       <div><dt title={KF.mos.what}>Biên an toàn</dt><dd className={isNum(item.mos) && isNum(item.required_mos) && item.mos >= item.required_mos ? 'good' : ''}>{pct(item.mos)}</dd></div>
       <div><dt title={KF.risk.what}>Mức rủi ro</dt><dd><Badge map={GATE} value={item.risk_gate} code={false} /></dd></div>
     </dl>
+    <CardMarket item={item} />
     <div className="rl-card-foot">
       <span>Dữ liệu đến {dateText(item.cutoff)} · R{item.revision}{item.visibility === 'members' ? ' · Thành viên' : ''} <FreshTag item={item} /></span>
       <span className="rl-card-actions"><OpenTabButton item={item} /><span className="rl-card-cta">Đọc →</span></span>
@@ -1793,6 +1927,7 @@ function ResearchPage({ ticker, exchange, tab }) {
             <RecordStatus data={data} role="current" item={item} history={history.data} />
             <WhatsNew item={item} data={data} history={history.data} sections={sections} />
             <KeyFacts data={data} p={p} />
+            <MarketBand data={data} p={p} />
             <NotesProvider item={item} notes={notes.data?.notes}><BlockProvider data={data} history={history.data}><div className="rl-layout">
               <SectionNav sections={sections} active={active} />
               <ResearchArticle data={data} criteria={crit.data?.criteria} />
@@ -2728,8 +2863,23 @@ function LibraryRoutes() {
 }
 
 // GlossaryProvider bọc toàn bộ thư viện: thuật ngữ trong mọi bài đọc đều có tooltip.
+// Đăng nhập hoặc đăng xuất (đổi người dùng) thì bỏ dữ liệu đã tải và vẽ lại: thành viên thấy thêm bài 'members'.
+function useAuthEpoch() {
+  const { ready, session } = useAccount()
+  const uid = session?.user?.id ?? ''
+  const seen = useRef(null)
+  const [epoch, setEpoch] = useState(0)
+  useEffect(() => {
+    if (!ready) return
+    if (seen.current === null) { seen.current = uid; return }
+    if (seen.current !== uid) { seen.current = uid; apiCache.clear(); setEpoch(e => e + 1) }
+  }, [ready, uid])
+  return epoch
+}
+
 export default function PublicLibrary() {
-  return <GlossaryProvider><LibraryRoutes /><CommandPalette /></GlossaryProvider>
+  const epoch = useAuthEpoch()
+  return <GlossaryProvider><LibraryRoutes key={epoch} /><CommandPalette /></GlossaryProvider>
 }
 
 // Xem trước một file JSON v2 đúng như người đọc sẽ thấy (dùng trong admin, trước khi sync). Chỉ gọi máy chủ để lấy tiêu chí và thuật ngữ.

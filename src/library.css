@@ -346,7 +346,8 @@ a.rl-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow
   .rl-topbar-inner{padding:8px 16px;gap:10px;min-height:52px}
   .rl-topbar-title{padding-left:10px}
   .rl-topbar-inner:has(.rl-topbar-title) .rl-brand-text{display:none}
-  .rl-topbar-nav{display:none}
+  .rl-topbar-nav{gap:6px}.rl-topbar-nav > a{display:none}.rl-find span,.rl-find kbd{display:none}.rl-find{padding:6px;margin:0}
+  .rl-account-label{display:none}.rl-account-btn.on{padding:3px}
   .rl-toc{top:53px;margin:0 -16px 16px}.rl-toc-list{padding:0 16px}
   .rl-main{padding:18px 16px 32px}
   .rl-keyfacts{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -794,3 +795,60 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
   .rl-topbar-nav a[href="/nganh"]{display:none}
 }
 .rl-md-split{margin:4px 0 12px;padding-left:20px}.rl-md-split li{margin:3px 0;line-height:1.6;font-variant-numeric:tabular-nums}
+
+/* Tài khoản người đọc */
+.rl-account{position:relative;flex:none}
+.rl-account-btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);border-radius:9px;padding:5px 10px;font-size:13px;cursor:pointer;font-weight:600}
+.rl-account-btn:hover{border-color:var(--accent);color:var(--accent)}
+.rl-account-btn.on{padding:3px 10px 3px 3px;font-weight:500;color:var(--muted)}
+.rl-avatar{width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;display:inline-grid;place-items:center;font-size:12px;font-weight:700}
+.rl-account-pop{position:absolute;right:0;top:calc(100% + 8px);width:min(320px,calc(100vw - 32px));background:var(--surface);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.16);padding:14px 16px;z-index:60;font-size:13.5px;line-height:1.5}
+.rl-account-pop p{margin:0 0 8px}
+.rl-topbar .rl-account-pop input{width:100%;box-sizing:border-box;border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;font:inherit;background:var(--bg);color:var(--text);margin:4px 0 8px}
+.rl-topbar .rl-account-send{width:100%;border:0;border-radius:8px;padding:9px 10px;background:var(--accent);color:#fff;font:600 13.5px/1 inherit;cursor:pointer}
+.rl-topbar .rl-account-send:disabled{opacity:.6;cursor:default}
+.rl-account-email{font-weight:600;word-break:break-all}
+.rl-account-tier{display:block;font-size:12px;padding:4px 9px;border-radius:8px;background:var(--line);color:var(--muted)}
+.rl-account-tier.ok{background:var(--green-bg);color:var(--green)}
+.rl-account-err{color:var(--red);font-size:12.5px}
+
+/* ---------- Giá thị trường mới nhất ---------- */
+.rl-card-market{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:12px;color:var(--muted);padding:8px 0 10px;margin-top:-1px}
+.rl-card-market b{color:var(--text);font-variant-numeric:tabular-nums;margin-left:3px}
+.rl-card-market b.good{color:var(--green)}
+.rl-card-market em,.rl-market-main em{font-style:normal;font-weight:600;margin-left:5px;font-variant-numeric:tabular-nums}
+.rl-card-market em.up,.rl-market-main em.up{color:var(--green)}
+.rl-card-market em.down,.rl-market-main em.down{color:var(--red)}
+.rl-market{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px 24px;align-items:center}
+.rl-market-main{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.rl-market-label{width:100%;font-size:12px;color:var(--muted);font-weight:500}
+.rl-market-main strong{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.rl-market-main strong small{font-size:13px;color:var(--muted);font-weight:500}
+.rl-market-main .rl-muted{font-size:12px}
+.rl-market-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 16px;margin:0}
+.rl-market-facts dt{font-size:12px;color:var(--muted)}
+.rl-market-facts dd{margin:2px 0 0;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.rl-market-facts .good{color:var(--green)}.rl-market-facts .warn{color:var(--amber)}
+.rl-market-warn{grid-column:1/-1;margin:0;font-size:12.5px;line-height:1.5;color:var(--amber);background:var(--amber-bg);border-radius:8px;padding:8px 10px}
+.rl-market-note{grid-column:1/-1;margin:0;font-size:12px;line-height:1.5;color:var(--muted)}
+@media (max-width:720px){
+  .rl-market{grid-template-columns:1fr}
+  .rl-market-facts{grid-template-columns:1fr 1fr}
+}
+.rl-chart{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rl-chart-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--text-2)}
+.rl-chart-head b.up{color:var(--green)}.rl-chart-head b.down{color:var(--red)}
+.rl-chart-ranges{display:flex;gap:2px;background:var(--surface-2);border-radius:8px;padding:2px}
+.rl-chart-ranges button{border:0;background:transparent;font:inherit;font-size:12px;font-weight:600;color:var(--muted);padding:3px 10px;border-radius:6px;cursor:pointer;min-height:26px}
+.rl-chart-ranges button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.rl-chart-plot{position:relative;width:100%;min-height:200px;touch-action:pan-y}
+.rl-chart-plot svg{display:block;overflow:visible}
+.rl-chart-plot .line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.rl-chart-plot .dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.rl-chart-plot .cross{stroke:var(--line-2);stroke-width:1}
+.rl-chart-plot .ref line{stroke-width:1;stroke-dasharray:4 4}
+.rl-chart-plot .ref.fv line{stroke:var(--green)}.rl-chart-plot .ref.mb line{stroke:var(--muted)}
+.rl-chart-plot text{font-size:10.5px;fill:var(--muted)}
+.rl-chart-plot text.v{fill:var(--text-2);font-weight:600}
+.rl-chart-plot text.tick{font-size:11px}
+.rl-chart-tip{position:absolute;top:0;transform:translateX(-50%);background:var(--text);color:var(--surface);font-size:12px;border-radius:6px;padding:4px 8px;pointer-events:none;white-space:nowrap;display:flex;gap:6px}

@@ -4,6 +4,9 @@ import './style.css'
 import PublicLibrary, { ReaderPreview, recordFromPayload } from './library.jsx'
 import './library.css'
 import GlossaryAdminPanel from './glossaryAdmin.jsx'
+import ReadersAdminPanel from './readersAdmin.jsx'
+import PricesAdminPanel from './pricesAdmin.jsx'
+import { ACCOUNTS_ENABLED } from './account.jsx'
 import ResearchOpsPanel from './researchOpsAdmin.jsx'
 import { TodoPanel, useAdminLists, matches, countTodo } from './adminTodo.jsx'
 
@@ -312,7 +315,9 @@ const ADMIN_TABS = [
   { id: 'nhap', label: 'Nhập dữ liệu' },
   { id: 'xuat-ban', label: 'Xuất bản' },
   { id: 'khoi-chuyen-de', label: 'Khối & chuyên đề' },
-  { id: 'thuat-ngu', label: 'Thuật ngữ' }
+  { id: 'thuat-ngu', label: 'Thuật ngữ' },
+  { id: 'gia', label: 'Giá thị trường' },
+  ...(ACCOUNTS_ENABLED ? [{ id: 'nguoi-doc', label: 'Người đọc' }] : [])
 ]
 const tabFromHash = () => { const h = window.location.hash.slice(1); return ADMIN_TABS.some(t => t.id === h) ? h : 'tong-quan' }
 
@@ -356,6 +361,8 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab === 'xuat-ban' && <RecordsPanel session={session} refreshKey={refreshKey} filter={filter} />}
     {tab === 'khoi-chuyen-de' && <ResearchOpsPanel session={session} callFn={callFn} refreshKey={refreshKey} filter={filter} />}
     {tab === 'thuat-ngu' && <GlossaryAdminPanel session={session} callFn={callFn} />}
+    {tab === 'gia' && <PricesAdminPanel session={session} />}
+    {ACCOUNTS_ENABLED && tab === 'nguoi-doc' && <ReadersAdminPanel session={session} />}
     <footer>InvStock Tracker · Admin</footer>
   </main>
 }
