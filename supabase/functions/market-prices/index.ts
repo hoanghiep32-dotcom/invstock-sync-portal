@@ -42,7 +42,7 @@ async function vietcap(tickers: string[], days: number): Promise<Record<string, 
   const d = await get("https://trading.vietcap.com.vn/api/chart/OHLCChart/gap-chart", {
     method: "POST",
     headers: { "Content-Type": "application/json", Referer: "https://trading.vietcap.com.vn/", Origin: "https://trading.vietcap.com.vn" },
-    body: JSON.stringify({ timeFrame: "ONE_DAY", symbols: tickers, to: Math.floor(Date.now() / 1000) + 86400, countBack: days }),
+    body: JSON.stringify({ timeFrame: "ONE_DAY", symbols: tickers, to: Math.floor(Date.now() / 1000), countBack: days }),
   });
   const out: Record<string, Bar[]> = {};
   (Array.isArray(d) ? d : [d]).forEach((s: any, i: number) => {
@@ -53,12 +53,13 @@ async function vietcap(tickers: string[], days: number): Promise<Record<string, 
       adj: vnd(c, 1), volume: Math.max(0, Math.round(Number(s.v?.[j]) || 0)), value: null, raw: { source: "vietcap", t: s.t[j], o: s.o?.[j], h: s.h?.[j], l: s.l?.[j], c, v: s.v?.[j] },
     })).filter((b: Bar) => b.close);
   });
+  if (!Object.keys(out).length) throw new Error(`no_data ${JSON.stringify(d).slice(0, 160)}`);
   return out;
 }
 
 // DNSE (Entrade): giá theo nghìn đồng, đã điều chỉnh.
 async function dnse(t: string, days: number): Promise<Bar[]> {
-  const to = Math.floor(Date.now() / 1000) + 86400, from = to - Math.ceil(days * 1.6 + 7) * 86400;
+  const to = Math.floor(Date.now() / 1000), from = to - Math.ceil(days * 1.6 + 7) * 86400;
   const d = await get(`https://services.entrade.com.vn/chart-api/v2/ohlcs/stock?from=${from}&to=${to}&symbol=${t}&resolution=1D`);
   return (d?.t ?? []).map((ts: number, j: number) => ({
     date: vnDate(Number(ts)), open: vnd(d.o?.[j], 1000), high: vnd(d.h?.[j], 1000), low: vnd(d.l?.[j], 1000), close: vnd(d.c?.[j], 1000)!,
