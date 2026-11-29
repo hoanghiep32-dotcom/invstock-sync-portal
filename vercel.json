@@ -1,8 +1,11 @@
 {
+  "headers": [
+    { "source": "/admin(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
+  ],
   "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/"
-    }
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" },
+    { "source": "/robots.txt", "destination": "/api/robots" },
+    { "source": "/admin(.*)", "destination": "/index.html" },
+    { "source": "/((?!api/|assets/).*)", "destination": "/api/page?p=$1" }
   ]
 }

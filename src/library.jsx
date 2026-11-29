@@ -159,12 +159,24 @@ const TABS_KEY = 'invstock_tabs_v1'
 const TABS_EVENT = 'rl:tabs'
 const MAX_TABS = 8
 
+// Đổi địa chỉ cũ (/research/FPT?exchange=HOSE&tab=...) sang dạng mới; địa chỉ khác giữ nguyên.
+function modernPath(path) {
+  const m = /^\/research\/([^/?#]+)(?:\/(r|n)\/([0-9a-f-]{36}))?(\?[^#]*)?/i.exec(path)
+  if (!m) return path
+  const q = new URLSearchParams(m[4] || '')
+  const item = { ticker: decodeURIComponent(m[1]).toUpperCase(), exchange: (q.get('exchange') || 'HOSE').toUpperCase() }
+  if (m[2]) return (m[2].toLowerCase() === 'r' ? recordHref : noteHref)(item, m[3].toLowerCase())
+  const tab = LEGACY_TABS[q.get('tab')] || q.get('tab')
+  const href = profileHref(item, PROFILE_TABS.some(t => t.id === tab) ? tab : '')
+  return q.get('so-sanh') ? withParam(href, 'so-sanh', q.get('so-sanh')) : href
+}
+
 function readTabs() {
   const v = storage.get(TABS_KEY, null) || {}
   return {
-    tabs: Array.isArray(v.tabs) ? v.tabs.filter(t => t && typeof t.path === 'string' && t.path.startsWith('/')) : [],
+    tabs: Array.isArray(v.tabs) ? v.tabs.filter(t => t && typeof t.path === 'string' && t.path.startsWith('/')).map(t => ({ ...t, path: withoutProfileTab(modernPath(t.path)) })) : [],
     home: typeof v.home === 'string' && v.home.startsWith('/') ? v.home : '/',
-    last: typeof v.last === 'string' && v.last.startsWith('/') ? v.last : '/'
+    last: typeof v.last === 'string' && v.last.startsWith('/') ? modernPath(v.last) : '/'
   }
 }
 function writeTabs(next) {
@@ -338,7 +350,7 @@ const HomeIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 1
 
 // Hàng tab: Thư viện luôn ở đầu, sau đó là các bài đang mở. Đóng tab không xóa bài, chỉ bỏ khỏi hàng.
 // Tab hồ sơ (Tổng quan / Lịch sử…) vẫn thuộc cùng một tab bài đang mở.
-const withoutProfileTab = path => path.replace(/&tab=[a-z-]+/, '').replace(/&so-sanh=[0-9-]+/, '')
+const withoutProfileTab = path => path.replace(/^(\/co-phieu\/[^/?]+)\/(phien-ban|chuyen-de)(?=$|\?)/, '$1').replace(/[?&]so-sanh=[0-9-]+/, '').replace(/^([^?]*)&/, '$1?')
 
 function TabStrip() {
   const { tabs, home } = useTabs()
@@ -425,7 +437,12 @@ function writeQuery(state) {
   patchTabs({ home: path, last: path })
 }
 
-const researchHref = item => `/research/${encodeURIComponent(item.ticker)}?exchange=${encodeURIComponent(item.exchange || 'HOSE')}`
+// Địa chỉ dễ đọc (đợt 3): /co-phieu/FPT, /co-phieu/FPT/phien-ban, /co-phieu/FPT/ban/<id>, /co-phieu/FPT/chuyen-de/<id>.
+// Sàn HOSE là mặc định; mã sàn khác thêm ?san=HNX. Địa chỉ cũ /research/... vẫn mở được và tự chuyển sang dạng mới.
+const stockBase = item => `/co-phieu/${encodeURIComponent(String(item.ticker).toUpperCase())}`
+const sanQuery = item => (item.exchange || 'HOSE').toUpperCase() === 'HOSE' ? '' : `?san=${encodeURIComponent(item.exchange.toUpperCase())}`
+const withParam = (href, k, v) => `${href}${href.includes('?') ? '&' : '?'}${k}=${v}`
+const researchHref = item => stockBase(item) + sanQuery(item)
 const screeningHref = item => `/screening/${encodeURIComponent(item.lineage_key)}`
 const compareHref = items => `/compare?items=${items.map(i => `${i.ticker}.${i.exchange || 'HOSE'}`).join(',')}`
 const researchTab = (item, company) => ({ path: researchHref(item), kind: 'research', ticker: item.ticker, exchange: item.exchange || 'HOSE', title: item.ticker, sub: company || item.company || 'Full Research' })
@@ -1543,7 +1560,7 @@ function BlockTag({ paths, standalone = false }) {
 
 // Chuyên đề đã xuất bản theo mục (chỉ dùng cho bản hiện hành: không ghép chuyên đề mới vào bản lịch sử).
 const NotesContext = createContext(null)
-const noteHref = (item, id) => `/research/${encodeURIComponent(item.ticker)}/n/${id}?exchange=${encodeURIComponent(item.exchange || 'HOSE')}`
+const noteHref = (item, id) => `${stockBase(item)}/chuyen-de/${id}${sanQuery(item)}`
 function NotesProvider({ item, notes, children }) {
   const value = useMemo(() => {
     if (!notes?.length) return null
@@ -1632,8 +1649,8 @@ const ROLE = {
   historical: { vi: 'Bản lịch sử', tone: 'gray' },
   withdrawn: { vi: 'Đã thu hồi', tone: 'red' }
 }
-const recordHref = (item, id) => `/research/${encodeURIComponent(item.ticker)}/r/${id}?exchange=${encodeURIComponent(item.exchange || 'HOSE')}`
-const profileHref = (item, tab) => researchHref(item) + (tab && tab !== 'tong-quan' ? `&tab=${tab}` : '')
+const recordHref = (item, id) => `${stockBase(item)}/ban/${id}${sanQuery(item)}`
+const profileHref = (item, tab) => stockBase(item) + (tab && tab !== 'tong-quan' ? `/${tab}` : '') + sanQuery(item)
 
 function ProfileTabs({ item, tab, history, noteCount = 0 }) {
   const n = history?.items?.length || 0
@@ -1730,7 +1747,7 @@ function WhatsNew({ item, data, history, sections }) {
     <b>Có gì mới từ lần bạn đọc trước.</b> Lần trước bạn đọc R{seen.revision}{seen.at ? ` (${dateText(new Date(seen.at).toISOString())})` : ''}; bản hiện hành là R{data.revision}.
     {facts.length > 0 && <ul>{facts.map((f, i) => <li key={i}>{f}</li>)}</ul>}
     {changedSections.length > 0 && <div className="rl-whatsnew-secs"><span>Mục có cập nhật:</span>{changedSections.map(s => <a key={s.id} href={`#${s.id}`}>{s.title}</a>)}</div>}
-    <a href={profileHref(item, 'phien-ban') + `&so-sanh=${seen.revision}-${data.revision}`}>So sánh R{seen.revision} với R{data.revision} →</a>
+    <a href={withParam(profileHref(item, 'phien-ban'), 'so-sanh', `${seen.revision}-${data.revision}`)}>So sánh R{seen.revision} với R{data.revision} →</a>
   </div>
 }
 
@@ -2150,7 +2167,7 @@ function VersionsTab({ item, history, currentId }) {
     const cur = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id].slice(-2)
     setPick(cur)
     const revs = readable.filter(i => cur.includes(i.record_id)).map(i => i.revision)
-    if (revs.length === 2) window.history.replaceState(null, '', profileHref(item, 'phien-ban') + `&so-sanh=${revs.join('-')}`)
+    if (revs.length === 2) window.history.replaceState(null, '', withParam(profileHref(item, 'phien-ban'), 'so-sanh', `${revs.join('-')}`))
   }
   return <section className="rl-ptab-body">
     <HistoryState history={history} />
@@ -2185,7 +2202,7 @@ function CurrentHint({ item, data, history }) {
   const fv = isNum(data.fair_value) && isNum(cur.fair_value) && data.fair_value !== cur.fair_value
     ? ` Giá trị ước tính ở R${cur.revision}: ${price(cur.fair_value)} (${deltaText({ value: d => d.fair_value, delta: 'rel' }, data, cur)}).` : ''
   return <>{` Bản hiện hành là R${cur.revision}.${fv}`} <a href={profileHref(item)}>Đọc R{cur.revision} →</a>{' · '}
-    <a href={profileHref(item, 'phien-ban') + `&so-sanh=${data.revision}-${cur.revision}`}>Xem khác biệt</a></>
+    <a href={withParam(profileHref(item, 'phien-ban'), 'so-sanh', `${data.revision}-${cur.revision}`)}>Xem khác biệt</a></>
 }
 
 // Đường dẫn cố định một bản theo record_id. Bản lịch sử luôn có cảnh báo, không tự chuyển sang bản hiện hành.
@@ -2684,18 +2701,22 @@ function LibraryRoutes() {
   useScrollSaver()
   const url = new URL(loc, window.location.origin)
   const path = url.pathname.split('/').filter(Boolean)
-  const exchange = (url.searchParams.get('exchange') || 'HOSE').toUpperCase()
-  const ticker = path[0] === 'research' && path[1] ? decodeURIComponent(path[1]).toUpperCase() : ''
-  const recordId = ticker && path[2] === 'r' && /^[0-9a-f-]{36}$/i.test(path[3] || '') ? path[3].toLowerCase() : ''
-  const noteId = ticker && path[2] === 'n' && /^[0-9a-f-]{36}$/i.test(path[3] || '') ? path[3].toLowerCase() : ''
-  const tabParam = LEGACY_TABS[url.searchParams.get('tab')] || url.searchParams.get('tab')
-  const tab = PROFILE_TABS.some(t => t.id === tabParam) ? tabParam : 'tong-quan'
-  // Chuẩn hóa địa chỉ bài để tab nhận ra cùng một bài (ví dụ /research/fpt → /research/FPT?exchange=HOSE).
+  // Địa chỉ cũ /research/... được đổi sang /co-phieu/... (thay thế trong lịch sử, giữ #mục).
+  const legacy = path[0] === 'research' ? modernPath(url.pathname + url.search) : ''
+  const stock = path[0] === 'co-phieu' && path[1] ? path : null
+  const exchange = (url.searchParams.get('san') || 'HOSE').toUpperCase()
+  const ticker = stock ? decodeURIComponent(stock[1]).toUpperCase() : ''
+  const uuid = v => /^[0-9a-f-]{36}$/i.test(v || '') ? v.toLowerCase() : ''
+  const recordId = stock && stock[2] === 'ban' ? uuid(stock[3]) : ''
+  const noteId = stock && stock[2] === 'chuyen-de' ? uuid(stock[3]) : ''
+  const tab = stock && !stock[3] && PROFILE_TABS.some(t => t.id === stock[2]) ? stock[2] : 'tong-quan'
   const pair = tab === 'phien-ban' && /^\d+-\d+$/.test(url.searchParams.get('so-sanh') || '') ? url.searchParams.get('so-sanh') : ''
-  const canonical = recordId ? recordHref({ ticker, exchange }, recordId) : noteId ? noteHref({ ticker, exchange }, noteId)
-    : ticker ? profileHref({ ticker, exchange }, tab) + (pair ? `&so-sanh=${pair}` : '') : ''
+  // Chuẩn hóa để tab nhận ra cùng một bài (ví dụ /co-phieu/fpt → /co-phieu/FPT).
+  const canonical = legacy || (recordId ? recordHref({ ticker, exchange }, recordId) : noteId ? noteHref({ ticker, exchange }, noteId)
+    : ticker ? (pair ? withParam(profileHref({ ticker, exchange }, tab), 'so-sanh', pair) : profileHref({ ticker, exchange }, tab)) : '')
   useEffect(() => { if (canonical && canonical !== loc) navigate(canonical + window.location.hash, { replace: true }) }, [canonical, loc])
   useEffect(() => { if (path[0] !== 'compare' && path.length) patchTabs({ last: loc }) }, [loc]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (legacy) return null
   if (noteId) return <NotePage key={canonical} ticker={ticker} exchange={exchange} id={noteId} />
   if (recordId) return <RecordPage key={canonical} ticker={ticker} exchange={exchange} id={recordId} />
   if (ticker) return <ResearchPage key={researchHref({ ticker, exchange })} ticker={ticker} exchange={exchange} tab={tab} />
