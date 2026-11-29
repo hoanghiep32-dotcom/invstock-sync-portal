@@ -5,6 +5,7 @@
 //    | { action: "validate_note", text } | { action: "import_note", text }
 //    | { action: "review_note", note_version_id, expected_sha256, decision: "approved"|"rejected", note? }
 //    | { action: "publish_note", note_version_id, expected_sha256, visibility }
+//    | { action: "publish_note_public_override", note_version_id, expected_sha256, reason }  admin nâng Note members lên công khai, bắt buộc lý do
 //    | { action: "withdraw_note", note_version_id, reason }
 //    | { action: "validate_operation", text } | { action: "import_operation", text }
 //    | { action: "preview_integration", operation_id, text }               GĐ 5: kiểm tra bản ứng viên, diff theo block, bundle hash
@@ -201,6 +202,10 @@ Deno.serve(async (req) => {
       case "publish_note":
         return rpc("lib_note_publish", { p_note_version_id: uuidArg(body.note_version_id, "note_version_id"),
           p_expected_sha256: String(body.expected_sha256 ?? ""), p_visibility: String(body.visibility ?? "members"), p_actor: actor });
+      case "publish_note_public_override":
+        return rpc("lib_note_publish_public_override", { p_note_version_id: uuidArg(body.note_version_id, "note_version_id"),
+          p_expected_sha256: String(body.expected_sha256 ?? ""), p_actor: actor,
+          p_reason: typeof body.reason === "string" ? body.reason : "" });
       case "withdraw_note":
         return rpc("lib_note_withdraw", { p_note_version_id: uuidArg(body.note_version_id, "note_version_id"), p_actor: actor,
           p_reason: typeof body.reason === "string" ? body.reason : "" });
