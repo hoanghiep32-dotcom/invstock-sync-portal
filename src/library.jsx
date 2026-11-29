@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './style.css'
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
-import { GlossaryProvider, GlossaryScope, GlossaryPage, Term } from './glossary.jsx'
+import { GlossaryProvider, GlossaryScope, GlossaryPage, Term, useGlossaryTerms } from './glossary.jsx'
+import { ICB, icbOf, icbName, icbChildren } from './icb.js'
 
 // Thư viện công khai v2 – giao diện đọc.
 // Chỉ đọc bản đã xuất bản qua Edge Function public-research-library.
@@ -97,7 +98,7 @@ function useLinkInterceptor() {
       const href = a.getAttribute('href')
       if (!href || href.startsWith('#')) return
       const url = new URL(a.href, window.location.href)
-      if (url.origin !== window.location.origin || url.pathname.startsWith('/admin')) return
+      if (url.origin !== window.location.origin || url.pathname.startsWith('/admin') || url.pathname.startsWith('/api/')) return
       if (url.pathname + url.search === currentPath() && url.hash) return
       e.preventDefault()
       navigate(url.pathname + url.search + url.hash)
@@ -158,12 +159,24 @@ const TABS_KEY = 'invstock_tabs_v1'
 const TABS_EVENT = 'rl:tabs'
 const MAX_TABS = 8
 
+// Đổi địa chỉ cũ (/research/FPT?exchange=HOSE&tab=...) sang dạng mới; địa chỉ khác giữ nguyên.
+function modernPath(path) {
+  const m = /^\/research\/([^/?#]+)(?:\/(r|n)\/([0-9a-f-]{36}))?(\?[^#]*)?/i.exec(path)
+  if (!m) return path
+  const q = new URLSearchParams(m[4] || '')
+  const item = { ticker: decodeURIComponent(m[1]).toUpperCase(), exchange: (q.get('exchange') || 'HOSE').toUpperCase() }
+  if (m[2]) return (m[2].toLowerCase() === 'r' ? recordHref : noteHref)(item, m[3].toLowerCase())
+  const tab = LEGACY_TABS[q.get('tab')] || q.get('tab')
+  const href = profileHref(item, PROFILE_TABS.some(t => t.id === tab) ? tab : '')
+  return q.get('so-sanh') ? withParam(href, 'so-sanh', q.get('so-sanh')) : href
+}
+
 function readTabs() {
   const v = storage.get(TABS_KEY, null) || {}
   return {
-    tabs: Array.isArray(v.tabs) ? v.tabs.filter(t => t && typeof t.path === 'string' && t.path.startsWith('/')) : [],
+    tabs: Array.isArray(v.tabs) ? v.tabs.filter(t => t && typeof t.path === 'string' && t.path.startsWith('/')).map(t => ({ ...t, path: withoutProfileTab(modernPath(t.path)) })) : [],
     home: typeof v.home === 'string' && v.home.startsWith('/') ? v.home : '/',
-    last: typeof v.last === 'string' && v.last.startsWith('/') ? v.last : '/'
+    last: typeof v.last === 'string' && v.last.startsWith('/') ? modernPath(v.last) : '/'
   }
 }
 function writeTabs(next) {
@@ -288,7 +301,7 @@ const COMMITTEE = {
   portfolio: 'Quản lý danh mục'
 }
 
-function Badge({ map, value, code = true, className = '' }) {
+function Badge({ map, value, code = false, className = '' }) {
   if (!value) return <span className="rl-badge tone-gray">—</span>
   const m = map[value]
   return <span className={`rl-badge tone-${m?.tone || 'gray'} ${className}`} title={value}>
@@ -326,7 +339,7 @@ function TopBar({ children, progress }) {
         <span className="rl-brand-text"><strong>INVSTOCK TRACKER</strong><small>INVESTMENT RESEARCH</small></span>
       </a>
       <div className="rl-topbar-mid">{children}</div>
-      <nav className="rl-topbar-nav"><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin">Admin</a></nav>
+      <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin">Admin</a></nav>
     </div>
     <TabStrip />
     {progress !== undefined && <div className="rl-progress" style={{ transform: `scaleX(${progress})` }} />}
@@ -337,7 +350,7 @@ const HomeIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 1
 
 // Hàng tab: Thư viện luôn ở đầu, sau đó là các bài đang mở. Đóng tab không xóa bài, chỉ bỏ khỏi hàng.
 // Tab hồ sơ (Tổng quan / Lịch sử…) vẫn thuộc cùng một tab bài đang mở.
-const withoutProfileTab = path => path.replace(/&tab=[a-z-]+/, '')
+const withoutProfileTab = path => path.replace(/^(\/co-phieu\/[^/?]+)\/(phien-ban|chuyen-de)(?=$|\?)/, '$1').replace(/[?&]so-sanh=[0-9-]+/, '').replace(/^([^?]*)&/, '$1?')
 
 function TabStrip() {
   const { tabs, home } = useTabs()
@@ -369,7 +382,7 @@ function TabStrip() {
 
 function Footer() {
   return <footer className="rl-footer">
-    InvStock Tracker · Nội dung chỉ phục vụ nghiên cứu và tham khảo, không phải khuyến nghị mua bán chứng khoán.
+    InvStock Tracker · Nội dung chỉ phục vụ nghiên cứu và tham khảo, không phải khuyến nghị mua bán chứng khoán. · <a href="/api/v1">API công khai</a>
   </footer>
 }
 
@@ -398,8 +411,11 @@ function readQuery() {
     decision: q.get('decision') || '',
     gate: q.get('gate') || '',
     sector: q.get('sector') || '',
+    watch: q.get('theo-doi') === '1',
+    minScore: /^\d{1,3}$/.test(q.get('diem') || '') ? q.get('diem') : '',
+    minMos: /^-?\d{1,3}$/.test(q.get('mos') || '') ? q.get('mos') : '',
     sort: SORTS[q.get('sort')] ? q.get('sort') : 'recent',
-    view: q.get('view') === 'table' ? 'table' : 'cards'
+    view: ['table', 'sector'].includes(q.get('view')) ? q.get('view') : 'cards'
   }
 }
 
@@ -410,6 +426,9 @@ function writeQuery(state) {
   if (state.decision) q.set('decision', state.decision)
   if (state.gate) q.set('gate', state.gate)
   if (state.sector) q.set('sector', state.sector)
+  if (state.watch) q.set('theo-doi', '1')
+  if (state.minScore) q.set('diem', state.minScore)
+  if (state.minMos) q.set('mos', state.minMos)
   if (state.sort !== 'recent') q.set('sort', state.sort)
   if (state.view !== 'cards') q.set('view', state.view)
   const s = q.toString()
@@ -418,10 +437,89 @@ function writeQuery(state) {
   patchTabs({ home: path, last: path })
 }
 
-const researchHref = item => `/research/${encodeURIComponent(item.ticker)}?exchange=${encodeURIComponent(item.exchange || 'HOSE')}`
+// Địa chỉ dễ đọc (đợt 3): /co-phieu/FPT, /co-phieu/FPT/phien-ban, /co-phieu/FPT/ban/<id>, /co-phieu/FPT/chuyen-de/<id>.
+// Sàn HOSE là mặc định; mã sàn khác thêm ?san=HNX. Địa chỉ cũ /research/... vẫn mở được và tự chuyển sang dạng mới.
+const stockBase = item => `/co-phieu/${encodeURIComponent(String(item.ticker).toUpperCase())}`
+const sanQuery = item => (item.exchange || 'HOSE').toUpperCase() === 'HOSE' ? '' : `?san=${encodeURIComponent(item.exchange.toUpperCase())}`
+const withParam = (href, k, v) => `${href}${href.includes('?') ? '&' : '?'}${k}=${v}`
+const researchHref = item => stockBase(item) + sanQuery(item)
 const screeningHref = item => `/screening/${encodeURIComponent(item.lineage_key)}`
 const compareHref = items => `/compare?items=${items.map(i => `${i.ticker}.${i.exchange || 'HOSE'}`).join(',')}`
 const researchTab = (item, company) => ({ path: researchHref(item), kind: 'research', ticker: item.ticker, exchange: item.exchange || 'HOSE', title: item.ticker, sub: company || item.company || 'Full Research' })
+
+// Danh sách theo dõi: lưu trong trình duyệt (chưa có tài khoản). Đồng bộ giữa các tab qua sự kiện storage.
+const WATCH_KEY = 'invstock_watch_v1'
+const watchId = item => `${item.ticker}:${item.exchange || 'HOSE'}`
+const watchListeners = new Set()
+function readWatch() { const v = storage.get(WATCH_KEY, []); return Array.isArray(v) ? v : [] }
+function toggleWatch(item) {
+  const id = watchId(item), cur = readWatch()
+  storage.set(WATCH_KEY, cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id])
+  watchListeners.forEach(fn => fn())
+}
+function useWatch() {
+  const [list, setList] = useState(readWatch)
+  useEffect(() => {
+    const fn = () => setList(readWatch())
+    const onStorage = e => { if (e.key === WATCH_KEY) fn() }
+    watchListeners.add(fn); window.addEventListener('storage', onStorage)
+    return () => { watchListeners.delete(fn); window.removeEventListener('storage', onStorage) }
+  }, [])
+  return useMemo(() => new Set(list), [list])
+}
+function StarButton({ item }) {
+  const watched = useWatch().has(watchId(item))
+  return <button type="button" className={`rl-star ${watched ? 'on' : ''}`} aria-pressed={watched}
+    title={watched ? 'Bỏ khỏi danh sách theo dõi' : 'Thêm vào danh sách theo dõi'}
+    onClick={e => { e.preventDefault(); e.stopPropagation(); toggleWatch(item) }}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" /></svg>
+    <span className="rl-sr">{watched ? 'Đang theo dõi' : 'Theo dõi'}</span>
+  </button>
+}
+
+// Bộ lọc đã lưu: tên + chuỗi truy vấn, lưu trong trình duyệt.
+const SAVED_KEY = 'invstock_saved_filters_v1'
+const FILTER_KEYS = ['q', 'decision', 'gate', 'sector', 'watch', 'minScore', 'minMos']
+function filterSummary(f) {
+  const parts = []
+  if (f.watch) parts.push('đang theo dõi')
+  if (f.decision) parts.push(DECISION[f.decision]?.vi || f.decision)
+  if (f.gate) parts.push(`rủi ro ${GATE[f.gate]?.vi || f.gate}`)
+  if (f.sector) parts.push(ICB[f.sector]?.vi || f.sector)
+  if (f.minScore) parts.push(`điểm ≥ ${f.minScore}`)
+  if (f.minMos) parts.push(`biên an toàn ≥ ${f.minMos}%`)
+  if (f.q) parts.push(`"${f.q}"`)
+  return parts.join(', ')
+}
+function SavedFilters({ f, set }) {
+  const [saved, setSaved] = useState(() => { const v = storage.get(SAVED_KEY, []); return Array.isArray(v) ? v : [] })
+  const [naming, setNaming] = useState(false)
+  const [name, setName] = useState('')
+  const persist = next => { setSaved(next); storage.set(SAVED_KEY, next) }
+  const active = FILTER_KEYS.some(k => f[k])
+  const same = s => FILTER_KEYS.every(k => (s.filter[k] || '') === (f[k] || ''))
+  const save = e => {
+    e.preventDefault()
+    const n = name.trim() || filterSummary(f)
+    persist([...saved.filter(s => s.name !== n), { name: n, filter: Object.fromEntries(FILTER_KEYS.map(k => [k, f[k]])) }])
+    setNaming(false); setName('')
+  }
+  if (!saved.length && !active) return null
+  return <div className="rl-saved" aria-label="Bộ lọc đã lưu">
+    {saved.length > 0 && <span className="rl-saved-label">Bộ lọc của bạn</span>}
+    {saved.map(s => <span key={s.name} className={`rl-saved-chip ${same(s) ? 'active' : ''}`}>
+      <button type="button" onClick={() => set({ ...Object.fromEntries(FILTER_KEYS.map(k => [k, k === 'watch' ? false : ''])), ...s.filter })} title={filterSummary(s.filter)}>{s.name}</button>
+      <button type="button" className="x" onClick={() => persist(saved.filter(x => x !== s))} aria-label={`Xóa bộ lọc ${s.name}`} title="Xóa bộ lọc này">×</button>
+    </span>)}
+    {active && !saved.some(same) && (naming
+      ? <form className="rl-saved-form" onSubmit={save}>
+        <input autoFocus value={name} onChange={e => setName(e.target.value)} placeholder={filterSummary(f)} aria-label="Tên bộ lọc" maxLength={40}
+          onKeyDown={e => { if (e.key === 'Escape') setNaming(false) }} />
+        <button type="submit" className="rl-link">Lưu</button><button type="button" className="rl-link" onClick={() => setNaming(false)}>Hủy</button>
+      </form>
+      : <button type="button" className="rl-link" onClick={() => setNaming(true)}>+ Lưu bộ lọc này</button>)}
+  </div>
+}
 
 // Nút mở bài vào tab mà không rời trang hiện tại, để gom 2–3 bài rồi đọc/so sánh.
 function OpenTabButton({ item, compact = false }) {
@@ -434,10 +532,47 @@ function OpenTabButton({ item, compact = false }) {
   </button>
 }
 
+// Độ tươi dữ liệu theo ngày cutoff: quá 1 quý thì nhắc, quá 2 quý thì cần cập nhật. Vừa công bố trong 14 ngày thì báo mới.
+const DAY = 86400000
+function freshness(item) {
+  const age = item.cutoff ? (Date.now() - new Date(item.cutoff).getTime()) / DAY : null
+  const sincePub = item.published_at ? (Date.now() - new Date(item.published_at).getTime()) / DAY : null
+  if (isNum(age) && age > 190) return { tone: 'orange', vi: 'Cần cập nhật', tip: `Dữ liệu đã ${Math.round(age)} ngày, quá 2 quý báo cáo` }
+  if (isNum(age) && age > 100) return { tone: 'amber', vi: 'Dữ liệu hơn 1 quý', tip: `Dữ liệu đã ${Math.round(age)} ngày` }
+  if (isNum(sincePub) && sincePub <= 14) return { tone: 'blue', vi: item.previous ? 'Mới cập nhật' : 'Mới công bố', tip: `Công bố ${dateText(item.published_at)}` }
+  return null
+}
+function FreshTag({ item }) {
+  const f = freshness(item)
+  return f ? <span className={`rl-badge tone-${f.tone} rl-fresh`} title={f.tip}>{f.vi}</span> : null
+}
+// Mũi tên thay đổi so với bản liền trước (list trả kèm previous khi mã đã có bản lịch sử).
+function Delta({ item, value, kind = 'rel' }) {
+  const prev = item.previous
+  if (!prev) return null
+  const a = value(prev), b = value(item)
+  if (!isNum(a) || !isNum(b) || a === b) return null
+  const up = b > a
+  const text = kind === 'rel' ? `${up ? '+' : ''}${((b / a - 1) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`
+    : kind === 'pp' ? `${up ? '+' : ''}${((b - a) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} đ%`
+    : `${up ? '+' : ''}${(b - a).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}`
+  return <small className={`rl-delta ${up ? 'up' : 'down'}`} title={`So với R${prev.revision}`}>{up ? '▲' : '▼'} {text}</small>
+}
+const scoreOf = d => d.official_total ?? d.normalized_score
+function CardChange({ item }) {
+  const prev = item.previous
+  if (!prev) return null
+  const parts = []
+  if (prev.decision_status !== item.decision_status) parts.push(<span key="d">kết luận <Badge map={DECISION} value={prev.decision_status} /> → <Badge map={DECISION} value={item.decision_status} /></span>)
+  if (prev.risk_gate !== item.risk_gate) parts.push(<span key="g">mức rủi ro <Badge map={GATE} value={prev.risk_gate} /> → <Badge map={GATE} value={item.risk_gate} /></span>)
+  if (isNum(scoreOf(prev)) && isNum(scoreOf(item)) && scoreOf(prev) !== scoreOf(item)) parts.push(<span key="s">điểm <Delta item={item} value={scoreOf} kind="abs" /></span>)
+  return <div className="rl-card-change">So với R{prev.revision}: {parts.length ? parts : <span className="rl-muted">kết luận và điểm giữ nguyên</span>}</div>
+}
+
 function ScoreMeter({ value, provisional }) {
   const v = isNum(value) ? Math.max(0, Math.min(100, value)) : null
   return <div className="rl-meter" title={provisional ? 'Điểm tạm: chưa đủ coverage để thành điểm chính thức' : 'Điểm chính thức'}>
-    <div className="rl-meter-top"><span>Điểm</span><b>{score(value)}<small>/100</small>{provisional && v !== null && <em>tạm</em>}</b></div>
+    <div className="rl-meter-top"><span>Điểm chất lượng</span><b>{score(value)}<small>/100</small>{provisional && v !== null && <em>tạm</em>}</b></div>
     <div className="rl-meter-bar"><i style={{ width: `${v ?? 0}%` }} className={provisional ? 'provisional' : ''} /></div>
   </div>
 }
@@ -449,18 +584,19 @@ function ResearchCard({ item }) {
       <div>
         <div className="rl-card-ticker">{item.ticker}<span>{item.exchange}</span></div>
         <h3>{item.company || item.ticker}</h3>
-        <div className="rl-card-sector">{item.sector || '—'}</div>
+        <div className="rl-card-sector">{icbOf(item).label}</div>
       </div>
-      <Badge map={DECISION} value={item.decision_status} code={false} />
+      <div className="rl-card-tr"><Badge map={DECISION} value={item.decision_status} code={false} /><StarButton item={item} /></div>
     </div>
     <ScoreMeter value={item.official_total ?? item.normalized_score} provisional={provisional} />
+    <CardChange item={item} />
     <dl className="rl-card-facts">
-      <div><dt>Giá trị hợp lý</dt><dd>{price(item.fair_value)}</dd></div>
-      <div><dt>MOS</dt><dd className={isNum(item.mos) && isNum(item.required_mos) && item.mos >= item.required_mos ? 'good' : ''}>{pct(item.mos)}</dd></div>
-      <div><dt>Rủi ro</dt><dd><Badge map={GATE} value={item.risk_gate} code={false} /></dd></div>
+      <div><dt title={KF.value.what}>Giá trị ước tính</dt><dd>{price(item.fair_value)}<Delta item={item} value={d => d.fair_value} /></dd></div>
+      <div><dt title={KF.mos.what}>Biên an toàn</dt><dd className={isNum(item.mos) && isNum(item.required_mos) && item.mos >= item.required_mos ? 'good' : ''}>{pct(item.mos)}</dd></div>
+      <div><dt title={KF.risk.what}>Mức rủi ro</dt><dd><Badge map={GATE} value={item.risk_gate} code={false} /></dd></div>
     </dl>
     <div className="rl-card-foot">
-      <span>Dữ liệu đến {dateText(item.cutoff)} · R{item.revision}{item.visibility === 'members' ? ' · Thành viên' : ''}</span>
+      <span>Dữ liệu đến {dateText(item.cutoff)} · R{item.revision}{item.visibility === 'members' ? ' · Thành viên' : ''} <FreshTag item={item} /></span>
       <span className="rl-card-actions"><OpenTabButton item={item} /><span className="rl-card-cta">Đọc →</span></span>
     </div>
   </a>
@@ -468,16 +604,17 @@ function ResearchCard({ item }) {
 
 function ResearchTable({ items }) {
   return <div className="rl-table-wrap"><table className="rl-table rl-table-list">
-    <thead><tr><th>Mã</th><th>Công ty</th><th>Quyết định</th><th>Rủi ro</th><th className="num">Điểm</th><th className="num">Giá trị HL</th><th className="num">MOS</th><th>Dữ liệu đến</th><th><span className="rl-sr">Mở tab</span></th></tr></thead>
+    <thead><tr><th><span className="rl-sr">Theo dõi</span></th><th>Mã</th><th>Công ty</th><th title={KF.decision.what}>Kết luận</th><th title={KF.risk.what}>Mức rủi ro</th><th className="num" title={KF.score.what}>Điểm</th><th className="num" title={KF.value.what}>Giá trị ước tính</th><th className="num" title={KF.mos.what}>Biên an toàn</th><th>Dữ liệu đến</th><th><span className="rl-sr">Mở tab</span></th></tr></thead>
     <tbody>{items.map(item => <tr key={item.lineage_key} onClick={() => navigate(researchHref(item))}>
+      <td className="rl-td-star"><StarButton item={item} /></td>
       <td><a href={researchHref(item)} className="rl-strong">{item.ticker}</a><small className="rl-muted"> {item.exchange}</small></td>
-      <td>{item.company}<div className="rl-muted rl-small">{item.sector}</div></td>
+      <td>{item.company}<div className="rl-muted rl-small">{icbOf(item).label}</div></td>
       <td><Badge map={DECISION} value={item.decision_status} code={false} /></td>
       <td><Badge map={GATE} value={item.risk_gate} code={false} /></td>
-      <td className="num">{score(item.official_total ?? item.normalized_score)}{item.official_total == null && item.normalized_score != null && <small className="rl-muted"> tạm</small>}</td>
-      <td className="num">{price(item.fair_value)}</td>
+      <td className="num">{score(item.official_total ?? item.normalized_score)}{item.official_total == null && item.normalized_score != null && <small className="rl-muted"> tạm</small>}<Delta item={item} value={scoreOf} kind="abs" /></td>
+      <td className="num">{price(item.fair_value)}<Delta item={item} value={d => d.fair_value} /></td>
       <td className="num">{pct(item.mos)}</td>
-      <td>{dateText(item.cutoff)}</td>
+      <td>{dateText(item.cutoff)} <small className="rl-muted">R{item.revision}</small><FreshTag item={item} /></td>
       <td><OpenTabButton item={item} compact /></td>
     </tr>)}</tbody>
   </table></div>
@@ -513,17 +650,53 @@ function ContinueReading() {
   </a>
 }
 
+const sectorHref = code => `/nganh/${code}`
+const median = xs => { const v = xs.filter(isNum).sort((a, b) => a - b); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null }
+
+// Gom bài theo ngành ICB cấp 1, trong mỗi ngành chia nhỏ theo cấp 2 khi có từ 2 nhóm trở lên.
+function groupBySector(items) {
+  const groups = new Map()
+  items.forEach(item => {
+    const c = icbOf(item)
+    const k = c.industry || '_'
+    if (!groups.has(k)) groups.set(k, { code: c.industry, name: c.industryLabel, items: [] })
+    groups.get(k).items.push(item)
+  })
+  return [...groups.values()].sort((a, b) => (a.code || '99').localeCompare(b.code || '99'))
+}
+
+function SectorStats({ items }) {
+  const dec = Object.keys(DECISION).map(d => [d, items.filter(i => i.decision_status === d).length]).filter(([, n]) => n)
+  return <div className="rl-sector-stats">
+    <span><b>{items.length}</b> mã</span>
+    <span title="Trung vị điểm chất lượng">điểm trung vị <b>{score(median(items.map(scoreOf)))}</b></span>
+    <span title="Trung vị biên an toàn">biên an toàn trung vị <b>{pct(median(items.map(i => i.mos)))}</b></span>
+    {dec.map(([d, n]) => <span key={d}><Badge map={DECISION} value={d} /> {n}</span>)}
+  </div>
+}
+
+function SectorView({ items }) {
+  return <div className="rl-sector-groups">{groupBySector(items).map(g => <section className="rl-sector-group" key={g.code || '_'}>
+    <div className="rl-sector-head">
+      <h2>{g.code ? <a href={sectorHref(g.code)}>{g.name}</a> : g.name}{g.code && <small>ICB {g.code}</small>}</h2>
+      <SectorStats items={g.items} />
+    </div>
+    <ResearchTable items={g.items} />
+  </section>)}</div>
+}
+
 function Home() {
   const { data, loading, error } = useApi({ action: 'list' }, [])
   const [f, setF] = useState(readQuery)
   const searchRef = useRef(null)
+  const watch = useWatch()
   const set = patch => setF(prev => ({ ...prev, ...patch }))
   useEffect(() => { writeQuery(f) }, [f])
   useEffect(() => { document.title = 'Thư viện nghiên cứu · InvStock' }, [])
   useScrollMemory('home', !loading)
   useEffect(() => {
     const onKey = e => {
-      if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'SELECT') {
+      if (e.key === '/' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
         e.preventDefault(); searchRef.current?.focus()
       }
     }
@@ -536,19 +709,25 @@ function Home() {
   const options = useMemo(() => ({
     decisions: Object.keys(DECISION).filter(d => all.some(r => r.decision_status === d)),
     gates: Object.keys(GATE).filter(g => all.some(r => r.risk_gate === g)),
-    sectors: [...new Set(all.map(r => r.sector).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))
+    sectors: [...new Set(all.map(r => icbOf(r).industry).filter(Boolean))].sort()
   }), [all])
 
   const needle = fold(f.q.trim())
+  const minScore = f.minScore === '' ? null : Number(f.minScore)
+  const minMos = f.minMos === '' ? null : Number(f.minMos) / 100
   const research = useMemo(() => all
-    .filter(r => !needle || fold(`${r.ticker} ${r.company} ${r.sector} ${r.exchange}`).includes(needle))
+    .filter(r => !needle || fold(`${r.ticker} ${r.company} ${r.sector} ${r.exchange} ${icbOf(r).label} ${icbOf(r).industryLabel}`).includes(needle))
     .filter(r => !f.decision || r.decision_status === f.decision)
     .filter(r => !f.gate || r.risk_gate === f.gate)
-    .filter(r => !f.sector || r.sector === f.sector)
-    .sort(SORTS[f.sort].fn), [all, needle, f.decision, f.gate, f.sector, f.sort])
+    .filter(r => !f.sector || (ICB[f.sector] ? (icbOf(r).industry === f.sector || icbOf(r).code === f.sector) : r.sector === f.sector))
+    .filter(r => !f.watch || watch.has(watchId(r)))
+    .filter(r => minScore === null || (isNum(scoreOf(r)) && scoreOf(r) >= minScore))
+    .filter(r => minMos === null || (isNum(r.mos) && r.mos >= minMos))
+    .sort(SORTS[f.sort].fn), [all, needle, f.decision, f.gate, f.sector, f.sort, f.watch, watch, minScore, minMos])
   const screeningList = useMemo(() => screenings.filter(s => !needle || fold(`${s.strategy} ${s.universe}`).includes(needle)), [screenings, needle])
   const lastUpdate = useMemo(() => [...all, ...screenings].map(x => x.published_at).filter(Boolean).sort().pop(), [all, screenings])
-  const hasFilters = f.q || f.decision || f.gate || f.sector
+  const hasFilters = FILTER_KEYS.some(k => f[k])
+  const watchCount = all.filter(r => watch.has(watchId(r))).length
 
   return <div className="rl">
     <TopBar />
@@ -561,9 +740,10 @@ function Home() {
         <div className="rl-search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input ref={searchRef} type="search" value={f.q} onChange={e => set({ q: e.target.value })}
-            placeholder="Tìm mã cổ phiếu, tên công ty hoặc ngành…" aria-label="Tìm kiếm" />
+            placeholder="Lọc theo mã, tên công ty hoặc ngành…" aria-label="Lọc danh sách" />
           {f.q ? <button type="button" onClick={() => set({ q: '' })} aria-label="Xóa tìm kiếm">×</button> : <kbd>/</kbd>}
         </div>
+        <p className="rl-search-hint"><button type="button" className="rl-link" onClick={openPalette}>Tìm cả trong nội dung bài, thuật ngữ và ngành</button><span className="rl-kbd-hint"> · phím tắt <kbd>Ctrl</kbd> <kbd>K</kbd></span></p>
         <ContinueReading />
       </section>
 
@@ -578,32 +758,40 @@ function Home() {
 
       {f.tab === 'research' && <>
         <div className="rl-filters">
-          {options.decisions.length > 0 && <div className="rl-chips" role="group" aria-label="Lọc theo quyết định">
-            <button className={!f.decision ? 'active' : ''} onClick={() => set({ decision: '' })}>Tất cả</button>
+          <div className="rl-chips" role="group" aria-label="Lọc theo kết luận">
+            <button className={!f.decision && !f.watch ? 'active' : ''} onClick={() => set({ decision: '', watch: false })}>Tất cả</button>
+            <button className={f.watch ? 'active rl-chip-watch' : 'rl-chip-watch'} onClick={() => set({ watch: !f.watch })} title="Chỉ hiện mã bạn đã gắn sao">★ Theo dõi <span>{watchCount}</span></button>
             {options.decisions.map(d => <button key={d} className={f.decision === d ? `active tone-${DECISION[d].tone}` : ''} onClick={() => set({ decision: f.decision === d ? '' : d })}>{DECISION[d].vi}</button>)}
-          </div>}
+          </div>
           <div className="rl-filter-row">
-            {options.sectors.length > 1 && <label className="rl-select"><span>Ngành</span>
-              <select value={f.sector} onChange={e => set({ sector: e.target.value })}><option value="">Tất cả</option>{options.sectors.map(s => <option key={s}>{s}</option>)}</select></label>}
-            {options.gates.length > 0 && <label className="rl-select"><span>Rủi ro</span>
+            {options.sectors.length > 0 && <label className="rl-select"><span>Ngành</span>
+              <select value={f.sector} onChange={e => set({ sector: e.target.value })}><option value="">Tất cả</option>{options.sectors.map(s => <option key={s} value={s}>{icbName(s)}</option>)}</select></label>}
+            {options.gates.length > 0 && <label className="rl-select"><span>Mức rủi ro</span>
               <select value={f.gate} onChange={e => set({ gate: e.target.value })}><option value="">Tất cả</option>{options.gates.map(g => <option key={g} value={g}>{GATE[g].vi}</option>)}</select></label>}
+            <label className="rl-select rl-num"><span>Điểm từ</span>
+              <input type="number" inputMode="numeric" min="0" max="100" step="5" value={f.minScore} placeholder="0" onChange={e => set({ minScore: e.target.value.replace(/[^\d]/g, '').slice(0, 3) })} /></label>
+            <label className="rl-select rl-num"><span>Biên an toàn từ</span>
+              <input type="number" inputMode="numeric" min="-100" max="100" step="5" value={f.minMos} placeholder="—" onChange={e => set({ minMos: e.target.value.replace(/[^\d-]/g, '').slice(0, 4) })} /><em>%</em></label>
             <label className="rl-select"><span>Sắp xếp</span>
               <select value={f.sort} onChange={e => set({ sort: e.target.value })}>{Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}</select></label>
             <div className="rl-view-toggle" role="group" aria-label="Kiểu hiển thị">
               <button className={f.view === 'cards' ? 'active' : ''} onClick={() => set({ view: 'cards' })} title="Dạng thẻ">▦</button>
               <button className={f.view === 'table' ? 'active' : ''} onClick={() => set({ view: 'table' })} title="Dạng bảng">☰</button>
+              <button className={f.view === 'sector' ? 'active' : ''} onClick={() => set({ view: 'sector' })} title="Theo ngành">Ngành</button>
             </div>
           </div>
+          <SavedFilters f={f} set={set} />
         </div>
         {!loading && !error && <div className="rl-result-line">
           {hasFilters ? `${research.length} / ${all.length} báo cáo phù hợp` : `${all.length} báo cáo`}
-          {hasFilters && <button className="rl-link" onClick={() => set({ q: '', decision: '', gate: '', sector: '' })}>Xóa bộ lọc</button>}
+          {hasFilters && <button className="rl-link" onClick={() => set({ q: '', decision: '', gate: '', sector: '', watch: false, minScore: '', minMos: '' })}>Xóa bộ lọc</button>}
+          <a className="rl-link rl-push" href="/nganh">Xem tất cả ngành →</a>
         </div>}
         {loading && <div className="rl-cards">{[0, 1, 2].map(i => <div className="rl-card rl-card-ghost" key={i}><Skeleton rows={4} /></div>)}</div>}
         {error && <Empty tone="error">Không tải được thư viện ({error}). Hãy thử tải lại trang.</Empty>}
         {!loading && !error && (research.length
-          ? (f.view === 'table' ? <ResearchTable items={research} /> : <div className="rl-cards">{research.map(item => <ResearchCard item={item} key={item.lineage_key} />)}</div>)
-          : <Empty>{all.length ? 'Không có báo cáo nào khớp với tìm kiếm.' : 'Chưa có Full Research nào được xuất bản.'}</Empty>)}
+          ? (f.view === 'table' ? <ResearchTable items={research} /> : f.view === 'sector' ? <SectorView items={research} /> : <div className="rl-cards">{research.map(item => <ResearchCard item={item} key={item.lineage_key} />)}</div>)
+          : <Empty>{f.watch && !watchCount ? 'Bạn chưa theo dõi mã nào. Bấm ngôi sao trên thẻ để thêm.' : all.length ? 'Không có báo cáo nào khớp với bộ lọc.' : 'Chưa có Full Research nào được xuất bản.'}</Empty>)}
       </>}
 
       {f.tab === 'screening' && <>
@@ -612,6 +800,52 @@ function Home() {
         {!loading && !error && (screeningList.length
           ? <div className="rl-cards">{screeningList.map(item => <ScreeningCard item={item} key={item.lineage_key} />)}</div>
           : <Empty>{screenings.length ? 'Không có Screening nào khớp với tìm kiếm.' : 'Chưa có Screening nào được xuất bản.'}</Empty>)}
+      </>}
+    </main>
+    <Footer />
+  </div>
+}
+
+// Trang ngành: /nganh (mọi ngành ICB cấp 1) và /nganh/<mã> (một ngành cấp 1 hoặc cấp 2).
+function SectorPage({ code }) {
+  const { data, loading, error } = useApi({ action: 'list' }, [])
+  const all = data?.research || []
+  const node = ICB[code]
+  useEffect(() => { document.title = `${node ? node.vi : 'Ngành'} · Thư viện InvStock` }, [code]) // eslint-disable-line react-hooks/exhaustive-deps
+  const inCode = c => r => { const x = icbOf(r); return x.industry === c || x.code === c }
+  const items = useMemo(() => code ? all.filter(inCode(code)).sort(SORTS.score.fn) : [], [all, code]) // eslint-disable-line react-hooks/exhaustive-deps
+  const industries = useMemo(() => Object.keys(ICB).filter(k => k.length === 2).map(k => ({ code: k, items: all.filter(inCode(k)) })), [all]) // eslint-disable-line react-hooks/exhaustive-deps
+  const unassigned = all.filter(r => !icbOf(r).industry)
+  const subs = node && !node.parent ? icbChildren(code).map(c => ({ code: c, n: items.filter(inCode(c)).length })).filter(s => s.n) : []
+
+  return <div className="rl">
+    <TopBar />
+    <main className="rl-main">
+      <nav className="rl-crumbs"><a href="/">Thư viện</a><span>›</span>{code ? <><a href="/nganh">Ngành</a>{node?.parent && <><span>›</span><a href={sectorHref(node.parent)}>{icbName(node.parent)}</a></>}</> : <span>Ngành</span>}</nav>
+      {!code && <>
+        <section className="rl-intro"><div className="rl-intro-head"><h1>Ngành</h1><span className="rl-intro-meta">Phân ngành theo chuẩn ICB</span></div></section>
+        {loading && <Skeleton rows={4} />}
+        {error && <Empty tone="error">Không tải được thư viện ({error}).</Empty>}
+        {!loading && !error && <div className="rl-sector-index">
+          {industries.map(g => <a key={g.code} href={sectorHref(g.code)} className={`rl-sector-tile ${g.items.length ? '' : 'empty'}`}>
+            <small>ICB {g.code}</small><b>{icbName(g.code)}</b>
+            <span>{g.items.length ? `${g.items.length} mã · ${g.items.map(i => i.ticker).slice(0, 5).join(', ')}` : 'Chưa có bài'}</span>
+          </a>)}
+          {unassigned.length > 0 && <div className="rl-sector-tile empty"><small>—</small><b>Chưa phân ngành</b><span>{unassigned.map(i => i.ticker).join(', ')}</span></div>}
+        </div>}
+      </>}
+      {code && <>
+        <section className="rl-intro">
+          <div className="rl-intro-head"><h1>{node ? node.vi : `Ngành ${code}`}</h1><span className="rl-intro-meta">ICB {code}{node ? ` · ${node.en}` : ''}</span></div>
+          {!loading && !error && items.length > 0 && <SectorStats items={items} />}
+          {subs.length > 1 && <div className="rl-chips rl-sub-chips">{subs.map(s => <a key={s.code} href={sectorHref(s.code)}>{icbName(s.code)} <span>{s.n}</span></a>)}</div>}
+        </section>
+        {loading && <Skeleton rows={4} />}
+        {error && <Empty tone="error">Không tải được thư viện ({error}).</Empty>}
+        {!loading && !error && (items.length ? <>
+          <div className="rl-cards">{items.map(item => <ResearchCard item={item} key={item.lineage_key} />)}</div>
+          {items.length >= 2 && <p className="rl-result-line"><a className="rl-link" href={compareHref(items.slice(0, 3))}>So sánh {Math.min(3, items.length)} mã điểm cao nhất trong ngành →</a></p>}
+        </> : <Empty>Ngành này chưa có bài nào được xuất bản.</Empty>)}
       </>}
     </main>
     <Footer />
@@ -710,48 +944,109 @@ function ReportSection({ id, title, kicker, blocks, children }) {
   </section>
 }
 
+// Mã trạng thái tiếng Anh viết trong văn bản (WATCH, RESTRICTED…) được đọc thành nhãn tiếng Việt.
+// Chỉ thay đúng mã viết hoa đứng riêng; nội dung gốc trong JSON không đổi.
+const CODE_VI = Object.fromEntries([DECISION, GATE, THESIS].flatMap(m => Object.entries(m).map(([k, v]) => [k, v.vi])))
+const CODE_RE = new RegExp(`(?<![A-Za-z0-9_-])(${Object.keys(CODE_VI).sort((a, b) => b.length - a.length).map(k => k.replace(/[/]/g, '\\/')).join('|')})(?![A-Za-z0-9_-])`, 'g')
+const viCodes = text => typeof text === 'string' ? text.replace(CODE_RE, m => CODE_VI[m]) : text
+
 function Prose({ text }) {
   if (!text) return null
-  return <div className="rl-prose">{String(text).split(/\n{2,}/).map((p, i) => <p key={i}><Term>{p}</Term></p>)}</div>
+  return <div className="rl-prose">{viCodes(String(text)).split(/\n{2,}/).map((p, i) => <p key={i}><Term>{p}</Term></p>)}</div>
 }
 
 function BulletList({ items, tone = '' }) {
   if (!items?.length) return <p className="rl-muted">Không có.</p>
-  return <ul className={`rl-bullets ${tone}`}>{items.map((x, i) => <li key={i}><Term>{x}</Term></li>)}</ul>
+  return <ul className={`rl-bullets ${tone}`}>{items.map((x, i) => <li key={i}><Term>{viCodes(x)}</Term></li>)}</ul>
 }
 
 /* ---------- Các khối của Full Research ---------- */
+
+// Ô giải thích thuật ngữ: rê chuột (hoặc focus bằng bàn phím) để xem nhanh, bấm để ghim mở; Esc hoặc bấm ra ngoài để đóng.
+function InfoTip({ label, children }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const onDoc = e => { if (!ref.current?.contains(e.target)) setOpen(false) }
+    const onKey = e => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onDoc); document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey) }
+  }, [open])
+  return <span className={`rl-info ${open ? 'open' : ''}`} ref={ref}>
+    <button type="button" className="rl-info-btn" aria-expanded={open} aria-label={`Giải thích: ${label}`}
+      onClick={e => { e.preventDefault(); e.stopPropagation(); setOpen(!open) }}>?</button>
+    <span className="rl-info-pop" role="tooltip">{children}</span>
+  </span>
+}
+
+// Tên dễ hiểu cho 5 chỉ số đầu bài, kèm giải thích; thuật ngữ gốc của khung phân tích vẫn ghi ở cuối mỗi giải thích.
+const KF = {
+  decision: { label: 'Kết luận', term: 'Quyết định (Decision)',
+    what: 'Hành động mà bài nghiên cứu đề xuất với cổ phiếu này ở thời điểm đánh giá.',
+    how: 'Theo dõi: quan sát, chưa mua thêm. Tích lũy: có thể mua dần khi giá phù hợp. Nắm giữ: giữ nếu đang có. Chốt lời: cân nhắc bán bớt. Thoát / đánh giá lại: luận điểm không còn đúng.' },
+  risk: { label: 'Mức rủi ro', term: 'Cổng rủi ro (Risk Gate)',
+    what: 'Bộ lọc an toàn đứng trước kết luận: dù định giá hấp dẫn, rủi ro chưa qua cổng thì vẫn không nâng kết luận lên mua.',
+    how: 'Đạt: không có rủi ro chặn. Thận trọng: có rủi ro cần theo dõi. Hạn chế: còn điểm trọng yếu chưa xác minh, chưa mua thêm. Bị chặn: rủi ro nghiêm trọng.' },
+  score: { label: 'Điểm chất lượng', term: 'Scorecard 15 tiêu chí',
+    what: 'Điểm tổng hợp từ 15 tiêu chí về kinh doanh, tài chính, quản trị, định giá và thời điểm, thang 0–100.',
+    how: 'Điểm "tạm" khi dữ liệu chưa đủ để chấm chính thức. Độ phủ dữ liệu cho biết bao nhiêu phần trăm tiêu chí có bằng chứng; độ phủ thấp thì điểm kém chắc chắn.' },
+  value: { label: 'Giá trị ước tính', term: 'Giá trị hợp lý (Fair Value)',
+    what: 'Giá trị một cổ phiếu theo mô hình định giá của bài (VND/cổ phiếu), không phải giá mục tiêu ngắn hạn.',
+    how: 'So với giá tham chiếu: giá thấp hơn giá trị ước tính càng nhiều thì càng có dư địa. Xem mục Định giá để biết phương pháp và các kịch bản.' },
+  mos: { label: 'Biên an toàn', term: 'Margin of Safety (MOS)',
+    what: 'Phần giá đang thấp hơn giá trị ước tính, tính bằng 1 − giá ÷ giá trị ước tính.',
+    how: 'Khung phân tích chỉ xem xét mua khi biên an toàn đạt mức tối thiểu (ví dụ 35%), để chừa chỗ cho sai số của mô hình. "Giá mua tối đa" là mức giá để đạt đúng mức tối thiểu đó.' }
+}
+const DECISION_PLAIN = { WATCH: 'Quan sát, chưa mua thêm', ACCUMULATE: 'Có thể mua dần', HOLD: 'Giữ nếu đang có, không mua thêm',
+  'TAKE PROFIT': 'Cân nhắc bán bớt', 'EXIT/RE-EVALUATE': 'Thoát hoặc đánh giá lại' }
+const GATE_PLAIN = { PASS: 'Không có rủi ro chặn quyết định', CAUTION: 'Có rủi ro cần theo dõi', RESTRICTED: 'Chưa mua thêm cho tới khi xác minh xong', BLOCKED: 'Rủi ro nghiêm trọng, không xem xét mua' }
+
+function KfLabel({ k }) {
+  const d = KF[k]
+  return <span className="rl-kf-label">{d.label}<InfoTip label={d.label}>
+    <b>{d.label}</b>{d.what}<span className="rl-info-how">{d.how}</span><small>Thuật ngữ gốc: {d.term}</small>
+  </InfoTip></span>
+}
 
 function KeyFacts({ data, p }) {
   const v = p.valuation || {}
   const sc = p.scorecard || {}
   const provisional = data.official_total == null
-  const mosOk = isNum(v.mos) && isNum(v.required_mos) && v.mos >= v.required_mos
+  const fv = v.fair_value ?? data.fair_value, px = v.price ?? data.price
+  const mos = v.mos ?? data.mos, req = v.required_mos ?? data.required_mos
+  const mosOk = isNum(mos) && isNum(req) && mos >= req
+  const gaps = p.risk?.critical_gaps?.length || 0
+  const thesis = data.thesis_status || p.decision?.thesis_status
   return <div className="rl-keyfacts">
-    <div className="rl-kf rl-kf-decision">
-      <span>Quyết định</span>
+    <div className="rl-kf">
+      <KfLabel k="decision" />
       <Badge map={DECISION} value={data.decision_status} className="lg" />
-      <small>Luận điểm: <Badge map={THESIS} value={data.thesis_status || p.decision?.thesis_status} code={false} /></small>
+      <small>{DECISION_PLAIN[data.decision_status] || '—'}{thesis ? <> · luận điểm <span className={`rl-tone-text tone-${THESIS[thesis]?.tone || 'gray'}`}>{(THESIS[thesis]?.vi || thesis).toLowerCase()}</span></> : null}</small>
     </div>
     <div className="rl-kf">
-      <span>Cổng rủi ro</span>
+      <KfLabel k="risk" />
       <Badge map={GATE} value={data.risk_gate} className="lg" />
-      <small>{p.risk?.critical_gaps?.length ? `${p.risk.critical_gaps.length} điểm cần xác minh` : 'Không có điểm trọng yếu'}</small>
+      <small>{gaps ? `${gaps} điểm trọng yếu cần xác minh` : GATE_PLAIN[data.risk_gate] || '—'}</small>
     </div>
     <div className="rl-kf">
-      <span>{provisional ? 'Điểm tạm' : 'Điểm chính thức'}</span>
-      <strong>{score(data.official_total ?? data.normalized_score)}<small>/100</small></strong>
-      <small>Coverage {num(sc.coverage ?? data.score_coverage, 0)}% · Tin cậy {CONFIDENCE[sc.confidence || data.score_confidence]?.vi || '—'}</small>
+      <KfLabel k="score" />
+      <strong>{score(data.official_total ?? data.normalized_score)}<small>/100</small>{provisional && <em className="rl-kf-tag">tạm</em>}</strong>
+      <small>Dựa trên {num(sc.coverage ?? data.score_coverage, 0)}% dữ liệu cần có · độ tin cậy {(CONFIDENCE[sc.confidence || data.score_confidence]?.vi || '—').toLowerCase()}</small>
     </div>
     <div className="rl-kf">
-      <span>Giá trị hợp lý</span>
-      <strong>{price(v.fair_value ?? data.fair_value)}</strong>
-      <small>Giá {price(v.price ?? data.price)} ngày {dateText(v.price_date ?? data.price_date)}</small>
+      <KfLabel k="value" />
+      <strong>{price(fv)}<small> đ</small></strong>
+      <small>{isNum(px) ? `Giá tham chiếu ${price(px)} (${dateText(v.price_date ?? data.price_date)})` : 'Chưa có giá tham chiếu'}</small>
     </div>
     <div className="rl-kf">
-      <span>Biên an toàn (MOS)</span>
-      <strong className={mosOk ? 'good' : 'warn'}>{pct(v.mos ?? data.mos)}</strong>
-      <small>Yêu cầu tối thiểu {pct(v.required_mos ?? data.required_mos)}{isNum(v.max_buy) ? ` · Mua tối đa ${price(v.max_buy)}` : ''}</small>
+      <KfLabel k="mos" />
+      <strong className={isNum(mos) ? (mosOk ? 'good' : 'warn') : ''}>{pct(mos)}</strong>
+      {isNum(mos) && isNum(req) && <div className="rl-kf-bar" title={`Biên an toàn ${pct(mos)} / yêu cầu ${pct(req)}`}>
+        <i style={{ width: `${Math.max(0, Math.min(100, (mos / req) * 100))}%` }} className={mosOk ? 'ok' : ''} /></div>}
+      <small>{isNum(mos) && isNum(req)
+        ? (mosOk ? `Đạt mức tối thiểu ${pct(req)}` : `Cần tối thiểu ${pct(req)}${isNum(v.max_buy ?? data.max_buy) ? `, tức giá ≤ ${price(v.max_buy ?? data.max_buy)}` : ''}`)
+        : 'Chưa đủ căn cứ để tính'}</small>
     </div>
   </div>
 }
@@ -841,7 +1136,7 @@ function ScorecardBlock({ scorecard, criteria }) {
     <div className="rl-stat-row">
       <div><span>Điểm chuẩn hóa</span><b>{score(scorecard.normalized_score)}</b></div>
       <div><span>Điểm chính thức</span><b>{score(scorecard.official_total)}</b></div>
-      <div><span>Coverage</span><b>{num(scorecard.coverage, 0)}%</b></div>
+      <div><span>Độ phủ dữ liệu</span><b>{num(scorecard.coverage, 0)}%</b></div>
       <div><span>Độ tin cậy</span><b><Badge map={CONFIDENCE} value={scorecard.confidence} code={false} /></b></div>
     </div>
     {scorecard.confidence_reason && <p className="rl-note">{scorecard.confidence_reason}</p>}
@@ -868,7 +1163,7 @@ function ScorecardBlock({ scorecard, criteria }) {
 function RiskBlock({ risk }) {
   if (!risk) return null
   return <>
-    <div className="rl-gate-line">Cổng rủi ro: <Badge map={GATE} value={risk.gate} className="lg" /></div>
+    <div className="rl-gate-line">Mức rủi ro: <Badge map={GATE} value={risk.gate} className="lg" /></div>
     {risk.critical_gaps?.length > 0 && <Gaps items={risk.critical_gaps} title="Điểm trọng yếu chưa xác minh" />}
     <div className="rl-risks">
       {(risk.items || []).map((r, i) => <div className="rl-risk" key={i}>
@@ -1069,12 +1364,20 @@ function SourcesBlock({ sources }) {
   </li>)}</ol>
 }
 
+// Dòng phụ dưới tiêu đề bài: ngành (liên kết tới trang ngành ICB), kỳ báo cáo, nút theo dõi.
+function SectorSub({ data, star = true }) {
+  const c = icbOf(data)
+  return <>{c.industry ? <a href={sectorHref(c.code)} className="rl-sector-link" title={`Ngành ICB ${c.code}${data.sector && data.sector !== c.label ? ` · ${data.sector}` : ''}`}>{c.label}</a> : data.sector}
+    {data.reporting_period ? ` · Kỳ báo cáo: ${data.reporting_period}` : ''}
+    {star && data.ticker && <span className="rl-sub-star"><StarButton item={data} /></span>}</>
+}
+
 function ReportHeader({ kicker, title, sub, chips, back }) {
   return <section className="rl-report-head">
     {back || <a className="rl-back" href="/">← Thư viện</a>}
     {kicker && <div className="rl-kicker">{kicker}</div>}
     <h1>{title}</h1>
-    {sub && <p className="rl-report-sub">{sub}</p>}
+    {sub && <div className="rl-report-sub">{sub}</div>}
     {chips}
   </section>
 }
@@ -1257,7 +1560,7 @@ function BlockTag({ paths, standalone = false }) {
 
 // Chuyên đề đã xuất bản theo mục (chỉ dùng cho bản hiện hành: không ghép chuyên đề mới vào bản lịch sử).
 const NotesContext = createContext(null)
-const noteHref = (item, id) => `/research/${encodeURIComponent(item.ticker)}/n/${id}?exchange=${encodeURIComponent(item.exchange || 'HOSE')}`
+const noteHref = (item, id) => `${stockBase(item)}/chuyen-de/${id}${sanQuery(item)}`
 function NotesProvider({ item, notes, children }) {
   const value = useMemo(() => {
     if (!notes?.length) return null
@@ -1282,7 +1585,33 @@ function BlockProvider({ data, history, children }) {
 }
 
 // Bảng khối × bản: đọc nhanh khối nào đổi ở từng revision.
+// Mặc định chỉ hiện các khối có cập nhật ở ít nhất một bản; đường dẫn kỹ thuật (/modules/…) chỉ hiện khi rê chuột.
 const REG_STATE = { CHANGED: 'Cập nhật', INHERITED: 'Giữ nguyên', INITIAL: 'Bản đầu' }
+function MatrixTable({ heads, cells, intro }) {
+  const [all, setAll] = useState(false)
+  const changed = BLOCKS.filter(b => cells(b).some(c => c?.state === 'CHANGED'))
+  const rows = all || !changed.length ? BLOCKS : changed
+  return <>
+    <h2 className="rl-ptab-h">Khối nội dung theo từng bản</h2>
+    <p className="rl-muted rl-small">{intro}</p>
+    <div className="rl-matrix-bar">
+      <span>{changed.length ? `${changed.length} / ${BLOCKS.length} khối có cập nhật` : 'Chưa khối nào thay đổi giữa các bản'}</span>
+      {changed.length > 0 && <button type="button" className="rl-link" onClick={() => setAll(!all)}>{all ? 'Chỉ hiện khối có cập nhật' : `Hiện cả ${BLOCKS.length} khối`}</button>}
+    </div>
+    <div className="rl-table-wrap"><table className="rl-table rl-block-matrix">
+      <thead><tr><th scope="col">Khối</th>{heads}</tr></thead>
+      <tbody>{rows.map(b => <tr key={b.path}>
+        <th scope="row" title={b.path}>{b.title}</th>
+        {cells(b).map((c, i) => <td key={i} className={c ? `rl-bm-${c.state.toLowerCase()}` : ''}>
+          {!c || c.state === 'ABSENT' ? <span className="rl-muted">—</span> : <>
+            {c.state === 'CHANGED' ? <b>{REG_STATE.CHANGED}</b> : c.state === 'INHERITED' ? <span className="rl-muted">{REG_STATE.INHERITED}</span> : REG_STATE.INITIAL}
+            {c.note && <small className="rl-bm-rev">{c.note}</small>}</>}
+        </td>)}
+      </tr>)}</tbody>
+    </table></div>
+  </>
+}
+
 function BlockMatrix({ history, item }) {
   const versions = useVersions(history, null)
   const reg = useApi(item ? { action: 'blocks', ticker: item.ticker, exchange: item.exchange } : null, [item?.ticker, item?.exchange])
@@ -1291,75 +1620,134 @@ function BlockMatrix({ history, item }) {
   if (versions.length < 2) return null
   const lin = blockLineage(versions)
   const changedCount = v => BLOCKS.filter(b => lin[b.path][v].state === 'CHANGED').length
-  return <>
-    <h2 className="rl-ptab-h">Khối nội dung theo từng bản</h2>
-    <p className="rl-muted rl-small">So sánh nội dung giữa các bản đã xuất bản để biết khối nào được cập nhật, khối nào giữ nguyên. Đây là đối chiếu hiển thị; manifest và phiên bản khối chính thức sẽ có ở giai đoạn sau.</p>
-    <div className="rl-table-wrap"><table className="rl-table rl-block-matrix">
-      <thead><tr><th scope="col">Khối</th>{versions.map((v, i) => <th key={v.record_id} scope="col">R{v.revision}{i > 0 && <small>{changedCount(i)} khối đổi</small>}</th>)}</tr></thead>
-      <tbody>{BLOCKS.map(b => <tr key={b.path}>
-        <th scope="row">{b.title}<small><code>{b.path}</code></small></th>
-        {lin[b.path].map((c, i) => <td key={i} className={`rl-bm-${c.state.toLowerCase()}`}>
-          {c.state === 'ABSENT' ? <span className="rl-muted">—</span> : c.state === 'CHANGED' ? <b>Cập nhật</b> : c.state === 'INITIAL' ? 'Bản đầu' : <span className="rl-muted">Giữ nguyên</span>}
-        </td>)}
-      </tr>)}</tbody>
-    </table></div>
-  </>
+  return <MatrixTable
+    intro="So sánh nội dung giữa các bản đã xuất bản để biết khối nào được cập nhật, khối nào giữ nguyên."
+    heads={versions.map((v, i) => <th key={v.record_id} scope="col">R{v.revision}{i > 0 && <small>{changedCount(i)} khối đổi</small>}</th>)}
+    cells={b => lin[b.path]} />
 }
 
 // Bảng khối × bản theo manifest chính thức (registry, tài liệu 13): B<n> là phiên bản của khối.
 function RegistryMatrix({ records }) {
   const at = records.map(r => Object.fromEntries(r.blocks.map(b => [b.path, b])))
   const changedCount = i => BLOCKS.filter(b => at[i][b.path]?.disposition === 'CHANGED').length
-  return <>
-    <h2 className="rl-ptab-h">Khối nội dung theo từng bản</h2>
-    <p className="rl-muted rl-small">Theo manifest khối của từng bản, dựng từ dữ liệu gốc đã duyệt. <b>B</b> là phiên bản của khối: khối giữ nguyên thì giữ số cũ, khối cập nhật thì tăng số.{records.some(r => r.provenance_kind === 'LEGACY_BACKFILL') && ' Manifest của các bản cũ được lập bổ sung sau khi xuất bản.'}</p>
-    <div className="rl-table-wrap"><table className="rl-table rl-block-matrix">
-      <thead><tr><th scope="col">Khối</th>{records.map((r, i) => <th key={r.record_id} scope="col">R{r.revision}{i > 0 && <small>{changedCount(i)} khối đổi</small>}</th>)}</tr></thead>
-      <tbody>{BLOCKS.map(b => <tr key={b.path}>
-        <th scope="row">{b.title}<small><code>{b.path}</code></small></th>
-        {at.map((row, i) => { const c = row[b.path]; return <td key={i} className={c ? `rl-bm-${c.disposition.toLowerCase()}` : ''}>
-          {!c ? <span className="rl-muted">—</span> : <>{c.disposition === 'CHANGED' ? <b>{REG_STATE.CHANGED}</b> : c.disposition === 'INHERITED' ? <span className="rl-muted">{REG_STATE.INHERITED}</span> : REG_STATE.INITIAL}
-            <small className="rl-bm-rev">B{c.block_revision}{c.change_class === 'SOURCE_REMAP' ? ' · chỉ đổi mã nguồn' : ''}</small></>}
-        </td> })}
-      </tr>)}</tbody>
-    </table></div>
-  </>
+  return <MatrixTable
+    intro={<>Theo manifest khối của từng bản, dựng từ dữ liệu gốc đã duyệt. <b>B</b> là phiên bản của khối: khối giữ nguyên thì giữ số cũ, khối cập nhật thì tăng số.{records.some(r => r.provenance_kind === 'LEGACY_BACKFILL') && ' Manifest của các bản cũ được lập bổ sung sau khi xuất bản.'}</>}
+    heads={records.map((r, i) => <th key={r.record_id} scope="col">R{r.revision}{i > 0 && <small>{changedCount(i)} khối đổi</small>}</th>)}
+    cells={b => at.map(row => { const c = row[b.path]; return c && { state: c.disposition, note: `B${c.block_revision}${c.change_class === 'SOURCE_REMAP' ? ' · chỉ đổi mã nguồn' : ''}` } })} />
 }
 
 // Hồ sơ cổ phiếu (tài liệu 12): Tổng quan = bản hiện hành; Chuyên đề; Cập nhật; Lịch sử các bản từng xuất bản.
 const PROFILE_TABS = [
   { id: 'tong-quan', title: 'Tổng quan' },
   { id: 'chuyen-de', title: 'Chuyên đề' },
-  { id: 'cap-nhat', title: 'Cập nhật' },
-  { id: 'lich-su', title: 'Lịch sử' }
+  { id: 'phien-ban', title: 'Phiên bản' }
 ]
+// Hai tab cũ Cập nhật và Lịch sử đã gộp vào Phiên bản; địa chỉ cũ vẫn mở đúng tab mới.
+const LEGACY_TABS = { 'cap-nhat': 'phien-ban', 'lich-su': 'phien-ban' }
 const ROLE = {
   current: { vi: 'Hiện hành', tone: 'green' },
   historical: { vi: 'Bản lịch sử', tone: 'gray' },
   withdrawn: { vi: 'Đã thu hồi', tone: 'red' }
 }
-const recordHref = (item, id) => `/research/${encodeURIComponent(item.ticker)}/r/${id}?exchange=${encodeURIComponent(item.exchange || 'HOSE')}`
-const profileHref = (item, tab) => researchHref(item) + (tab && tab !== 'tong-quan' ? `&tab=${tab}` : '')
+const recordHref = (item, id) => `${stockBase(item)}/ban/${id}${sanQuery(item)}`
+const profileHref = (item, tab) => stockBase(item) + (tab && tab !== 'tong-quan' ? `/${tab}` : '') + sanQuery(item)
 
 function ProfileTabs({ item, tab, history, noteCount = 0 }) {
   const n = history?.items?.length || 0
   return <nav className="rl-ptabs" aria-label="Hồ sơ cổ phiếu">
     {PROFILE_TABS.map(t => <a key={t.id} href={profileHref(item, t.id)} className={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}>
-      {t.title}{t.id === 'lich-su' && n > 0 && <small>{n}</small>}{t.id === 'chuyen-de' && noteCount > 0 && <small>{noteCount}</small>}
+      {t.title}{t.id === 'phien-ban' && n > 0 && <small>{n}</small>}{t.id === 'chuyen-de' && noteCount > 0 && <small>{noteCount}</small>}
     </a>)}
   </nav>
 }
 
 // Dòng trạng thái: các mốc thời gian và độ phủ của bản đang đọc.
-function RecordStatus({ data, role }) {
+function RecordStatus({ data, role, item, history }) {
   const sc = data.payload?.scorecard || {}
   return <div className="rl-status-line">
-    {role && <Badge map={ROLE} value={role} code={false} />}
-    <span>R{data.revision}</span>
+    {item && history?.items?.some(i => i.role !== 'withdrawn' && i.record_id !== data.record_id)
+      ? <RevisionSwitcher item={item} items={history.items} data={data} />
+      : <>{role && <Badge map={ROLE} value={role} />}<span>R{data.revision}</span></>}
     <span>Thời điểm đánh giá <b>{dateText(data.as_of)}</b></span>
     <span>Dữ liệu đến <b>{dateText(data.cutoff)}</b></span>
     <span>Công bố <b>{dateText(data.published_at)}</b></span>
-    <span>Coverage <b>{num(sc.coverage ?? data.score_coverage, 0)}%</b> · Tin cậy <b>{CONFIDENCE[sc.confidence || data.score_confidence]?.vi || '—'}</b></span>
+    <span>Độ phủ dữ liệu <b>{num(sc.coverage ?? data.score_coverage, 0)}%</b> · Tin cậy <b>{CONFIDENCE[sc.confidence || data.score_confidence]?.vi || '—'}</b></span>
+  </div>
+}
+
+// Bộ chọn phiên bản trên đầu bài: thấy ngay có bao nhiêu bản và chuyển sang bản khác.
+function RevisionSwitcher({ item, items, data }) {
+  const readable = [...items].filter(i => i.role !== 'withdrawn').reverse()
+  const me = readable.find(i => i.record_id === data.record_id)
+  const role = me?.role || data.role || 'current'
+  return <details className="rl-rev-switch">
+    <summary><Badge map={ROLE} value={role} /><b>R{data.revision}</b><span className="rl-muted">· {readable.length} phiên bản</span><span aria-hidden="true">▾</span></summary>
+    <ul role="list">{readable.map(i => <li key={i.record_id}>
+      <a href={i.role === 'current' ? profileHref(item) : recordHref(item, i.record_id)} aria-current={i.record_id === data.record_id ? 'page' : undefined}
+        className={i.record_id === data.record_id ? 'active' : ''}>
+        <b>R{i.revision}</b><span>{ROLE[i.role]?.vi}</span><small>Công bố {dateText(i.first_published_at)} · Dữ liệu đến {dateText(i.cutoff)}</small>
+        {Array.isArray(i.change_log) && i.change_log[0] && <em>{viCodes(String(i.change_log[0])).slice(0, 140)}</em>}
+      </a></li>)}
+      <li className="rl-rev-switch-all"><a href={profileHref(item, 'phien-ban')}>So sánh các phiên bản →</a></li>
+    </ul>
+  </details>
+}
+
+// "Có gì mới từ lần bạn đọc trước": trình duyệt nhớ bản đã đọc của từng mã; khi có bản mới hơn thì tóm tắt thay đổi chính
+// và liệt kê các mục có khối nội dung đổi (theo manifest), bấm là nhảy tới mục đó.
+const SEEN_KEY = 'invstock_seen_v1'
+const PATH_SECTION = {
+  '/modules/executive_summary': 'tom-tat', '/decision': 'luan-diem', '/modules/decision_monitoring': 'luan-diem',
+  '/valuation': 'dinh-gia', '/modules/valuation_engine': 'dinh-gia', '/scorecard': 'scorecard',
+  '/risk': 'rui-ro', '/modules/scorecard_risk': 'rui-ro', '/catalysts': 'catalyst', '/monitoring': 'catalyst',
+  '/modules/catalysts_expectations': 'catalyst', '/core10': 'phan-bien', '/committee': 'phan-bien', '/sources': 'nguon',
+  ...Object.fromEntries(CHAPTERS.flatMap(c => c.keys.map(k => [`/modules/${k}`, c.id])))
+}
+function useSeenRevision(item, data) {
+  const key = `${item.ticker}:${item.exchange}`
+  const [before] = useState(() => (storage.get(SEEN_KEY, {}) || {})[key] || null)
+  useEffect(() => {
+    if (!data) return
+    const all = storage.get(SEEN_KEY, {}) || {}
+    if (all[key]?.revision >= data.revision) return
+    all[key] = { revision: data.revision, record_id: data.record_id, at: Date.now() }
+    storage.set(SEEN_KEY, all)
+  }, [key, data?.record_id]) // eslint-disable-line react-hooks/exhaustive-deps
+  return before
+}
+
+function WhatsNew({ item, data, history, sections }) {
+  const seen = useSeenRevision(item, data)
+  const [open, setOpen] = useState(true)
+  const reg = useApi({ action: 'blocks', ticker: item.ticker, exchange: item.exchange }, [item.ticker, item.exchange])
+  if (!open || !seen || !(seen.revision < data.revision)) return null
+  const items = history?.items || []
+  const old = items.find(i => i.revision === seen.revision && i.role !== 'withdrawn')
+  const cur = items.find(i => i.record_id === data.record_id) || data
+  const facts = []
+  if (old) {
+    if (old.decision_status !== cur.decision_status) facts.push(<>Kết luận: <Badge map={DECISION} value={old.decision_status} /> → <Badge map={DECISION} value={cur.decision_status} /></>)
+    if (old.risk_gate !== cur.risk_gate) facts.push(<>Mức rủi ro: <Badge map={GATE} value={old.risk_gate} /> → <Badge map={GATE} value={cur.risk_gate} /></>)
+    const rows = [['Giá trị ước tính', d => d.fair_value, price, 'rel'], ['Biên an toàn', d => d.mos, pct, 'pp'], ['Điểm chất lượng', d => d.official_total ?? d.normalized_score, score, 'abs']]
+    rows.forEach(([label, value, fmt, delta]) => {
+      const a = value(old), b = value(cur)
+      if (isNum(a) && isNum(b) && a !== b) facts.push(<>{label}: {fmt(a)} → <b>{fmt(b)}</b> <span className="rl-muted">({deltaText({ value, delta }, old, cur)})</span></>)
+    })
+  }
+  const recs = reg.data?.records || []
+  const ra = recs.find(r => r.revision === seen.revision), rb = recs.find(r => r.record_id === data.record_id)
+  let changedSections = []
+  if (ra && rb) {
+    const va = Object.fromEntries(ra.blocks.map(b => [b.path, b.block_revision]))
+    const ids = new Set(rb.blocks.filter(b => va[b.path] !== b.block_revision).map(b => PATH_SECTION[b.path]).filter(Boolean))
+    changedSections = sections.filter(s => ids.has(s.id))
+  }
+  return <div className="rl-banner rl-whatsnew" role="note">
+    <button type="button" className="rl-banner-close" onClick={() => setOpen(false)} aria-label="Ẩn">×</button>
+    <b>Có gì mới từ lần bạn đọc trước.</b> Lần trước bạn đọc R{seen.revision}{seen.at ? ` (${dateText(new Date(seen.at).toISOString())})` : ''}; bản hiện hành là R{data.revision}.
+    {facts.length > 0 && <ul>{facts.map((f, i) => <li key={i}>{f}</li>)}</ul>}
+    {changedSections.length > 0 && <div className="rl-whatsnew-secs"><span>Mục có cập nhật:</span>{changedSections.map(s => <a key={s.id} href={`#${s.id}`}>{s.title}</a>)}</div>}
+    <a href={withParam(profileHref(item, 'phien-ban'), 'so-sanh', `${seen.revision}-${data.revision}`)}>So sánh R{seen.revision} với R{data.revision} →</a>
   </div>
 }
 
@@ -1394,15 +1782,16 @@ function ResearchPage({ ticker, exchange, tab }) {
         {report.loading && <><Skeleton rows={2} /><Skeleton rows={5} /></>}
         {report.error && <><a className="rl-back" href="/">← Thư viện</a>
           <Empty tone="error">Không mở được bản hiện hành của {ticker} ({report.error}). Báo cáo có thể chưa được xuất bản, đã thu hồi, hoặc chỉ dành cho thành viên.</Empty>
-          {hasHistory && <><ProfileTabs item={item} tab="lich-su" history={history.data} /><HistoryTab item={item} history={history} currentId={null} /></>}</>}
+          {hasHistory && <><ProfileTabs item={item} tab="phien-ban" history={history.data} /><VersionsTab item={item} history={history} currentId={null} /></>}</>}
         {data && <>
           <ReportHeader
-            kicker={`Full Research · R${data.revision} · Dữ liệu đến ${dateText(data.cutoff)}`}
+            kicker={`Báo cáo phân tích đầy đủ · Dữ liệu đến ${dateText(data.cutoff)}`}
             title={<>{data.company || ticker} <span className="rl-ticker-pill">{ticker} · {data.exchange}</span></>}
-            sub={`${data.sector || ''}${data.reporting_period ? ` · Kỳ báo cáo: ${data.reporting_period}` : ''}`} />
+            sub={<SectorSub data={data} />} />
           <ProfileTabs item={item} tab={tab} history={history.data} noteCount={notes.data?.notes?.length || 0} />
           {overview && <>
-            <RecordStatus data={data} role="current" />
+            <RecordStatus data={data} role="current" item={item} history={history.data} />
+            <WhatsNew item={item} data={data} history={history.data} sections={sections} />
             <KeyFacts data={data} p={p} />
             <NotesProvider item={item} notes={notes.data?.notes}><BlockProvider data={data} history={history.data}><div className="rl-layout">
               <SectionNav sections={sections} active={active} />
@@ -1410,8 +1799,7 @@ function ResearchPage({ ticker, exchange, tab }) {
             </div></BlockProvider></NotesProvider>
           </>}
           {tab === 'chuyen-de' && <TopicsTab item={item} notes={notes} current={data} />}
-          {tab === 'cap-nhat' && <UpdatesTab item={item} history={history} />}
-          {tab === 'lich-su' && <HistoryTab item={item} history={history} currentId={data.record_id} />}
+          {tab === 'phien-ban' && <VersionsTab item={item} history={history} currentId={data.record_id} />}
         </>}
       </main>
       {overview && <BackToTop />}
@@ -1489,12 +1877,21 @@ function Markdown({ text }) {
       i++; blocks.push(<pre key={blocks.length}><code>{body.join('\n')}</code></pre>); continue
     }
     const h = /^(#{1,4})\s+(.*)$/.exec(line)
-    if (h) { const L = Math.min(h[1].length + 1, 5); blocks.push(React.createElement(`h${L}`, { key: blocks.length }, mdInline(h[2], blocks.length))); i++; continue }
+    // Tiêu đề là khóa module (financial_forensics) thì hiện tên tiếng Việt của module.
+    if (h) { const L = Math.min(h[1].length + 1, 5); const t = MODULES[h[2].trim()] || h[2]; blocks.push(React.createElement(`h${L}`, { key: blocks.length }, mdInline(t, blocks.length))); i++; continue }
     if (/^\s*([-*]|\d+\.)\s+/.test(line)) {
       const ordered = /^\s*\d+\./.test(line), items = []
       while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*]|\d+\.)\s+/, ''))
       const Tag = ordered ? 'ol' : 'ul'
       blocks.push(<Tag key={blocks.length}>{items.map((t, k) => <li key={k}>{mdInline(t, `${blocks.length}-${k}`)}</li>)}</Tag>); continue
+    }
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      const rows = []
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(lines[i++].trim().slice(1, -1).split('|').map(c => c.trim()))
+      const body = rows.filter(r => !r.every(c => /^:?-{2,}:?$/.test(c)))
+      const [head, ...rest] = body
+      blocks.push(<div className="rl-table-wrap" key={blocks.length}><table className="rl-table"><thead><tr>{head.map((c, k) => <th key={k}>{mdInline(c, k)}</th>)}</tr></thead>
+        <tbody>{rest.map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j}>{CODE_VI[c] ? <span title={c}>{CODE_VI[c]}</span> : mdInline(c, j)}</td>)}</tr>)}</tbody></table></div>); continue
     }
     if (line.startsWith('>')) {
       const body = []
@@ -1502,8 +1899,13 @@ function Markdown({ text }) {
       blocks.push(<blockquote key={blocks.length}>{mdInline(body.join(' '), blocks.length)}</blockquote>); continue
     }
     const para = []
-    while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|```|>|\s*([-*]|\d+\.)\s)/.test(lines[i])) para.push(lines[i++])
-    blocks.push(<p key={blocks.length}>{mdInline(para.join(' '), blocks.length)}</p>)
+    while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|```|>|\s*\||\s*([-*]|\d+\.)\s)/.test(lines[i])) para.push(lines[i++])
+    // Đoạn dày đặc số liệu nối bằng dấu chấm phẩy (thường gặp trong chuyên đề) được tách thành gạch đầu dòng cho dễ đọc.
+    // Chỉ đổi cách hiển thị, không sửa nội dung gốc.
+    const text = para.join(' ')
+    const parts = text.length > 160 ? text.split(/;\s+|\.\s+(?=[A-ZĐÀ-Ỹ0-9])/u).map(x => x.trim().replace(/[.;]$/, '')).map(x => x.charAt(0).toUpperCase() + x.slice(1)).filter(Boolean) : []
+    if (parts.length >= 3) blocks.push(<ul key={blocks.length} className="rl-md-split">{parts.map((t, k) => <li key={k}>{mdInline(t, `${blocks.length}-${k}`)}</li>)}</ul>)
+    else blocks.push(<p key={blocks.length}>{mdInline(text, blocks.length)}</p>)
   }
   return <div className="rl-md">{blocks}</div>
 }
@@ -1553,7 +1955,7 @@ function NotePage({ ticker, exchange, id }) {
           {p.risks?.length > 0 && <section className="rl-section"><h2>Rủi ro</h2><BulletList items={p.risks} /></section>}
           {p.gaps?.length > 0 && <section className="rl-section"><Gaps title="Còn thiếu" items={p.gaps.map(g => `${g.description} (${g.materiality === 'MATERIAL' ? 'trọng yếu' : 'nhỏ'}): ${g.impact}`)} /></section>}
           {p.impact_review?.length > 0 && <section className="rl-section"><h2>Tác động tới bài chính</h2>
-            <ul className="rl-impact">{p.impact_review.map((r, k) => <li key={k}><code>{r.path}</code> <Badge map={IMPACT} value={r.result} code={false} /> <Term>{r.reason}</Term></li>)}</ul>
+            <ul className="rl-impact">{p.impact_review.map((r, k) => <li key={k}><b title={r.path}>{blockTitle(r.path)}</b> <Badge map={IMPACT} value={r.result} code={false} /> <Term>{r.reason}</Term></li>)}</ul>
           </section>}
           {p.sources?.length > 0 && <SourcesBlock sources={p.sources} />}
         </>}
@@ -1570,9 +1972,8 @@ function HistoryState({ history }) {
   return null
 }
 
-// Dòng thời gian: các lần công bố, thay thế, thu hồi, kèm nhật ký thay đổi của từng bản.
-function UpdatesTab({ item, history }) {
-  const items = history.data?.items || []
+// Dòng thời gian: các lần công bố, thay thế, thu hồi, kèm nhật ký thay đổi của từng bản (mới nhất ở trên).
+function PublicationTimeline({ item, items }) {
   const byId = Object.fromEntries(items.map(i => [i.record_id, i]))
   const events = []
   items.forEach(i => {
@@ -1584,34 +1985,32 @@ function UpdatesTab({ item, history }) {
     if (i.superseded_at) events.push({ at: i.superseded_at, kind: 'superseded', i, by: byId[i.superseded_by] })
   })
   events.sort((a, b) => String(b.at).localeCompare(String(a.at)))
-  return <section className="rl-ptab-body">
-    <HistoryState history={history} />
-    {events.length > 0 && <ol className="rl-publine">
-      {events.map((e, n) => <li key={n} className={`rl-pl-${e.kind}`}>
-        <time>{dateText(e.at)}</time>
-        {e.kind === 'published' && <div>
-          <b>Công bố R{e.i.revision}</b>{e.i.role === 'current' && <> <Badge map={ROLE} value="current" code={false} /></>}
-          <p className="rl-muted rl-small">Thời điểm đánh giá {dateText(e.i.as_of)} · Dữ liệu đến {dateText(e.i.cutoff)} · <Badge map={DECISION} value={e.i.decision_status} code={false} /> <Badge map={GATE} value={e.i.risk_gate} code={false} /> · Giá trị hợp lý {price(e.i.fair_value)}</p>
-          {Array.isArray(e.i.change_log) && e.i.change_log.length > 0 && <details className="rl-changelog"><summary>Nhật ký thay đổi ({e.i.change_log.length})</summary><BulletList items={e.i.change_log} /></details>}
-          <a href={recordHref(item, e.i.record_id)}>Đọc R{e.i.revision} →</a>
-        </div>}
-        {e.kind === 'superseded' && <div><b>R{e.i.revision} chuyển thành bản lịch sử</b>
-          <p className="rl-muted rl-small">{e.by ? `Được thay bằng R${e.by.revision}.` : 'Được thay bằng bản mới hơn.'}</p></div>}
-        {e.kind === 'withdrawn' && <div><b>R{e.i.revision} đã thu hồi</b><p className="rl-muted rl-small">Nội dung bản này không còn được hiển thị.</p></div>}
-      </li>)}
-    </ol>}
-  </section>
+  if (!events.length) return null
+  return <ol className="rl-publine">
+    {events.map((e, n) => <li key={n} className={`rl-pl-${e.kind}`}>
+      <time>{dateText(e.at)}</time>
+      {e.kind === 'published' && <div>
+        <b>Công bố R{e.i.revision}</b>{e.i.role === 'current' && <> <Badge map={ROLE} value="current" /></>}
+        <p className="rl-muted rl-small">Thời điểm đánh giá {dateText(e.i.as_of)} · Dữ liệu đến {dateText(e.i.cutoff)} · <Badge map={DECISION} value={e.i.decision_status} /> <Badge map={GATE} value={e.i.risk_gate} /> · Giá trị ước tính {price(e.i.fair_value)}</p>
+        {Array.isArray(e.i.change_log) && e.i.change_log.length > 0 && <details className="rl-changelog"><summary>Nhật ký thay đổi ({e.i.change_log.length})</summary><BulletList items={e.i.change_log} /></details>}
+        <a href={e.i.role === 'current' ? profileHref(item) : recordHref(item, e.i.record_id)}>Đọc R{e.i.revision} →</a>
+      </div>}
+      {e.kind === 'superseded' && <div><b>R{e.i.revision} chuyển thành bản lịch sử</b>
+        <p className="rl-muted rl-small">{e.by ? `Được thay bằng R${e.by.revision}.` : 'Được thay bằng bản mới hơn.'}</p></div>}
+      {e.kind === 'withdrawn' && <div><b>R{e.i.revision} đã thu hồi</b><p className="rl-muted rl-small">Nội dung bản này không còn hiển thị.</p></div>}
+    </li>)}
+  </ol>
 }
 
 const DIFF_ROWS = [
-  { label: 'Quyết định', cell: d => <Badge map={DECISION} value={d.decision_status} code={false} />, key: d => d.decision_status },
-  { label: 'Cổng rủi ro', cell: d => <Badge map={GATE} value={d.risk_gate} code={false} />, key: d => d.risk_gate },
-  { label: 'Giá trị hợp lý', value: d => d.fair_value, fmt: price, delta: 'rel' },
+  { label: 'Kết luận', cell: d => <Badge map={DECISION} value={d.decision_status} code={false} />, key: d => d.decision_status },
+  { label: 'Mức rủi ro', cell: d => <Badge map={GATE} value={d.risk_gate} code={false} />, key: d => d.risk_gate },
+  { label: 'Giá trị ước tính', value: d => d.fair_value, fmt: price, delta: 'rel' },
   { label: 'Giá tham chiếu', value: d => d.price, fmt: price, delta: 'rel', note: d => dateText(d.price_date) },
-  { label: 'Biên an toàn (MOS)', value: d => d.mos, fmt: pct, delta: 'pp' },
+  { label: 'Biên an toàn', value: d => d.mos, fmt: pct, delta: 'pp' },
   { label: 'Upside', value: d => d.upside, fmt: pct, delta: 'pp' },
-  { label: 'Điểm scorecard', value: d => d.official_total ?? d.normalized_score, fmt: score, delta: 'abs' },
-  { label: 'Coverage', value: d => d.score_coverage, fmt: v => `${num(v, 0)}%`, delta: 'abs' },
+  { label: 'Điểm chất lượng', value: d => d.official_total ?? d.normalized_score, fmt: score, delta: 'abs' },
+  { label: 'Độ phủ dữ liệu', value: d => d.score_coverage, fmt: v => `${num(v, 0)}%`, delta: 'abs' },
   { label: 'Thời điểm đánh giá', cell: d => dateText(d.as_of), key: d => d.as_of },
   { label: 'Dữ liệu đến (cutoff)', cell: d => dateText(d.cutoff), key: d => d.cutoff },
   { label: 'Kỳ báo cáo', cell: d => d.reporting_period || '—', key: d => d.reporting_period },
@@ -1645,41 +2044,165 @@ function RevisionDiff({ a, b }) {
       })}</tbody>
     </table></div>
     <ul className="rl-diff-notes">{warn.map((w, i) => <li key={i}>{w}</li>)}</ul>
-    <p className="rl-muted rl-small">Coverage thấp hơn không có nghĩa doanh nghiệp xấu đi: có thể do tiêu chuẩn bằng chứng chặt hơn. Giá trị lịch sử lấy nguyên từ từng bản, không tính lại theo giá hiện tại.</p>
+    <p className="rl-muted rl-small">Độ phủ dữ liệu thấp hơn không có nghĩa doanh nghiệp xấu đi: có thể do tiêu chuẩn bằng chứng chặt hơn. Giá trị lịch sử lấy nguyên từ từng bản, không tính lại theo giá hiện tại.</p>
   </div>
 }
 
-function HistoryTab({ item, history, currentId }) {
+/* ---------- So sánh nội dung từng khối giữa hai bản ---------- */
+
+const SKIP_KEY = /sha256|hash|^metadata$|source_ids|^refs$|_id$|^id$/
+// Trải payload thành các ô lá { đường dẫn: giá trị }, nhóm theo khối (/modules/x, /valuation…).
+function flattenPayload(payload) {
+  const blocks = new Map()
+  const walk = (v, path, block) => {
+    if (v === null || v === undefined) return
+    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${path}[${i}]`, block)); return }
+    if (typeof v === 'object') { Object.entries(v).forEach(([k, x]) => { if (!SKIP_KEY.test(k)) walk(x, path ? `${path}.${k}` : k, block) }); return }
+    if (!blocks.has(block)) blocks.set(block, new Map())
+    blocks.get(block).set(path, typeof v === 'number' ? v : String(v))
+  }
+  Object.entries(payload || {}).forEach(([k, v]) => {
+    if (SKIP_KEY.test(k)) return
+    if (k === 'modules' && v && typeof v === 'object') Object.entries(v).forEach(([m, x]) => walk(x, `modules.${m}`, `/modules/${m}`))
+    else walk(v, k, `/${k}`)
+  })
+  return blocks
+}
+const blockTitle = b => b.startsWith('/modules/') ? (MODULES[b.slice(9)] || b.slice(9)) : ({ '/decision': 'Luận điểm và quyết định', '/valuation': 'Định giá', '/scorecard': 'Scorecard', '/risk': 'Rủi ro', '/catalysts': 'Catalyst', '/monitoring': 'Theo dõi', '/core10': 'Phản biện 10 điểm', '/committee': 'Hội đồng phản biện', '/sources': 'Nguồn' })[b] || b.slice(1)
+const fieldLabel = path => path.split('.').slice(path.startsWith('modules.') ? 2 : 1).join(' › ').replace(/\[(\d+)\]/g, (_, n) => ` #${Number(n) + 1}`).replace(/_/g, ' ') || 'nội dung'
+
+// So khớp theo từ (LCS). Văn bản quá dài thì hiện cả đoạn cũ/mới thay vì tô từng từ.
+function wordDiff(a, b) {
+  const x = a.split(/(\s+)/), y = b.split(/(\s+)/)
+  if (x.length * y.length > 400000) return null
+  const m = x.length, n = y.length
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1))
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) dp[i][j] = x[i] === y[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1])
+  const out = []
+  let i = 0, j = 0
+  const push = (t, s) => { const last = out[out.length - 1]; if (last && last.t === t) last.s += s; else out.push({ t, s }) }
+  while (i < m && j < n) {
+    if (x[i] === y[j]) { push('=', x[i]); i++; j++ }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { push('-', x[i]); i++ }
+    else { push('+', y[j]); j++ }
+  }
+  while (i < m) push('-', x[i++])
+  while (j < n) push('+', y[j++])
+  // Hai đoạn khác nhau quá nhiều thì tô từng từ khó đọc: hiện nguyên đoạn cũ rồi đoạn mới.
+  const same = out.filter(p => p.t === '=' && p.s.trim()).reduce((k, p) => k + p.s.length, 0)
+  if (same < 0.5 * Math.max(a.length, b.length)) return null
+  // Gộp các mảnh thay đổi chỉ cách nhau bởi khoảng trắng hoặc một từ ngắn, để thành cụm liền.
+  const merged = []
+  for (let k = 0; k < out.length; k++) {
+    const p = out[k], prev = merged[merged.length - 1]
+    if (p.t === '=' && p.s.length <= 4 && prev && prev.t !== '=' && out[k + 1] && out[k + 1].t !== '=') {
+      merged.push({ t: '-', s: p.s }); merged.push({ t: '+', s: p.s }); continue
+    }
+    merged.push(p)
+  }
+  const final = []
+  for (let k = 0; k < merged.length;) {
+    if (merged[k].t === '=') { final.push(merged[k++]); continue }
+    let del = '', ins = ''
+    while (k < merged.length && merged[k].t !== '=') { if (merged[k].t === '-') del += merged[k].s; else ins += merged[k].s; k++ }
+    if (del) final.push({ t: '-', s: del })
+    if (ins) final.push({ t: '+', s: ins })
+  }
+  return final
+}
+function TextDiff({ a, b }) {
+  const parts = typeof a === 'string' && typeof b === 'string' ? wordDiff(a, b) : null
+  if (!parts) return <div className="rl-tdiff rl-tdiff-block"><del>{String(a)}</del><ins>{String(b)}</ins></div>
+  return <div className="rl-tdiff">{parts.map((p, i) => p.t === '=' ? <span key={i}>{p.s.length > 220 ? `${p.s.slice(0, 90)} … ${p.s.slice(-90)}` : p.s}</span> : p.t === '-' ? <del key={i}>{p.s}</del> : <ins key={i}>{p.s}</ins>)}</div>
+}
+
+function diffBlocks(pa, pb) {
+  const A = flattenPayload(pa), B = flattenPayload(pb)
+  const keys = [...new Set([...A.keys(), ...B.keys()])]
+  return keys.map(block => {
+    const a = A.get(block) || new Map(), b = B.get(block) || new Map()
+    const fields = [...new Set([...a.keys(), ...b.keys()])].map(path => ({ path, a: a.get(path), b: b.get(path) }))
+      .filter(f => f.a !== f.b)
+      .map(f => ({ ...f, kind: f.a === undefined ? 'added' : f.b === undefined ? 'removed' : 'changed' }))
+    return { block, title: blockTitle(block), fields, status: !a.size ? 'added' : !b.size ? 'removed' : fields.length ? 'changed' : 'same', total: Math.max(a.size, b.size) }
+  }).sort((x, y) => (x.status === 'same') - (y.status === 'same') || y.fields.length - x.fields.length)
+}
+
+const FIELD_KIND = { added: 'Thêm', removed: 'Bỏ', changed: 'Sửa' }
+function ContentDiff({ a, b }) {
+  const ra = useApi({ action: 'record', id: a.record_id }, [a.record_id])
+  const rb = useApi({ action: 'record', id: b.record_id }, [b.record_id])
+  const [showSame, setShowSame] = useState(false)
+  const rows = useMemo(() => ra.data && rb.data ? diffBlocks(ra.data.payload, rb.data.payload) : [], [ra.data, rb.data])
+  if (ra.loading || rb.loading) return <Skeleton rows={3} />
+  if (ra.error || rb.error) return <Empty tone="error">Không tải được nội dung để so sánh ({ra.error || rb.error}).</Empty>
+  const changed = rows.filter(r => r.status !== 'same')
+  const shown = showSame ? rows : changed
+  const nFields = changed.reduce((n, r) => n + r.fields.length, 0)
+  return <div className="rl-cdiff">
+    <p className="rl-muted rl-small">{changed.length ? `${changed.length} / ${rows.length} khối có thay đổi, ${nFields} ô nội dung khác nhau. Chữ gạch đỏ là của R${a.revision}, chữ xanh là của R${b.revision}.` : 'Nội dung hai bản giống nhau.'}
+      {' '}<button type="button" className="rl-link" onClick={() => setShowSame(s => !s)}>{showSame ? 'Chỉ hiện khối có thay đổi' : `Hiện cả ${rows.length - changed.length} khối giữ nguyên`}</button></p>
+    {shown.map(r => <details key={r.block} className={`rl-cdiff-block is-${r.status}`} open={r.status !== 'same' && changed.length <= 4}>
+      <summary><b>{r.title}</b><span className={`rl-cdiff-tag is-${r.status}`}>{r.status === 'same' ? 'Giữ nguyên' : r.status === 'added' ? 'Khối mới' : r.status === 'removed' ? 'Khối bị bỏ' : `${r.fields.length} thay đổi`}</span></summary>
+      {r.fields.slice(0, 40).map(f => <div key={f.path} className={`rl-cdiff-field is-${f.kind}`} title={f.path}>
+        <div className="rl-cdiff-label"><span>{FIELD_KIND[f.kind]}</span>{fieldLabel(f.path)}</div>
+        {f.kind === 'changed' ? <TextDiff a={f.a} b={f.b} /> : f.kind === 'added' ? <div className="rl-tdiff"><ins>{String(f.b)}</ins></div> : <div className="rl-tdiff"><del>{String(f.a)}</del></div>}
+      </div>)}
+      {r.fields.length > 40 && <p className="rl-muted rl-small">Còn {r.fields.length - 40} ô khác trong khối này.</p>}
+    </details>)}
+  </div>
+}
+
+// Tab Phiên bản (gộp Cập nhật + Lịch sử): bảng các bản, so sánh hai bản bất kỳ, khối nội dung đã đổi, dòng thời gian.
+// Hai bản được so sánh nằm trong địa chỉ (&so-sanh=1-2) để gửi cho người khác đúng phần so sánh.
+function VersionsTab({ item, history, currentId }) {
   const items = history.data?.items || []
   const readable = items.filter(i => i.role !== 'withdrawn')
-  const [pick, setPick] = useState(null)
+  const fromUrl = (new URLSearchParams(window.location.search).get('so-sanh') || '').split('-').map(Number)
+  const urlPick = readable.filter(i => fromUrl.includes(i.revision)).map(i => i.record_id)
+  const [pick, setPick] = useState(urlPick.length === 2 ? urlPick : null)
   const sel = pick || readable.slice(-2).map(i => i.record_id)
   const pair = readable.filter(i => sel.includes(i.record_id))
   const toggle = id => {
     const cur = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id].slice(-2)
     setPick(cur)
+    const revs = readable.filter(i => cur.includes(i.record_id)).map(i => i.revision)
+    if (revs.length === 2) window.history.replaceState(null, '', withParam(profileHref(item, 'phien-ban'), 'so-sanh', `${revs.join('-')}`))
   }
   return <section className="rl-ptab-body">
     <HistoryState history={history} />
     {items.length > 0 && <div className="rl-table-wrap"><table className="rl-table rl-history">
-      <thead><tr><th scope="col">Bản</th><th scope="col">Vai trò</th><th scope="col">Thời điểm đánh giá</th><th scope="col">Công bố</th><th scope="col">Quyết định</th><th scope="col" className="num">Giá trị hợp lý</th><th scope="col" className="num">Coverage</th><th scope="col">So sánh</th></tr></thead>
+      <thead><tr><th scope="col">Bản</th><th scope="col">Vai trò</th><th scope="col">Thời điểm đánh giá</th><th scope="col">Công bố</th><th scope="col">Kết luận</th><th scope="col" className="num">Giá trị ước tính</th><th scope="col" className="num">Độ phủ</th><th scope="col">So sánh</th></tr></thead>
       <tbody>{[...items].reverse().map(i => i.role === 'withdrawn'
-        ? <tr key={i.record_id} className="rl-withdrawn"><th scope="row">R{i.revision}</th><td><Badge map={ROLE} value="withdrawn" code={false} /></td><td colSpan={6} className="rl-muted">Đã thu hồi ngày {dateText(i.withdrawn_at)}. Nội dung không còn hiển thị.</td></tr>
+        ? <tr key={i.record_id} className="rl-withdrawn"><th scope="row">R{i.revision}</th><td><Badge map={ROLE} value="withdrawn" /></td><td colSpan={6} className="rl-muted">Đã thu hồi ngày {dateText(i.withdrawn_at)}. Nội dung không còn hiển thị.</td></tr>
         : <tr key={i.record_id}>
           <th scope="row"><a href={i.record_id === currentId ? profileHref(item) : recordHref(item, i.record_id)}>R{i.revision}</a><small>Dữ liệu đến {dateText(i.cutoff)}</small></th>
-          <td><Badge map={ROLE} value={i.role} code={false} />{i.superseded_at && <small className="rl-muted rl-block">Thay thế {dateText(i.superseded_at)}</small>}</td>
+          <td><Badge map={ROLE} value={i.role} />{i.superseded_at && <small className="rl-muted rl-block">Thay thế {dateText(i.superseded_at)}</small>}</td>
           <td>{dateText(i.as_of)}</td>
           <td>{dateText(i.first_published_at)}</td>
-          <td><Badge map={DECISION} value={i.decision_status} code={false} /> <Badge map={GATE} value={i.risk_gate} code={false} /></td>
+          <td><Badge map={DECISION} value={i.decision_status} /> <Badge map={GATE} value={i.risk_gate} /></td>
           <td className="num">{price(i.fair_value)}</td>
           <td className="num">{num(i.score_coverage, 0)}%</td>
           <td><label className="rl-check"><input type="checkbox" checked={sel.includes(i.record_id)} onChange={() => toggle(i.record_id)} disabled={readable.length < 2} /> Chọn</label></td>
         </tr>)}</tbody>
     </table></div>}
-    {pair.length === 2 && <><h2 className="rl-ptab-h">So sánh R{pair[0].revision} và R{pair[1].revision}</h2><RevisionDiff a={pair[0]} b={pair[1]} /></>}
+    {readable.length > 2 && <p className="rl-muted rl-small">Đánh dấu hai bản bất kỳ ở cột So sánh để xem khác biệt.</p>}
+    {pair.length === 2 && <><h2 className="rl-ptab-h">So sánh R{pair[0].revision} và R{pair[1].revision}</h2><RevisionDiff a={pair[0]} b={pair[1]} />
+      <h3 className="rl-ptab-h3">Nội dung đã sửa theo từng khối</h3><ContentDiff key={pair.map(x => x.record_id).join()} a={pair[0]} b={pair[1]} /></>}
     <BlockMatrix history={history.data} item={item} />
+    {items.length > 0 && <><h2 className="rl-ptab-h">Dòng thời gian xuất bản</h2><PublicationTimeline item={item} items={items} /></>}
     {readable.length === 1 && <p className="rl-muted rl-small">Mới có một bản được xuất bản. Khi có bản mới, bản cũ vẫn đọc được tại đây.</p>}
   </section>
+}
+
+// Trong biểu ngữ bản cũ: bản hiện hành là R mấy, giá trị hợp lý đã đổi bao nhiêu, và lối tắt sang so sánh.
+function CurrentHint({ item, data, history }) {
+  const cur = history?.items?.find(i => i.record_id === data.current_record_id)
+  if (!cur) return <> <a href={profileHref(item)}>Mở bản hiện hành →</a></>
+  const fv = isNum(data.fair_value) && isNum(cur.fair_value) && data.fair_value !== cur.fair_value
+    ? ` Giá trị ước tính ở R${cur.revision}: ${price(cur.fair_value)} (${deltaText({ value: d => d.fair_value, delta: 'rel' }, data, cur)}).` : ''
+  return <>{` Bản hiện hành là R${cur.revision}.${fv}`} <a href={profileHref(item)}>Đọc R{cur.revision} →</a>{' · '}
+    <a href={withParam(profileHref(item, 'phien-ban'), 'so-sanh', `${data.revision}-${cur.revision}`)}>Xem khác biệt</a></>
 }
 
 // Đường dẫn cố định một bản theo record_id. Bản lịch sử luôn có cảnh báo, không tự chuyển sang bản hiện hành.
@@ -1710,21 +2233,21 @@ function RecordPage({ ticker, exchange, id }) {
       </TopBar>
       <main className="rl-main">
         {report.loading && <><Skeleton rows={2} /><Skeleton rows={5} /></>}
-        {report.error && <><a className="rl-back" href={profileHref(item, 'lich-su')}>← Hồ sơ {ticker}</a>
+        {report.error && <><a className="rl-back" href={profileHref(item, 'phien-ban')}>← Hồ sơ {ticker}</a>
           <Empty tone="error">{report.error === 'record_withdrawn' ? 'Bản này đã được thu hồi, nội dung không còn hiển thị.' : `Không mở được bản này (${report.error}). Bản có thể chưa được xuất bản hoặc chỉ dành cho thành viên.`}</Empty></>}
         {wrongTicker && <Empty tone="error">Mã bản ghi không khớp đường dẫn. <a href={recordHref(data, id)}>Mở đúng địa chỉ</a></Empty>}
         {data && !wrongTicker && <>
           {historical
             ? <div className="rl-banner warn" role="note">
                 <b>Không phải đánh giá hiện hành.</b> Đây là bản R{data.revision} (thời điểm đánh giá {dateText(data.as_of)}){data.superseded_at ? `, đã được thay thế ngày ${dateText(data.superseded_at)}` : ''}. Định giá, điểm và quyết định trong bản này chỉ có giá trị tham khảo lịch sử.
-                {data.current_record_id ? <> <a href={profileHref(item)}>Mở bản hiện hành →</a></> : <> Hiện chưa có bản hiện hành bạn được phép xem.</>}
+                {data.current_record_id ? <CurrentHint item={item} data={data} history={history.data} /> : <> Hiện chưa có bản hiện hành bạn được phép xem.</>}
               </div>
             : <div className="rl-banner" role="note">Đây là bản hiện hành của {data.ticker}. <a href={profileHref(item)}>Mở hồ sơ {data.ticker} →</a></div>}
-          <ReportHeader back={<a className="rl-back" href={profileHref(item, 'lich-su')}>← Lịch sử {data.ticker}</a>}
-            kicker={`Full Research · R${data.revision} · Dữ liệu đến ${dateText(data.cutoff)}`}
+          <ReportHeader back={<a className="rl-back" href={profileHref(item, 'phien-ban')}>← Các phiên bản {data.ticker}</a>}
+            kicker={`Báo cáo phân tích đầy đủ · Dữ liệu đến ${dateText(data.cutoff)}`}
             title={<>{data.company || ticker} <span className="rl-ticker-pill">{data.ticker} · {data.exchange}</span></>}
-            sub={`${data.sector || ''}${data.reporting_period ? ` · Kỳ báo cáo: ${data.reporting_period}` : ''}`} />
-          <RecordStatus data={data} role={data.role} />
+            sub={<SectorSub data={data} star={false} />} />
+          <RecordStatus data={data} role={data.role} item={item} history={history.data} />
           <KeyFacts data={data} p={p} />
           <BlockProvider data={data} history={history.data}><div className="rl-layout">
             <SectionNav sections={sections} active={active} />
@@ -1838,17 +2361,17 @@ function useMany(items) {
 
 // Hàng của bảng so sánh. best: 'max' tô đậm giá trị tốt nhất giữa các bài.
 const COMPARE_ROWS = [
-  { group: 'Kết luận' },
-  { label: 'Quyết định', cell: d => <Badge map={DECISION} value={d.decision_status} code={false} /> },
+  { group: 'Tổng quan' },
+  { label: 'Kết luận', cell: d => <Badge map={DECISION} value={d.decision_status} code={false} /> },
   { label: 'Luận điểm', cell: d => <Badge map={THESIS} value={d.thesis_status || d.payload?.decision?.thesis_status} code={false} /> },
-  { label: 'Cổng rủi ro', cell: d => <Badge map={GATE} value={d.risk_gate} code={false} /> },
-  { label: 'Điểm scorecard', value: d => d.official_total ?? d.normalized_score, best: 'max',
+  { label: 'Mức rủi ro', cell: d => <Badge map={GATE} value={d.risk_gate} code={false} /> },
+  { label: 'Điểm chất lượng', value: d => d.official_total ?? d.normalized_score, best: 'max',
     cell: d => <>{score(d.official_total ?? d.normalized_score)}<small className="rl-muted">/100{d.official_total == null && d.normalized_score != null ? ' · tạm' : ''}</small></> },
-  { label: 'Coverage · tin cậy', cell: d => `${num(d.payload?.scorecard?.coverage ?? d.score_coverage, 0)}% · ${CONFIDENCE[d.payload?.scorecard?.confidence || d.score_confidence]?.vi || '—'}` },
+  { label: 'Độ phủ · tin cậy', cell: d => `${num(d.payload?.scorecard?.coverage ?? d.score_coverage, 0)}% · ${CONFIDENCE[d.payload?.scorecard?.confidence || d.score_confidence]?.vi || '—'}` },
   { group: 'Định giá' },
   { label: 'Giá thị trường', cell: d => <>{price(d.payload?.valuation?.price ?? d.price)}<small className="rl-muted"> · {dateText(d.payload?.valuation?.price_date ?? d.price_date)}</small></> },
-  { label: 'Giá trị hợp lý', cell: d => price(d.payload?.valuation?.fair_value ?? d.fair_value) },
-  { label: 'Biên an toàn (MOS)', value: d => d.payload?.valuation?.mos ?? d.mos, best: 'max',
+  { label: 'Giá trị ước tính', cell: d => price(d.payload?.valuation?.fair_value ?? d.fair_value) },
+  { label: 'Biên an toàn', value: d => d.payload?.valuation?.mos ?? d.mos, best: 'max',
     cell: d => { const v = d.payload?.valuation || {}; const m = v.mos ?? d.mos; const r = v.required_mos ?? d.required_mos
       return <><span className={isNum(m) && isNum(r) ? (m >= r ? 'good' : 'warn') : ''}>{pct(m)}</span><small className="rl-muted"> · yêu cầu {pct(r)}</small></> } },
   { label: 'Upside / downside', value: d => d.payload?.valuation?.upside ?? d.upside, best: 'max',
@@ -1856,7 +2379,7 @@ const COMPARE_ROWS = [
   { label: 'Reward / risk', value: d => d.payload?.valuation?.reward_risk ?? d.reward_risk, best: 'max', cell: d => num(d.payload?.valuation?.reward_risk ?? d.reward_risk) },
   { label: 'Giá mua tối đa', cell: d => price(d.payload?.valuation?.max_buy ?? d.max_buy) },
   { group: 'Dữ liệu' },
-  { label: 'Ngành', cell: d => d.sector || '—' },
+  { label: 'Ngành', cell: d => icbOf(d).label || '—' },
   { label: 'Kỳ báo cáo', cell: d => d.reporting_period || '—' },
   { label: 'Dữ liệu đến', cell: d => `${dateText(d.cutoff)} · R${d.revision}` }
 ]
@@ -2032,32 +2555,208 @@ function ComparePage({ search }) {
 
 /* ---------- Bộ định tuyến ---------- */
 
+/* ---------- Tìm kiếm toàn thư viện (Ctrl/⌘ K) ---------- */
+
+const PALETTE_EVENT = 'invstock:palette'
+const openPalette = () => window.dispatchEvent(new Event(PALETTE_EVENT))
+// Đường dẫn trong payload (modules.valuation_engine.text) → mục trong bài.
+const sectionForPath = path => {
+  const parts = String(path).replace(/\[\d+\]/g, '').split('.')
+  return PATH_SECTION[parts[0] === 'modules' ? `/modules/${parts[1]}` : `/${parts[0]}`] || 'tom-tat'
+}
+const sectionTitle = id => ({ 'tom-tat': 'Tóm tắt', 'luan-diem': 'Luận điểm', 'dinh-gia': 'Định giá', scorecard: 'Scorecard', 'rui-ro': 'Rủi ro', catalyst: 'Catalyst và theo dõi', 'phan-bien': 'Phản biện', nguon: 'Nguồn' })[id] || CHAPTERS.find(c => c.id === id)?.title || 'Bài viết'
+
+function Highlight({ text, needle }) {
+  if (!needle) return text
+  const f = fold(text), at = f.indexOf(needle)
+  if (at < 0) return text
+  return <>{text.slice(0, at)}<mark>{text.slice(at, at + needle.length)}</mark>{text.slice(at + needle.length)}</>
+}
+
+function CommandPalette() {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [sel, setSel] = useState(0)
+  const [remote, setRemote] = useState({ q: '', hits: [], loading: false, error: '' })
+  const inputRef = useRef(null)
+  const listRef = useRef(null)
+  const lastFocus = useRef(null)
+  const { terms } = useGlossaryTerms()
+  const [list, setList] = useState(null)
+  const watch = useWatch()
+
+  useEffect(() => {
+    const show = () => { lastFocus.current = document.activeElement; setOpen(true) }
+    const onKey = e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen(o => { if (!o) lastFocus.current = document.activeElement; return !o }) }
+    }
+    window.addEventListener(PALETTE_EVENT, show)
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener(PALETTE_EVENT, show); window.removeEventListener('keydown', onKey) }
+  }, [])
+  useEffect(() => {
+    if (!open) { lastFocus.current?.focus?.(); return }
+    setTimeout(() => { inputRef.current?.focus(); inputRef.current?.select() }, 0)
+    if (!list) fetchCached({ action: 'list' }).then(setList).catch(() => setList({ research: [], screenings: [] }))
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const needle = fold(q.trim())
+  // Tìm trong nội dung bài: gọi máy chủ khi gõ từ 3 ký tự, chờ 300 ms sau phím cuối.
+  useEffect(() => {
+    if (!open || needle.length < 3) { setRemote({ q: '', hits: [], loading: false, error: '' }); return }
+    setRemote(r => ({ ...r, loading: true }))
+    const t = setTimeout(() => {
+      fetchCached({ action: 'search', q: q.trim() })
+        .then(d => setRemote({ q: needle, hits: d.hits || [], truncated: d.truncated, loading: false, error: '' }))
+        .catch(e => setRemote({ q: needle, hits: [], loading: false, error: e.message }))
+    }, 300)
+    return () => clearTimeout(t)
+  }, [needle, open]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const groups = useMemo(() => {
+    const research = list?.research || []
+    const out = []
+    if (!needle) {
+      const watched = research.filter(r => watch.has(watchId(r)))
+      if (watched.length) out.push({ title: 'Đang theo dõi', items: watched.map(r => ({ key: `w-${r.lineage_key}`, href: researchHref(r), main: r.ticker, sub: r.company, tag: icbOf(r).label })) })
+      out.push({ title: 'Đi nhanh', items: [
+        { key: 'g-home', href: '/', main: 'Thư viện', sub: 'Tất cả báo cáo' },
+        { key: 'g-watch', href: '/?theo-doi=1', main: 'Danh sách theo dõi', sub: `${watched.length} mã` },
+        { key: 'g-sector', href: '/nganh', main: 'Ngành', sub: 'Duyệt theo chuẩn ICB' },
+        { key: 'g-gloss', href: '/thuat-ngu', main: 'Thuật ngữ', sub: `${terms.length} mục` }
+      ] })
+      return out
+    }
+    const tick = research.filter(r => fold(`${r.ticker} ${r.company}`).includes(needle))
+      .sort((a, b) => (fold(a.ticker).startsWith(needle) ? 0 : 1) - (fold(b.ticker).startsWith(needle) ? 0 : 1)).slice(0, 6)
+    if (tick.length) out.push({ title: 'Mã cổ phiếu', items: tick.map(r => ({ key: `r-${r.lineage_key}`, href: researchHref(r), main: <Highlight text={r.ticker} needle={needle} />, sub: <Highlight text={r.company || ''} needle={needle} />, tag: `${DECISION[r.decision_status]?.vi || ''}` })) })
+    const sect = Object.entries(ICB).filter(([c, n]) => fold(`${n.vi} ${n.en} ${c}`).includes(needle) && (n.parent ? !Object.entries(ICB).some(([pc, pn]) => pc === n.parent && pn.vi === n.vi) : true)).slice(0, 5)
+    if (sect.length) out.push({ title: 'Ngành', items: sect.map(([c, n]) => ({ key: `s-${c}`, href: sectorHref(c), main: <Highlight text={n.vi} needle={needle} />, sub: `ICB ${c} · ${n.en}`, tag: `${research.filter(r => icbOf(r).industry === c || icbOf(r).code === c).length} mã` })) })
+    const gl = terms.filter(t => fold([t.term, t.vi_name, t.full_name, ...(t.aliases || [])].join(' ')).includes(needle)).slice(0, 6)
+    if (gl.length) out.push({ title: 'Thuật ngữ', items: gl.map(t => ({ key: `t-${t.slug}`, href: `/thuat-ngu/${t.slug}`, main: <Highlight text={t.term} needle={needle} />, sub: t.vi_name || t.short_def })) })
+    if (remote.hits.length) {
+      // Gộp kết quả theo bài và mục, mỗi mục giữ đoạn trích đầu tiên.
+      const seen = new Map()
+      remote.hits.forEach(h => {
+        const sec = sectionForPath(h.path)
+        const k = `${h.lineage_key}#${sec}`
+        if (!seen.has(k)) seen.set(k, { ...h, sec, n: 1 }); else seen.get(k).n++
+      })
+      out.push({ title: `Trong nội dung bài${remote.truncated ? ' (40 kết quả đầu)' : ''}`, items: [...seen.values()].slice(0, 12).map(h => ({
+        key: `c-${h.lineage_key}-${h.sec}`, href: h.record_type === 'screening' ? `/screening/${encodeURIComponent(h.lineage_key)}` : `${researchHref(h)}#${h.sec}`,
+        main: `${h.ticker || 'Screening'} · ${sectionTitle(h.sec)}`, sub: <Highlight text={h.snippet} needle={needle} />, tag: h.n > 1 ? `${h.n} chỗ` : '', snippet: true })) })
+    }
+    return out
+  }, [list, needle, terms, remote, watch])
+  const flat = groups.flatMap(g => g.items)
+  useEffect(() => { setSel(0) }, [needle])
+  useEffect(() => { listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }) }, [sel])
+
+  const go = item => {
+    if (!item) return
+    setOpen(false); setQ('')
+    const url = new URL(item.href, window.location.origin)
+    if (url.pathname + url.search === currentPath() && url.hash) {
+      window.history.replaceState(null, '', item.href)
+      document.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else navigate(item.href)
+  }
+  const onKey = e => {
+    if (e.key === 'Escape') { e.preventDefault(); setOpen(false) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setSel(i => Math.min(flat.length - 1, i + 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(i => Math.max(0, i - 1)) }
+    else if (e.key === 'Enter') { e.preventDefault(); go(flat[sel]) }
+  }
+  if (!open) return null
+  let idx = -1
+  return <div className="rl rl-palette-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false) }}>
+    <div className="rl-palette" role="dialog" aria-modal="true" aria-label="Tìm kiếm toàn thư viện" onKeyDown={onKey}>
+      <div className="rl-palette-input">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input ref={inputRef} value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm mã, ngành, thuật ngữ hoặc nội dung trong bài…"
+          role="combobox" aria-expanded="true" aria-controls="rl-palette-list" aria-activedescendant={flat[sel] ? `pi-${sel}` : undefined} />
+        <kbd>Esc</kbd>
+      </div>
+      <div className="rl-palette-list" id="rl-palette-list" role="listbox" ref={listRef}>
+        {groups.map(g => <div key={g.title} className="rl-palette-group">
+          <div className="rl-palette-gtitle">{g.title}</div>
+          {g.items.map(item => { idx++; const i = idx; return <a key={item.key} id={`pi-${i}`} href={item.href} role="option" aria-selected={i === sel}
+            className={`rl-palette-item ${item.snippet ? 'snippet' : ''}`} onMouseMove={() => setSel(i)} onClick={e => { e.preventDefault(); go(item) }}>
+            <b>{item.main}</b>{item.sub && <span>{item.sub}</span>}{item.tag && <em>{item.tag}</em>}
+          </a> })}
+        </div>)}
+        {needle && needle.length < 3 && <p className="rl-palette-note">Gõ từ 3 ký tự để tìm cả trong nội dung bài.</p>}
+        {remote.loading && <p className="rl-palette-note">Đang tìm trong nội dung bài…</p>}
+        {remote.error && <p className="rl-palette-note">Chưa tìm được trong nội dung bài ({remote.error}).</p>}
+        {needle && !flat.length && !remote.loading && <p className="rl-palette-note">Không có kết quả cho “{q.trim()}”.</p>}
+      </div>
+      <div className="rl-palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> chọn</span><span><kbd>Enter</kbd> mở</span><span><kbd>Ctrl</kbd>/<kbd>⌘</kbd> <kbd>K</kbd> bật tắt</span></div>
+    </div>
+  </div>
+}
+
 function LibraryRoutes() {
   const loc = useLocationPath()
   useLinkInterceptor()
   useScrollSaver()
   const url = new URL(loc, window.location.origin)
   const path = url.pathname.split('/').filter(Boolean)
-  const exchange = (url.searchParams.get('exchange') || 'HOSE').toUpperCase()
-  const ticker = path[0] === 'research' && path[1] ? decodeURIComponent(path[1]).toUpperCase() : ''
-  const recordId = ticker && path[2] === 'r' && /^[0-9a-f-]{36}$/i.test(path[3] || '') ? path[3].toLowerCase() : ''
-  const noteId = ticker && path[2] === 'n' && /^[0-9a-f-]{36}$/i.test(path[3] || '') ? path[3].toLowerCase() : ''
-  const tabParam = url.searchParams.get('tab')
-  const tab = PROFILE_TABS.some(t => t.id === tabParam) ? tabParam : 'tong-quan'
-  // Chuẩn hóa địa chỉ bài để tab nhận ra cùng một bài (ví dụ /research/fpt → /research/FPT?exchange=HOSE).
-  const canonical = recordId ? recordHref({ ticker, exchange }, recordId) : noteId ? noteHref({ ticker, exchange }, noteId) : ticker ? profileHref({ ticker, exchange }, tab) : ''
+  // Địa chỉ cũ /research/... được đổi sang /co-phieu/... (thay thế trong lịch sử, giữ #mục).
+  const legacy = path[0] === 'research' ? modernPath(url.pathname + url.search) : ''
+  const stock = path[0] === 'co-phieu' && path[1] ? path : null
+  const exchange = (url.searchParams.get('san') || 'HOSE').toUpperCase()
+  const ticker = stock ? decodeURIComponent(stock[1]).toUpperCase() : ''
+  const uuid = v => /^[0-9a-f-]{36}$/i.test(v || '') ? v.toLowerCase() : ''
+  const recordId = stock && stock[2] === 'ban' ? uuid(stock[3]) : ''
+  const noteId = stock && stock[2] === 'chuyen-de' ? uuid(stock[3]) : ''
+  const tab = stock && !stock[3] && PROFILE_TABS.some(t => t.id === stock[2]) ? stock[2] : 'tong-quan'
+  const pair = tab === 'phien-ban' && /^\d+-\d+$/.test(url.searchParams.get('so-sanh') || '') ? url.searchParams.get('so-sanh') : ''
+  // Chuẩn hóa để tab nhận ra cùng một bài (ví dụ /co-phieu/fpt → /co-phieu/FPT).
+  const canonical = legacy || (recordId ? recordHref({ ticker, exchange }, recordId) : noteId ? noteHref({ ticker, exchange }, noteId)
+    : ticker ? (pair ? withParam(profileHref({ ticker, exchange }, tab), 'so-sanh', pair) : profileHref({ ticker, exchange }, tab)) : '')
   useEffect(() => { if (canonical && canonical !== loc) navigate(canonical + window.location.hash, { replace: true }) }, [canonical, loc])
   useEffect(() => { if (path[0] !== 'compare' && path.length) patchTabs({ last: loc }) }, [loc]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (legacy) return null
   if (noteId) return <NotePage key={canonical} ticker={ticker} exchange={exchange} id={noteId} />
   if (recordId) return <RecordPage key={canonical} ticker={ticker} exchange={exchange} id={recordId} />
   if (ticker) return <ResearchPage key={researchHref({ ticker, exchange })} ticker={ticker} exchange={exchange} tab={tab} />
   if (path[0] === 'screening' && path[1]) return <ScreeningPage key={loc} lineageKey={decodeURIComponent(path[1])} />
   if (path[0] === 'compare') return <ComparePage search={url.search} />
+  if (path[0] === 'nganh') return <SectorPage key={url.pathname} code={path[1] && /^\d{2}(\d{2})?$/.test(path[1]) ? path[1] : ''} />
   if (path[0] === 'thuat-ngu') return <GlossaryPage key={url.pathname} slug={path[1] ? decodeURIComponent(path[1]) : ''} TopBar={TopBar} Footer={Footer} />
   return <Home key={loc} />
 }
 
 // GlossaryProvider bọc toàn bộ thư viện: thuật ngữ trong mọi bài đọc đều có tooltip.
 export default function PublicLibrary() {
-  return <GlossaryProvider><LibraryRoutes /></GlossaryProvider>
+  return <GlossaryProvider><LibraryRoutes /><CommandPalette /></GlossaryProvider>
+}
+
+// Xem trước một file JSON v2 đúng như người đọc sẽ thấy (dùng trong admin, trước khi sync). Chỉ gọi máy chủ để lấy tiêu chí và thuật ngữ.
+export function recordFromPayload(d) {
+  const m = d?.metadata || {}
+  if (d?.schema_name !== 'invstock_research_v2' || !d.identity?.ticker) return null
+  const v = d.valuation || {}, s = d.scorecard || {}
+  return { record_id: m.record_id, record_type: 'research', revision: m.revision, as_of: m.as_of, cutoff: m.cutoff, reporting_period: m.reporting_period,
+    schema_version: d.schema_version, scorecard_version: m.scorecard_version,
+    ticker: d.identity?.ticker, exchange: d.identity?.exchange, company: d.identity?.company, sector: d.identity?.sector,
+    decision_status: d.decision?.status, thesis_status: d.decision?.thesis_status, risk_gate: d.risk?.gate,
+    price: v.price, price_date: v.price_date, fair_value: v.fair_value, mos: v.mos, upside: v.upside, downside: v.downside, reward_risk: v.reward_risk,
+    required_mos: v.required_mos, max_buy: v.max_buy, target_price: v.target_price, score_coverage: s.coverage, normalized_score: s.normalized_score,
+    official_total: s.official_total, score_confidence: s.confidence, payload: d }
+}
+export function ReaderPreview({ data }) {
+  const crit = useApi({ action: 'criteria' }, [])
+  const sourceMap = useSourceMap(data)
+  const p = data.payload || {}
+  return <GlossaryProvider><SourcesContext.Provider value={sourceMap}><div className="rl rl-reader rl-preview">
+    <main className="rl-main">
+      <ReportHeader back={<span className="rl-preview-flag">Bản xem trước · chưa sync, chưa xuất bản</span>}
+        kicker={`Báo cáo phân tích đầy đủ · Dữ liệu đến ${dateText(data.cutoff)}`}
+        title={<>{data.company || data.ticker} <span className="rl-ticker-pill">{data.ticker} · {data.exchange}</span></>}
+        sub={<SectorSub data={data} star={false} />} />
+      <KeyFacts data={data} p={p} />
+      <ResearchArticle data={data} criteria={crit.data?.criteria} />
+    </main>
+  </div></SourcesContext.Provider></GlossaryProvider>
 }
