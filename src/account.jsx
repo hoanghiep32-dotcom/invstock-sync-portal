@@ -5,6 +5,9 @@ import React, { useEffect, useRef, useState } from 'react'
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 
 const FN = `${SUPABASE_URL}/functions/v1/reader-account`
+// Công tắc: tài khoản người đọc chỉ bật khi biến môi trường VITE_READER_ACCOUNTS=1 (Vercel). Mặc định TẮT:
+// thư viện vẫn mở cho mọi người, theo dõi và bộ lọc lưu trong trình duyệt như cũ. Bật khi đã có SMTP riêng và đã deploy reader-account.
+export const ACCOUNTS_ENABLED = import.meta.env.VITE_READER_ACCOUNTS === '1'
 export const WATCH_KEY = 'invstock_watch_v1'
 export const SAVED_KEY = 'invstock_saved_filters_v1'
 export const PREFS_EVENT = 'rl:prefs'
@@ -57,7 +60,7 @@ async function loadAccount(session) {
 
 let started = false
 function start() {
-  if (started) return
+  if (started || !ACCOUNTS_ENABLED) return
   started = true
   let lastUid
   supabase.auth.onAuthStateChange((event, session) => {
@@ -79,7 +82,7 @@ export function useAccount() {
 // Gọi sau khi người đọc đổi theo dõi hoặc bộ lọc trong trình duyệt: đã đăng nhập thì gửi lên máy chủ (gộp các lần bấm liên tiếp).
 let timer = null
 export function queuePrefsSync() {
-  if (!state.session) return
+  if (!ACCOUNTS_ENABLED || !state.session) return
   clearTimeout(timer)
   timer = setTimeout(async () => {
     try { const acc = await call('PUT', { watch: read(WATCH_KEY, []), saved_filters: read(SAVED_KEY, []) }); if (acc) setState({ account: acc, error: '' }) }
@@ -104,7 +107,7 @@ export function AccountButton() {
     document.addEventListener('mousedown', off); document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', esc) }
   }, [open])
-  if (!ready) return null
+  if (!ACCOUNTS_ENABLED || !ready) return null
   const send = async e => {
     e.preventDefault()
     setBusy(true); setErr('')
