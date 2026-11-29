@@ -918,6 +918,7 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 .rl-nv-switch button{font:inherit;font-size:14px;font-weight:600;border:0;background:none;color:var(--text-2);padding:7px 14px;border-radius:7px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;line-height:1.3}
 .rl-nv-switch button small{font-size:11.5px;font-weight:400;color:var(--muted)}
 .rl-nv-switch button.active{background:var(--surface);color:var(--accent);box-shadow:var(--shadow)}
+.rl-nv-none{margin:0 0 12px;font-size:13px;color:var(--muted)}
 .rl-note-sub{margin:-4px 0 8px;font-size:13.5px;color:var(--text-2)}
 @media (max-width:960px){
   .rl-nv-layout{grid-template-columns:minmax(0,1fr)}

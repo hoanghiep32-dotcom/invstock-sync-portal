@@ -1780,11 +1780,11 @@ function RegistryMatrix({ records }) {
 
 // Hồ sơ cổ phiếu (tài liệu 12): Tổng quan = bản hiện hành; Chuyên đề; Cập nhật; Lịch sử các bản từng xuất bản.
 // Research Narrative First (2026-11-29): mã có bài đọc thì tab đầu là "Hiểu doanh nghiệp" (bài đọc), số liệu có cấu trúc
-// chuyển sang tab "Số liệu & định giá". Mã chưa có bài đọc giữ nguyên: tab đầu là Tổng quan (số liệu).
+// chuyển sang tab "Dữ liệu & định giá". Mã chưa có bài đọc giữ nguyên: tab đầu là Tổng quan (số liệu).
 const PROFILE_TABS = [
   { id: 'tong-quan', title: 'Tổng quan', narrTitle: 'Hiểu doanh nghiệp' },
   { id: 'chuyen-de', title: 'Chuyên đề' },
-  { id: 'so-lieu', title: 'Số liệu & định giá', narrOnly: true },
+  { id: 'du-lieu', title: 'Dữ liệu & định giá', narrOnly: true },
   { id: 'phien-ban', title: 'Phiên bản' }
 ]
 // Hai tab cũ Cập nhật và Lịch sử đã gộp vào Phiên bản; địa chỉ cũ vẫn mở đúng tab mới.
@@ -1908,17 +1908,18 @@ function ResearchPage({ ticker, exchange, tab }) {
   const p = data?.payload || {}
   const sourceMap = useSourceMap(data)
   const title = data ? `${ticker} · ${data.company || ''}` : ticker
-  // Bài đọc của bản hiện hành; chưa có thì lấy bài đọc mới nhất của một bản trước (kèm cảnh báo).
-  // Function bài đọc lỗi hoặc chưa triển khai thì coi như chưa có bài đọc: hồ sơ hiện như cũ.
+  // Chỉ bài đọc gắn đúng snapshot hiện hành mới làm trang mặc định (tài liệu 12: không dùng bài lịch sử như bản hiện hành).
+  // Chưa có thì hiện dữ liệu có cấu trúc kèm thông báo. Function bài đọc lỗi hoặc chưa triển khai: hồ sơ hiện như cũ.
   const narrs = narrList.data?.narratives || []
   const recNarrs = narrs.filter(n => n.target_type === 'record')
-  const mainNarr = data ? recNarrs.find(n => n.record_id === data.record_id) || recNarrs[0] || null : null
+  const mainNarr = data ? recNarrs.find(n => n.record_id === data.record_id) || null : null
+  const olderNarr = data && !mainNarr ? recNarrs[0] : null
   const narr = useApi(mainNarr ? { _fn: 'narr', action: 'get', id: mainNarr.narrative_id } : null, [mainNarr?.narrative_id])
   const parsed = useMemo(() => narr.data?.body_md ? parseNarrative(narr.data.body_md) : null, [narr.data])
   const narrSections = useMemo(() => parsed ? narrativeSections(parsed.body) : [], [parsed])
   const reading = tab === 'tong-quan' && Boolean(mainNarr)
   const narrPending = tab === 'tong-quan' && narrList.loading
-  const overview = (tab === 'tong-quan' && !mainNarr && !narrPending) || tab === 'so-lieu'
+  const overview = (tab === 'tong-quan' && !mainNarr && !narrPending) || tab === 'du-lieu'
   useEffect(() => { document.title = `${title} · InvStock` }, [title])
   useEffect(() => { upsertTab(researchTab(item, data?.company)) }, [ticker, exchange, data?.company]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1926,10 +1927,10 @@ function ResearchPage({ ticker, exchange, tab }) {
   const spy = reading ? narrSections : sections
   const active = useScrollSpy(spy.map(s => s.id), Boolean(data) && (overview || (reading && Boolean(parsed))))
   const progress = useReadingProgress(researchHref(item), title, Boolean(data) && (overview || reading))
-  // Liên kết cũ tới một mục số liệu (#dinh-gia…) trên trang chính: chuyển sang tab Số liệu & định giá.
+  // Liên kết cũ tới một mục số liệu (#dinh-gia…) trên trang chính: chuyển sang tab Dữ liệu & định giá.
   useEffect(() => {
     const h = decodeURIComponent(window.location.hash.slice(1))
-    if (reading && h && sections.some(s => s.id === h)) navigate(profileHref(item, 'so-lieu') + '#' + h, { replace: true })
+    if (reading && h && sections.some(s => s.id === h)) navigate(profileHref(item, 'du-lieu') + '#' + h, { replace: true })
   }, [reading, sections]) // eslint-disable-line react-hooks/exhaustive-deps
   // Mã chưa có bản hiện hành (ví dụ vừa thu hồi) vẫn mở được tab Lịch sử nếu còn bản lịch sử được phép xem.
   const hasHistory = (history.data?.items || []).some(i => i.role !== 'withdrawn')
@@ -1950,10 +1951,11 @@ function ResearchPage({ ticker, exchange, tab }) {
             kicker={`Báo cáo phân tích đầy đủ · Dữ liệu đến ${dateText(data.cutoff)}`}
             title={<>{data.company || ticker} <span className="rl-ticker-pill">{ticker} · {data.exchange}</span></>}
             sub={<SectorSub data={data} />} />
-          <ProfileTabs item={item} tab={tab} history={history.data} noteCount={notes.data?.notes?.length || 0} narrative={recNarrs.length > 0} />
+          <ProfileTabs item={item} tab={tab} history={history.data} noteCount={notes.data?.notes?.length || 0} narrative={Boolean(mainNarr)} />
           {narrPending && <Skeleton rows={5} />}
           {reading && <NarrativeView item={item} data={data} meta={mainNarr} narr={narr} parsed={parsed} sections={narrSections} active={active}
             history={history.data} noteNarrs={narrs.filter(n => n.target_type === 'note_version')} notes={notes.data?.notes || []} />}
+          {overview && tab === 'tong-quan' && narrList.data && <p className="rl-nv-none">Bản R{data.revision} chưa có bài đọc (Research Narrative) đã duyệt; dưới đây là dữ liệu nghiên cứu có cấu trúc.{olderNarr ? ` Bài đọc hiện có viết cho một bản trước nên không hiển thị như bản hiện hành.` : ''}</p>}
           {overview && <>
             <RecordStatus data={data} role="current" item={item} history={history.data} />
             <WhatsNew item={item} data={data} history={history.data} sections={sections} />
@@ -1984,7 +1986,7 @@ function DecisionStrip({ item, data }) {
     {isNum(data.fair_value) && <span>Giá trị ước tính <b>{price(data.fair_value)} đ</b></span>}
     {isNum(data.mos) && <span>Biên an toàn <b>{pct(data.mos)}</b></span>}
     {data.risk_gate && <span>Rủi ro <Badge map={GATE} value={data.risk_gate} /></span>}
-    <a href={profileHref(item, 'so-lieu')}>Số liệu & định giá →</a>
+    <a href={profileHref(item, 'du-lieu')}>Dữ liệu & định giá →</a>
   </div>
 }
 
@@ -2024,7 +2026,7 @@ function NarrativeView({ item, data, meta, narr, parsed, sections, active, histo
   return <>
     <DecisionStrip item={item} data={data} />
     {narr.loading && <Skeleton rows={6} />}
-    {narr.error && <Empty tone="error">Chưa tải được bài đọc ({narr.error}). <a href={profileHref(item, 'so-lieu')}>Mở Số liệu & định giá</a>.</Empty>}
+    {narr.error && <Empty tone="error">Chưa tải được bài đọc ({narr.error}). <a href={profileHref(item, 'du-lieu')}>Mở Dữ liệu & định giá</a>.</Empty>}
     {n && parsed && <div className="rl-layout rl-nv-layout">
       <SectionNav sections={sections} active={active} />
       <NarrativeArticle n={n} parsed={parsed} revision={revision} kicker={`Bài đọc · ${data.company || item.ticker}`}
@@ -2044,7 +2046,7 @@ function NarrativeNext({ item, noteNarrs, notes }) {
       {noteNarrs.map(x => <a key={x.narrative_id} href={noteHref(item, x.note_version_id)}>
         <small>Chuyên đề{title(x.note_version_id) ? ` · ${NOTE_TOPIC[title(x.note_version_id).topic] || ''}` : ''} · {x.reading_minutes} phút đọc</small>
         <b>{x.title}</b>{x.subtitle && <span>{x.subtitle}</span>}</a>)}
-      <a href={profileHref(item, 'so-lieu')}><small>Nâng cao</small><b>Số liệu & định giá</b><span>Định giá, điểm chất lượng, rủi ro, tài chính và nguồn theo từng mục của bản nghiên cứu.</span></a>
+      <a href={profileHref(item, 'du-lieu')}><small>Nâng cao</small><b>Dữ liệu & định giá</b><span>Định giá, điểm chất lượng, rủi ro, tài chính và nguồn theo từng mục của bản nghiên cứu.</span></a>
       <a href={profileHref(item, 'chuyen-de')}><small>Tất cả</small><b>Chuyên đề của {item.ticker}</b><span>Các nghiên cứu bổ sung được duyệt và xuất bản riêng.</span></a>
     </div>
   </nav>
