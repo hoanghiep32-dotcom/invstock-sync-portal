@@ -3,6 +3,7 @@ import './style.css'
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { GlossaryProvider, GlossaryScope, GlossaryPage, Term, useGlossaryTerms } from './glossary.jsx'
 import { ICB, icbOf, icbName, icbChildren } from './icb.js'
+import { AccountButton, queuePrefsSync, useAccount, PREFS_EVENT } from './account.jsx'
 
 // Thư viện công khai v2 – giao diện đọc.
 // Chỉ đọc bản đã xuất bản qua Edge Function public-research-library.
@@ -339,7 +340,7 @@ function TopBar({ children, progress }) {
         <span className="rl-brand-text"><strong>INVSTOCK TRACKER</strong><small>INVESTMENT RESEARCH</small></span>
       </a>
       <div className="rl-topbar-mid">{children}</div>
-      <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin">Admin</a></nav>
+      <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a><AccountButton /></nav>
     </div>
     <TabStrip />
     {progress !== undefined && <div className="rl-progress" style={{ transform: `scaleX(${progress})` }} />}
@@ -447,7 +448,7 @@ const screeningHref = item => `/screening/${encodeURIComponent(item.lineage_key)
 const compareHref = items => `/compare?items=${items.map(i => `${i.ticker}.${i.exchange || 'HOSE'}`).join(',')}`
 const researchTab = (item, company) => ({ path: researchHref(item), kind: 'research', ticker: item.ticker, exchange: item.exchange || 'HOSE', title: item.ticker, sub: company || item.company || 'Full Research' })
 
-// Danh sách theo dõi: lưu trong trình duyệt (chưa có tài khoản). Đồng bộ giữa các tab qua sự kiện storage.
+// Danh sách theo dõi: lưu trong trình duyệt; đã đăng nhập thì đồng bộ theo tài khoản (account.jsx). Đồng bộ giữa các tab qua sự kiện storage.
 const WATCH_KEY = 'invstock_watch_v1'
 const watchId = item => `${item.ticker}:${item.exchange || 'HOSE'}`
 const watchListeners = new Set()
@@ -456,14 +457,15 @@ function toggleWatch(item) {
   const id = watchId(item), cur = readWatch()
   storage.set(WATCH_KEY, cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id])
   watchListeners.forEach(fn => fn())
+  queuePrefsSync()
 }
 function useWatch() {
   const [list, setList] = useState(readWatch)
   useEffect(() => {
     const fn = () => setList(readWatch())
     const onStorage = e => { if (e.key === WATCH_KEY) fn() }
-    watchListeners.add(fn); window.addEventListener('storage', onStorage)
-    return () => { watchListeners.delete(fn); window.removeEventListener('storage', onStorage) }
+    watchListeners.add(fn); window.addEventListener('storage', onStorage); window.addEventListener(PREFS_EVENT, fn)
+    return () => { watchListeners.delete(fn); window.removeEventListener('storage', onStorage); window.removeEventListener(PREFS_EVENT, fn) }
   }, [])
   return useMemo(() => new Set(list), [list])
 }
@@ -495,7 +497,12 @@ function SavedFilters({ f, set }) {
   const [saved, setSaved] = useState(() => { const v = storage.get(SAVED_KEY, []); return Array.isArray(v) ? v : [] })
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState('')
-  const persist = next => { setSaved(next); storage.set(SAVED_KEY, next) }
+  const persist = next => { setSaved(next); storage.set(SAVED_KEY, next); queuePrefsSync() }
+  useEffect(() => {
+    const on = () => { const v = storage.get(SAVED_KEY, []); setSaved(Array.isArray(v) ? v : []) }
+    window.addEventListener(PREFS_EVENT, on)
+    return () => window.removeEventListener(PREFS_EVENT, on)
+  }, [])
   const active = FILTER_KEYS.some(k => f[k])
   const same = s => FILTER_KEYS.every(k => (s.filter[k] || '') === (f[k] || ''))
   const save = e => {
@@ -2728,8 +2735,23 @@ function LibraryRoutes() {
 }
 
 // GlossaryProvider bọc toàn bộ thư viện: thuật ngữ trong mọi bài đọc đều có tooltip.
+// Đăng nhập hoặc đăng xuất (đổi người dùng) thì bỏ dữ liệu đã tải và vẽ lại: thành viên thấy thêm bài 'members'.
+function useAuthEpoch() {
+  const { ready, session } = useAccount()
+  const uid = session?.user?.id ?? ''
+  const seen = useRef(null)
+  const [epoch, setEpoch] = useState(0)
+  useEffect(() => {
+    if (!ready) return
+    if (seen.current === null) { seen.current = uid; return }
+    if (seen.current !== uid) { seen.current = uid; apiCache.clear(); setEpoch(e => e + 1) }
+  }, [ready, uid])
+  return epoch
+}
+
 export default function PublicLibrary() {
-  return <GlossaryProvider><LibraryRoutes /><CommandPalette /></GlossaryProvider>
+  const epoch = useAuthEpoch()
+  return <GlossaryProvider><LibraryRoutes key={epoch} /><CommandPalette /></GlossaryProvider>
 }
 
 // Xem trước một file JSON v2 đúng như người đọc sẽ thấy (dùng trong admin, trước khi sync). Chỉ gọi máy chủ để lấy tiêu chí và thuật ngữ.

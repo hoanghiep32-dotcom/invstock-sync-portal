@@ -1,4 +1,5 @@
-// public-research-library v8 (list trả thêm previous, icb_code, bảng icb; thêm action=search): chỉ đọc bản đã xuất bản. Khách xem 'public'; người đã đăng nhập xem thêm 'members'.
+// public-research-library v9: chỉ đọc bản đã xuất bản. Khách và người đọc thường xem 'public'; thành viên được duyệt
+// (invstock.reader_members) và admin xem thêm 'members'. v8: list trả thêm previous, icb_code, bảng icb; thêm action=search.
 // GET ?action=list | ?action=research&ticker=FPT[&exchange=HOSE] | ?action=screening&lineage_key=...
 //     ?action=history&ticker=FPT[&exchange=HOSE] | ?action=history&lineage_key=...   (các bản từng xuất bản của chuỗi)
 //     ?action=record&id=<record_id>                                                 (đường dẫn cố định một bản)
@@ -20,8 +21,18 @@ Deno.serve(async (req) => {
   try {
     const svc = serviceClient();
     const db = svc.schema("invstock");
-    const signedIn = Boolean(await callerId(req, svc));
-    const vis = signedIn ? ["public", "members"] : ["public"];
+    const uid = await callerId(req, svc);
+    const signedIn = Boolean(uid);
+    // Đăng nhập chưa đủ: chỉ thành viên đã được duyệt hoặc admin mới xem 'members'. Bảng chưa có thì coi như không phải thành viên.
+    let member = false;
+    if (uid) {
+      const [m, a] = await Promise.all([
+        db.from("reader_members").select("user_id").eq("user_id", uid).eq("is_active", true).maybeSingle(),
+        db.from("research_reviewers").select("user_id").eq("user_id", uid).eq("is_active", true).maybeSingle(),
+      ]);
+      member = Boolean((!m.error && m.data) || (!a.error && a.data));
+    }
+    const vis = member ? ["public", "members"] : ["public"];
     const cache = signedIn ? { "Cache-Control": "private, no-store" } : { "Cache-Control": "public, max-age=60, s-maxage=60" };
     const q = new URL(req.url).searchParams;
     const action = q.get("action") ?? "list";

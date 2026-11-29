@@ -105,3 +105,7 @@ code mark{background:#f0bb5c;color:#1b1406;border-radius:3px;padding:0 2px}
 .preview-bar .muted{margin:0;flex:1}
 .preview-scroll{flex:1;overflow:auto;background:var(--bg,#fff)}
 code{word-break:break-all}
+.table-wrap{overflow-x:auto}
+.readers-table{width:100%;border-collapse:collapse;font-size:13px}
+.readers-table th,.readers-table td{text-align:left;padding:8px 10px;border-bottom:1px solid #253246;vertical-align:middle}
+.readers-table td:last-child{text-align:right;white-space:nowrap}
