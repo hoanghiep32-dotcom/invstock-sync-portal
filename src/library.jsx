@@ -587,6 +587,7 @@ function ScoreMeter({ value, provisional }) {
 /* ---------- Giá thị trường mới nhất (API công khai không chính thức, cập nhật sau giờ đóng cửa) ---------- */
 
 const PRICES_API = `${SUPABASE_URL}/functions/v1/market-prices?action=latest`
+const HISTORY_API = `${SUPABASE_URL}/functions/v1/market-prices?action=history`
 const PROVIDER_VI = { vndirect_public: 'VNDirect', vietcap_public: 'Vietcap', dnse_public: 'DNSE' }
 let pricesPromise = null
 const loadPrices = () => (pricesPromise ??= fetch(PRICES_API, { headers: { apikey: SUPABASE_KEY } })
@@ -641,8 +642,72 @@ function MarketBand({ data, p }) {
       <div><dt>So với giá mua tối đa</dt><dd>{isNum(maxBuy) ? (q.close <= maxBuy ? <span className="good">Thấp hơn {price(maxBuy)}</span> : <>Cao hơn {price(maxBuy)}</>) : '—'}</dd></div>
     </dl>
     {event && <p className="rl-market-warn">Có sự kiện quyền (cổ tức, thưởng hoặc phát hành thêm) sau ngày giá tham chiếu của bài. Giá trị ước tính trong bài chưa điều chỉnh theo sự kiện này, nên biên an toàn theo giá mới chỉ để tham khảo.</p>}
-    <p className="rl-market-note">Bài phân tích không thay đổi: các con số ở trên dùng giá tham chiếu {isNum(refPx) ? `${price(refPx)} đ ngày ${dateText(refDate)}` : 'trong bài'}. Giá mới lấy từ {src}{q.verified ? ', đã khớp với Vietcap' : ''}, là API công khai không chính thức, cập nhật sau giờ đóng cửa và có thể chậm hoặc sai. Không phải khuyến nghị đầu tư.</p>
+    <PriceChart ticker={data.ticker} fv={fv} maxBuy={maxBuy} />
+    <p className="rl-market-note">Bài phân tích không thay đổi: các con số ở trên dùng giá tham chiếu {isNum(refPx) ? `${price(refPx)} đ ngày ${dateText(refDate)}` : 'trong bài'}. Nguồn giá: {src} (API công khai không chính thức), cập nhật sau giờ đóng cửa và có thể chậm hoặc sai. Không phải khuyến nghị đầu tư.</p>
   </section>
+}
+
+
+// Biểu đồ giá đóng cửa (giá đã điều chỉnh quyền để đường giá liền mạch), kèm hai mốc của bài: giá trị ước tính và giá mua tối đa.
+const RANGES = [['3T', 92], ['6T', 183], ['1N', 366]]
+function PriceChart({ ticker, fv, maxBuy }) {
+  const [bars, setBars] = useState(null)
+  const [range, setRange] = useState(183)
+  const [w, setW] = useState(0)
+  const [hover, setHover] = useState(null)
+  const box = useRef(null)
+  useEffect(() => {
+    let on = true
+    fetch(`${HISTORY_API}&ticker=${encodeURIComponent(ticker)}&days=400`, { headers: { apikey: SUPABASE_KEY } })
+      .then(r => r.ok ? r.json() : null).then(d => { if (on) setBars(d?.success ? d.bars : []) }).catch(() => { if (on) setBars([]) })
+    return () => { on = false }
+  }, [ticker])
+  useLayoutEffect(() => {
+    if (!box.current) return
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)))
+    ro.observe(box.current)
+    return () => ro.disconnect()
+  }, [bars])
+  if (!bars || bars.length < 5) return null
+  const from = new Date(Date.now() - range * 86400000).toISOString().slice(0, 10)
+  const pts = bars.filter(b => b.trade_date >= from).map(b => ({ d: b.trade_date, v: Number(b.adjusted_close ?? b.close) })).filter(p => p.v > 0)
+  const H = 200, L = 8, R = 96, T = 12, B = 24
+  const refs = [isNum(fv) && { v: fv, label: 'Giá trị ước tính', cls: 'fv' }, isNum(maxBuy) && { v: maxBuy, label: 'Mua tối đa', cls: 'mb' }].filter(Boolean)
+  const vals = [...pts.map(p => p.v), ...refs.map(r => r.v)]
+  const lo = Math.min(...vals) * 0.97, hi = Math.max(...vals) * 1.03
+  const iw = Math.max(1, w - L - R), x = i => L + (pts.length > 1 ? (i / (pts.length - 1)) * iw : 0), y = v => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B)
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('')
+  const ticks = [0, Math.floor((pts.length - 1) / 2), pts.length - 1].filter((v, i, a) => a.indexOf(v) === i)
+  const onMove = e => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const i = Math.round(((e.clientX - r.left - L) / iw) * (pts.length - 1))
+    setHover(Math.max(0, Math.min(pts.length - 1, i)))
+  }
+  const hp = hover !== null ? pts[hover] : null
+  const first = pts[0], last = pts[pts.length - 1]
+  const chg = first && last ? last.v / first.v - 1 : null
+  return <div className="rl-chart">
+    <div className="rl-chart-head">
+      <span>Giá đóng cửa {ticker}{isNum(chg) && <> · <b className={chg >= 0 ? 'up' : 'down'}>{signedPct(chg)}</b> trong {RANGES.find(r => r[1] === range)?.[0].replace('T', ' tháng').replace('1N', '1 năm')}</>}</span>
+      <div className="rl-chart-ranges" role="group" aria-label="Khoảng thời gian">{RANGES.map(([k, d]) =>
+        <button key={k} type="button" aria-pressed={range === d} className={range === d ? 'on' : ''} onClick={() => { setRange(d); setHover(null) }}>{k}</button>)}</div>
+    </div>
+    <div className="rl-chart-plot" ref={box}>
+      {w > 0 && pts.length > 1 && <svg width={w} height={H} role="img" aria-label={`Biểu đồ giá ${ticker} từ ${dateText(first.d)} đến ${dateText(last.d)}, từ ${price(first.v)} đến ${price(last.v)} đồng`}
+        onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+        {refs.map(r => <g key={r.cls} className={`ref ${r.cls}`}>
+          <line x1={L} x2={L + iw} y1={y(r.v)} y2={y(r.v)} />
+          <text x={L + iw + 6} y={y(r.v) - 2}>{r.label}</text><text x={L + iw + 6} y={y(r.v) + 10} className="v">{price(r.v)}</text>
+        </g>)}
+        <path d={path} className="line" />
+        {ticks.map(i => <text key={i} x={x(i)} y={H - 6} className="tick" textAnchor={i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}>{shortDate(pts[i].d)}</text>)}
+        {!hp && <circle cx={x(pts.length - 1)} cy={y(last.v)} r="4" className="dot" />}
+        {hp && <g><line className="cross" x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} /><circle cx={x(hover)} cy={y(hp.v)} r="4" className="dot" /></g>}
+      </svg>}
+      {hp && <div className="rl-chart-tip" style={{ left: Math.min(Math.max(x(hover), 60), w - 60) }}><b>{price(hp.v)} đ</b>{dateText(hp.d)}</div>}
+    </div>
+    <small className="rl-muted">Giá đã điều chỉnh theo cổ tức, thưởng và phát hành thêm, nên các phiên cũ có thể khác giá giao dịch thực tế hôm đó.</small>
+  </div>
 }
 
 function ResearchCard({ item }) {

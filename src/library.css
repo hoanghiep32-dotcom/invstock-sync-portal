@@ -835,3 +835,20 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
   .rl-market{grid-template-columns:1fr}
   .rl-market-facts{grid-template-columns:1fr 1fr}
 }
+.rl-chart{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rl-chart-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--text-2)}
+.rl-chart-head b.up{color:var(--green)}.rl-chart-head b.down{color:var(--red)}
+.rl-chart-ranges{display:flex;gap:2px;background:var(--surface-2);border-radius:8px;padding:2px}
+.rl-chart-ranges button{border:0;background:transparent;font:inherit;font-size:12px;font-weight:600;color:var(--muted);padding:3px 10px;border-radius:6px;cursor:pointer;min-height:26px}
+.rl-chart-ranges button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.rl-chart-plot{position:relative;width:100%;min-height:200px;touch-action:pan-y}
+.rl-chart-plot svg{display:block;overflow:visible}
+.rl-chart-plot .line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.rl-chart-plot .dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.rl-chart-plot .cross{stroke:var(--line-2);stroke-width:1}
+.rl-chart-plot .ref line{stroke-width:1;stroke-dasharray:4 4}
+.rl-chart-plot .ref.fv line{stroke:var(--green)}.rl-chart-plot .ref.mb line{stroke:var(--muted)}
+.rl-chart-plot text{font-size:10.5px;fill:var(--muted)}
+.rl-chart-plot text.v{fill:var(--text-2);font-weight:600}
+.rl-chart-plot text.tick{font-size:11px}
+.rl-chart-tip{position:absolute;top:0;transform:translateX(-50%);background:var(--text);color:var(--surface);font-size:12px;border-radius:6px;padding:4px 8px;pointer-events:none;white-space:nowrap;display:flex;gap:6px}

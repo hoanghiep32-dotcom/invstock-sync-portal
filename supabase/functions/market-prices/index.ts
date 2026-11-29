@@ -10,7 +10,7 @@ import { cors, json, serviceClient, requireAdmin, HttpError } from "../_shared/c
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
 const TIMEOUT = 12000;
-const AGREE = 0.005; // hai nguồn lệch nhau tối đa 0,5% thì coi là khớp
+// Giá chỉ được coi là đã kiểm tra khi Vietcap trả đúng cùng giá (chênh lệch 0 sau khi làm tròn đến đồng).
 const vnDate = (sec: number) => new Date((sec + 7 * 3600) * 1000).toISOString().slice(0, 10);
 const today = () => vnDate(Math.floor(Date.now() / 1000));
 const pos = (x: unknown) => { const n = Number(x); return Number.isFinite(n) && n > 0 ? n : null; };
@@ -97,7 +97,11 @@ async function sync(db: any, opts: { days: number; tickers?: string[]; trigger: 
   let received = 0, rejected = 0;
   for (const t of tickers) {
     let bars: Bar[] = [], provider = "";
-    try { bars = await vndirect(t, opts.days); provider = "vndirect_public"; } catch (e) { errors.push(`vndirect ${t}: ${(e as Error).message}`); }
+    try {
+      bars = await vndirect(t, opts.days); provider = "vndirect_public";
+      // Có sự kiện quyền trong cửa sổ: lấy lại cả năm để giá điều chỉnh của các phiên cũ (dùng cho biểu đồ) được cập nhật theo.
+      if (opts.days < 260 && bars.some((b) => b.adj && Math.abs(b.adj / b.close - 1) > 0.005)) bars = await vndirect(t, 260);
+    } catch (e) { errors.push(`vndirect ${t}: ${(e as Error).message}`); }
     if (!bars.length && ref[t]?.length) { bars = ref[t]; provider = "vietcap_public"; }
     if (!bars.length) { try { bars = await dnse(t, opts.days); provider = "dnse_public"; } catch (e) { errors.push(`dnse ${t}: ${(e as Error).message}`); } }
     if (!bars.length) {
@@ -113,7 +117,7 @@ async function sync(db: any, opts: { days: number; tickers?: string[]; trigger: 
       const other = refBy.get(b.date);
       const mine = b.adj ?? b.close;
       const diff = other ? Math.abs(mine - other) / other : null;
-      const verified = diff !== null && diff <= AGREE;
+      const verified = other !== undefined && other === mine;
       if (b.date === latest.date) {
         checks.push({ ingestion_run_id: run.id, ticker: t, trade_date: b.date, check_type: "cross_source_close", severity: diff === null ? "warning" : verified ? "info" : "warning",
           passed: verified, details: { provider, close: b.close, adjusted_close: b.adj, reference: other ?? null, reference_provider: other ? "vietcap_public" : null, diff_pct: diff === null ? null : Math.round(diff * 10000) / 100 } });
@@ -158,7 +162,8 @@ Deno.serve(async (req) => {
     if (req.method === "GET" && (q.get("action") ?? "latest") === "latest") {
       const since = vnDate(Math.floor(Date.now() / 1000) - 120 * 86400);
       const [{ data: bars, error }, { data: run }] = await Promise.all([
-        db.from("daily_price_bars").select("ticker,trade_date,close,adjusted_close,provider_key,is_verified").gte("trade_date", since).order("trade_date", { ascending: false }).limit(5000),
+        // Trang công khai chỉ dùng một nguồn: VNDirect. Giá được hiện khi đã khớp đúng với Vietcap.
+        db.from("daily_price_bars").select("ticker,trade_date,close,adjusted_close,provider_key,is_verified").eq("provider_key", "vndirect_public").gte("trade_date", since).order("trade_date", { ascending: false }).limit(5000),
         db.from("market_data_ingestion_runs").select("finished_at,status").eq("dataset", "daily_prices").in("status", ["succeeded", "partial"]).order("finished_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (error) throw error;
@@ -166,7 +171,9 @@ Deno.serve(async (req) => {
       const by: Record<string, any[]> = {};
       for (const b of bars ?? []) (by[b.ticker] ??= []).push(b);
       for (const [t, list] of Object.entries(by)) {
-        const [a, p] = list;
+        const i = list.findIndex((b) => b.is_verified);
+        if (i < 0) continue;
+        const a = list[i], p = list[i + 1];
         // Ngày gần nhất mà giá điều chỉnh khác giá gốc: sự kiện quyền xảy ra sau ngày đó.
         const adj = list.find((b) => b.adjusted_close && Math.abs(Number(b.adjusted_close) / Number(b.close) - 1) > 0.005);
         // Thay đổi so với phiên trước tính trên giá điều chỉnh (đúng cả khi vừa qua ngày giao dịch không hưởng quyền).
@@ -176,7 +183,7 @@ Deno.serve(async (req) => {
           provider: a.provider_key, verified: a.is_verified, adjustment_before: adj?.trade_date ?? null };
       }
       return json({ success: true, updated_at: run?.finished_at ?? null, unofficial: true,
-        note: "Giá đóng cửa từ API công khai không chính thức (VNDirect, Vietcap, DNSE). Có thể chậm hoặc sai; không dùng để giao dịch.", prices },
+        note: "Giá đóng cửa từ API công khai không chính thức của VNDirect, chỉ hiện khi khớp đúng với Vietcap. Có thể chậm hoặc sai; không dùng để giao dịch.", prices },
         200, { "Cache-Control": "public, max-age=120, s-maxage=600" });
     }
 
@@ -184,8 +191,8 @@ Deno.serve(async (req) => {
       const t = String(q.get("ticker") ?? "").toUpperCase();
       if (!/^[A-Z0-9]{2,10}$/.test(t)) throw new HttpError(400, "bad_ticker");
       const days = Math.min(800, Math.max(5, Number(q.get("days")) || 120));
-      const { data, error } = await db.from("daily_price_bars").select("trade_date,open,high,low,close,adjusted_close,volume,provider_key,is_verified")
-        .eq("ticker", t).gte("trade_date", vnDate(Math.floor(Date.now() / 1000) - days * 86400)).order("trade_date");
+      const { data, error } = await db.from("daily_price_bars").select("trade_date,open,high,low,close,adjusted_close,volume,is_verified")
+        .eq("ticker", t).eq("provider_key", "vndirect_public").gte("trade_date", vnDate(Math.floor(Date.now() / 1000) - days * 86400)).order("trade_date");
       if (error) throw error;
       return json({ success: true, ticker: t, unofficial: true, bars: data ?? [] }, 200, { "Cache-Control": "public, max-age=300, s-maxage=1800" });
     }
