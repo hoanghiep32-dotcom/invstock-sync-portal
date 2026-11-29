@@ -1,13 +1,26 @@
 // Trang HTML cho mọi địa chỉ của thư viện: lấy index.html đã build, chèn tiêu đề, mô tả, thẻ chia sẻ,
 // đường dẫn chuẩn và một bản tóm tắt tĩnh vào #root. React thay phần tóm tắt này ngay khi tải xong,
 // nên người đọc không thấy khác; máy tìm kiếm và trình xem trước link đọc được nội dung thật.
+import { readFile } from 'node:fs/promises'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { SITE, esc, clip, price, pct, dateVi, api, originOf, firstText, DECISION_VI, GATE_VI } from './_seo.js'
 
 let shell = null
+// Khung trang: đọc dist/index.html đi kèm hàm (vercel.json includeFiles). Không gọi lại qua HTTP vì
+// bản xem trước có lớp đăng nhập Vercel, khi đó hàm sẽ nhận nhầm trang đăng nhập.
 async function loadShell(origin) {
   if (shell && Date.now() - shell.at < 300000) return shell.html
-  const r = await fetch(`${origin}/index.html`, { headers: { 'x-seo-shell': '1' } })
-  const html = await r.text()
+  let html = ''
+  for (const f of [join(process.cwd(), 'dist', 'index.html'), join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'index.html')]) {
+    try { html = await readFile(f, 'utf8'); break } catch { /* thử chỗ khác */ }
+  }
+  if (!html) {
+    const headers = process.env.VERCEL_AUTOMATION_BYPASS_SECRET ? { 'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET } : {}
+    const r = await fetch(`${origin}/index.html`, { headers })
+    html = await r.text()
+  }
+  if (!html.includes('<div id="root"></div>')) throw new Error('shell')
   shell = { at: Date.now(), html }
   return html
 }
@@ -60,7 +73,7 @@ ${sections.length ? `<p>Các phần: ${esc(sections.join(', '))}.</p>` : ''}<p><
     const items = list?.research || []
     const links = items.map(i => `<li><a href="/co-phieu/${encodeURIComponent(i.ticker)}${(i.exchange || 'HOSE') === 'HOSE' ? '' : `?san=${i.exchange}`}">${esc(i.ticker)} – ${esc(i.company || '')}</a>: ${esc(DECISION_VI[i.decision_status] || '')}, giá trị ước tính ${esc(price(i.fair_value))}</li>`).join('')
     if (parts[0] === 'nganh') return { ...base, title: `Ngành theo chuẩn ICB · Thư viện ${SITE}`, desc: 'Duyệt báo cáo phân tích cổ phiếu theo ngành ICB.', body: `<h1>Ngành</h1><ul>${links}</ul>` }
-    return { ...base, desc: clip(`${items.length} báo cáo phân tích đầy đủ: ${items.map(i => i.ticker).join(', ')}. ${base.desc}`), body: `<h1>Thư viện nghiên cứu</h1><ul>${links}</ul>` }
+    return { ...base, desc: items.length ? clip(`${items.length} báo cáo phân tích đầy đủ: ${items.map(i => i.ticker).join(', ')}. ${base.desc}`) : base.desc, body: `<h1>Thư viện nghiên cứu</h1><ul>${links}</ul>` }
   }
 
   if (parts[0] === 'thuat-ngu') {
