@@ -19,7 +19,7 @@ export function useAdminLists(session, callFn, refreshKey) {
   return state
 }
 
-function buildTodo(pub, ops) {
+export function buildTodo(pub, ops) {
   if (!pub) return []
   const records = pub.records || []
   const byId = Object.fromEntries(records.map(r => [r.record_id, r]))

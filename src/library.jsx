@@ -13,6 +13,27 @@ import { parseNarrative } from '../supabase/functions/_shared/narrative.js'
 const API = `${SUPABASE_URL}/functions/v1/public-research-library`
 // Bài đọc (Research Narrative) đi qua function riêng; tham số _fn: 'narr' chọn function này.
 const NARR_API = `${SUPABASE_URL}/functions/v1/lib-narratives`
+// Chỉ admin (đã đăng nhập ở trang quản trị cùng trình duyệt) mới thấy phần so sánh nội dung theo khối.
+// Kiểm tra một lần mỗi lần tải trang bằng một lệnh chỉ dành cho admin; khách và thành viên không gọi gì thêm.
+let adminCheck = null
+function checkAdmin() {
+  if (!adminCheck) adminCheck = (async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) return false
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/lib-research-ops`, { method: 'POST',
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'list', ticker: '-' }) })
+      return res.ok
+    } catch { return false }
+  })()
+  return adminCheck
+}
+function useIsAdmin() {
+  const [v, set] = useState(false)
+  useEffect(() => { let on = true; checkAdmin().then(x => { if (on) set(x) }); return () => { on = false } }, [])
+  return v
+}
 const READING_PROGRESS_KEY = 'invstock_last_reading_v2'
 const READER_SIZE_KEY = 'invstock_reader_size'
 
@@ -2306,8 +2327,8 @@ function RevisionDiff({ a, b }) {
   if (a.cutoff !== b.cutoff) warn.push('Hai bản khác ngày dữ liệu (cutoff).')
   else warn.push('Hai bản cùng cutoff: chênh lệch đến từ giả định, phương pháp, chất lượng nguồn hoặc tiêu chuẩn chấm điểm, không phải dữ liệu thị trường mới.')
   return <div className="rl-rev-diff">
-    <div className="rl-table-wrap"><table className="rl-table">
-      <thead><tr><th /><th scope="col">R{a.revision}</th><th scope="col">R{b.revision}</th><th scope="col">Thay đổi</th></tr></thead>
+    <div className="rl-table-wrap"><table className="rl-table rl-diff-table">
+      <thead><tr><th scope="col">Chỉ tiêu</th><th scope="col">R{a.revision}</th><th scope="col">R{b.revision}</th><th scope="col">Thay đổi</th></tr></thead>
       <tbody>{DIFF_ROWS.map(r => {
         const changed = r.key ? r.key(a) !== r.key(b) : deltaText(r, a, b) && r.value(a) !== r.value(b)
         return <tr key={r.label} className={changed ? 'rl-changed' : ''}>
@@ -2430,6 +2451,7 @@ function ContentDiff({ a, b }) {
 // Tab Phiên bản (gộp Cập nhật + Lịch sử): bảng các bản, so sánh hai bản bất kỳ, khối nội dung đã đổi, dòng thời gian.
 // Hai bản được so sánh nằm trong địa chỉ (&so-sanh=1-2) để gửi cho người khác đúng phần so sánh.
 function VersionsTab({ item, history, currentId }) {
+  const isAdmin = useIsAdmin()
   const items = history.data?.items || []
   const readable = items.filter(i => i.role !== 'withdrawn')
   const fromUrl = (new URLSearchParams(window.location.search).get('so-sanh') || '').split('-').map(Number)
@@ -2462,7 +2484,7 @@ function VersionsTab({ item, history, currentId }) {
     </table></div>}
     {readable.length > 2 && <p className="rl-muted rl-small">Đánh dấu hai bản bất kỳ ở cột So sánh để xem khác biệt.</p>}
     {pair.length === 2 && <><h2 className="rl-ptab-h">So sánh R{pair[0].revision} và R{pair[1].revision}</h2><RevisionDiff a={pair[0]} b={pair[1]} />
-      <h3 className="rl-ptab-h3">Nội dung đã sửa theo từng khối</h3><ContentDiff key={pair.map(x => x.record_id).join()} a={pair[0]} b={pair[1]} /></>}
+      {isAdmin && <><h3 className="rl-ptab-h3">Nội dung đã sửa theo từng khối <small className="rl-muted">· chỉ admin thấy</small></h3><ContentDiff key={pair.map(x => x.record_id).join()} a={pair[0]} b={pair[1]} /></>}</>}
     <BlockMatrix history={history.data} item={item} />
     {items.length > 0 && <><h2 className="rl-ptab-h">Dòng thời gian xuất bản</h2><PublicationTimeline item={item} items={items} /></>}
     {readable.length === 1 && <p className="rl-muted rl-small">Mới có một bản được xuất bản. Khi có bản mới, bản cũ vẫn đọc được tại đây.</p>}

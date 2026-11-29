@@ -7,6 +7,7 @@ import GlossaryAdminPanel from './glossaryAdmin.jsx'
 import ReadersAdminPanel from './readersAdmin.jsx'
 import PricesAdminPanel from './pricesAdmin.jsx'
 import NarrativesAdminPanel from './narrativesAdmin.jsx'
+import AdminOverview from './adminOverview.jsx'
 import { ACCOUNTS_ENABLED } from './account.jsx'
 import ResearchOpsPanel from './researchOpsAdmin.jsx'
 import { TodoPanel, useAdminLists, matches, countTodo } from './adminTodo.jsx'
@@ -313,6 +314,7 @@ function Admin() {
 
 const ADMIN_TABS = [
   { id: 'tong-quan', label: 'Việc cần làm' },
+  { id: 'co-phieu', label: 'Tổng quan cổ phiếu' },
   { id: 'nhap', label: 'Nhập dữ liệu' },
   { id: 'xuat-ban', label: 'Xuất bản' },
   { id: 'khoi-chuyen-de', label: 'Khối & chuyên đề' },
@@ -353,6 +355,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
       <div className="notice">Sync không tự xuất bản. Sau khi sync, bản ghi là bất biến; muốn sửa phải tạo revision mới có parent_id.</div>
       <TodoPanel lists={lists} onFilter={t => { setFilter(t); go('xuat-ban') }} />
     </>}
+    {tab === 'co-phieu' && <AdminOverview session={session} lists={lists} onOpen={t => { setFilter(t); go('xuat-ban') }} />}
     {tab === 'nhap' && <SyncPanel session={session} onSynced={() => setRefreshKey(k => k + 1)} />}
     {(tab === 'xuat-ban' || tab === 'khoi-chuyen-de') && <div className="filter-bar">
       <label htmlFor="admin-filter">Lọc theo mã</label>
