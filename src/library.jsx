@@ -584,6 +584,67 @@ function ScoreMeter({ value, provisional }) {
   </div>
 }
 
+/* ---------- Giá thị trường mới nhất (API công khai không chính thức, cập nhật sau giờ đóng cửa) ---------- */
+
+const PRICES_API = `${SUPABASE_URL}/functions/v1/market-prices?action=latest`
+const PROVIDER_VI = { vndirect_public: 'VNDirect', vietcap_public: 'Vietcap', dnse_public: 'DNSE' }
+let pricesPromise = null
+const loadPrices = () => (pricesPromise ??= fetch(PRICES_API, { headers: { apikey: SUPABASE_KEY } })
+  .then(r => r.ok ? r.json() : null).then(d => d?.success ? d : null).catch(() => null))
+
+// Không có giá (hàm chưa bật, lỗi mạng) thì trả null và giao diện giữ nguyên như cũ.
+function useMarketPrice(ticker) {
+  const [d, setD] = useState(null)
+  useEffect(() => { let on = true; loadPrices().then(x => { if (on) setD(x) }); return () => { on = false } }, [])
+  const q = d?.prices?.[String(ticker || '').toUpperCase()]
+  return q && isNum(q.close) ? { ...q, updated_at: d.updated_at } : null
+}
+
+const ageDays = date => (Date.now() - new Date(`${date}T15:00:00+07:00`).getTime()) / 86400000
+const liveMos = (fv, px) => isNum(fv) && fv > 0 && isNum(px) ? (fv - px) / fv : null
+const signedPct = v => isNum(v) ? `${v > 0 ? '+' : ''}${pct(v)}` : ''
+const shortDate = v => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? `${+m[2]}/${+m[1]}` : String(v || '') }
+
+function CardMarket({ item }) {
+  const q = useMarketPrice(item.ticker)
+  if (!q) return null
+  const m = liveMos(item.fair_value, q.close)
+  const ok = isNum(m) && isNum(item.required_mos) && m >= item.required_mos
+  return <div className="rl-card-market" title={`Giá đóng cửa phiên ${dateText(q.trade_date)} · nguồn ${PROVIDER_VI[q.provider] || q.provider} (không chính thức). Biên an toàn tính lại theo giá này với giá trị ước tính của bài.`}>
+    <span>Giá {shortDate(q.trade_date)} <b>{price(q.close)}</b>{isNum(q.change) && <em className={q.change > 0 ? 'up' : q.change < 0 ? 'down' : ''}>{signedPct(q.change)}</em>}</span>
+    {isNum(m) && <span>Biên an toàn theo giá này <b className={ok ? 'good' : ''}>{pct(m)}</b></span>}
+  </div>
+}
+
+function MarketBand({ data, p }) {
+  const q = useMarketPrice(data.ticker)
+  if (!q) return null
+  const v = p.valuation || {}
+  const fv = v.fair_value ?? data.fair_value, req = v.required_mos ?? data.required_mos, maxBuy = v.max_buy ?? data.max_buy
+  const refPx = v.price ?? data.price, refDate = v.price_date ?? data.price_date
+  const m = liveMos(fv, q.close), up = isNum(fv) && q.close > 0 ? (fv - q.close) / q.close : null
+  const ok = isNum(m) && isNum(req) && m >= req
+  const stale = ageDays(q.trade_date) > 6
+  // Sự kiện quyền (cổ tức, thưởng, phát hành) sau ngày giá tham chiếu: giá trị ước tính trong bài tính trên số cổ phiếu cũ.
+  const event = q.adjustment_before && refDate && String(q.adjustment_before) >= String(refDate).slice(0, 10)
+  const src = PROVIDER_VI[q.provider] || q.provider
+  return <section className="rl-market" aria-label="Giá thị trường mới nhất">
+    <div className="rl-market-main">
+      <span className="rl-market-label">Giá thị trường mới nhất</span>
+      <strong>{price(q.close)}<small> đ</small></strong>
+      {isNum(q.change) && <em className={q.change > 0 ? 'up' : q.change < 0 ? 'down' : ''}>{signedPct(q.change)}</em>}
+      <span className="rl-muted">phiên {dateText(q.trade_date)}{stale ? ' · giá cũ' : ''}</span>
+    </div>
+    <dl className="rl-market-facts">
+      <div><dt>Biên an toàn theo giá này</dt><dd className={isNum(m) ? (ok ? 'good' : 'warn') : ''}>{pct(m)}</dd></div>
+      <div><dt>Tiềm năng tăng theo giá này</dt><dd>{pct(up)}</dd></div>
+      <div><dt>So với giá mua tối đa</dt><dd>{isNum(maxBuy) ? (q.close <= maxBuy ? <span className="good">Thấp hơn {price(maxBuy)}</span> : <>Cao hơn {price(maxBuy)}</>) : '—'}</dd></div>
+    </dl>
+    {event && <p className="rl-market-warn">Có sự kiện quyền (cổ tức, thưởng hoặc phát hành thêm) sau ngày giá tham chiếu của bài. Giá trị ước tính trong bài chưa điều chỉnh theo sự kiện này, nên biên an toàn theo giá mới chỉ để tham khảo.</p>}
+    <p className="rl-market-note">Bài phân tích không thay đổi: các con số ở trên dùng giá tham chiếu {isNum(refPx) ? `${price(refPx)} đ ngày ${dateText(refDate)}` : 'trong bài'}. Giá mới lấy từ {src}{q.verified ? ', đã khớp với Vietcap' : ''}, là API công khai không chính thức, cập nhật sau giờ đóng cửa và có thể chậm hoặc sai. Không phải khuyến nghị đầu tư.</p>
+  </section>
+}
+
 function ResearchCard({ item }) {
   const provisional = item.official_total == null && item.normalized_score != null
   return <a className="rl-card" href={researchHref(item)}>
@@ -602,6 +663,7 @@ function ResearchCard({ item }) {
       <div><dt title={KF.mos.what}>Biên an toàn</dt><dd className={isNum(item.mos) && isNum(item.required_mos) && item.mos >= item.required_mos ? 'good' : ''}>{pct(item.mos)}</dd></div>
       <div><dt title={KF.risk.what}>Mức rủi ro</dt><dd><Badge map={GATE} value={item.risk_gate} code={false} /></dd></div>
     </dl>
+    <CardMarket item={item} />
     <div className="rl-card-foot">
       <span>Dữ liệu đến {dateText(item.cutoff)} · R{item.revision}{item.visibility === 'members' ? ' · Thành viên' : ''} <FreshTag item={item} /></span>
       <span className="rl-card-actions"><OpenTabButton item={item} /><span className="rl-card-cta">Đọc →</span></span>
@@ -1800,6 +1862,7 @@ function ResearchPage({ ticker, exchange, tab }) {
             <RecordStatus data={data} role="current" item={item} history={history.data} />
             <WhatsNew item={item} data={data} history={history.data} sections={sections} />
             <KeyFacts data={data} p={p} />
+            <MarketBand data={data} p={p} />
             <NotesProvider item={item} notes={notes.data?.notes}><BlockProvider data={data} history={history.data}><div className="rl-layout">
               <SectionNav sections={sections} active={active} />
               <ResearchArticle data={data} criteria={crit.data?.criteria} />
