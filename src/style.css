@@ -109,3 +109,20 @@ code{word-break:break-all}
 .readers-table{width:100%;border-collapse:collapse;font-size:13px}
 .readers-table th,.readers-table td{text-align:left;padding:8px 10px;border-bottom:1px solid #253246;vertical-align:middle}
 .readers-table td:last-child{text-align:right;white-space:nowrap}
+
+/* Admin · Bài đọc (Research Narrative) */
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.panel select{border:1px solid #35465e;background:#0b1525;color:#f4f7fb;border-radius:10px;padding:10px 12px;font:inherit;max-width:100%}
+.narr-inspect{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:10px 0}
+.narr-inspect>div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid #2a3a52;border-radius:10px;background:#0f1a2b;min-width:0}
+.narr-inspect b{font-size:14px;overflow-wrap:anywhere}.narr-inspect small{font-size:11.5px;color:#9aabc1;overflow-wrap:anywhere}
+.narr-checks,.narr-checklist{list-style:none;padding:0;margin:8px 0 14px;display:flex;flex-direction:column;gap:6px;font-size:13.5px;line-height:1.5}
+.narr-checklist label{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.narr-actions{white-space:nowrap}.narr-actions .button{padding:6px 10px;font-size:12.5px;margin-right:4px}
+.narr-publish{margin:18px 0;padding:16px 18px;border:1px solid #3b5270;border-radius:14px;background:#0f1a2b}
+.narr-preview{margin:18px 0;border:1px solid #2a3a52;border-radius:14px;overflow:hidden}
+.narr-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}
+.narr-row label{font-size:13px;font-weight:700;color:#dce8f8}
+.narr-row input:not([type=checkbox]){max-width:220px;margin:0}
+.narr-preview .narr-row{padding:10px 14px;margin:0;background:#13202f;border-bottom:1px solid #2a3a52}
+.narr-preview .preview-scroll{max-height:80vh}

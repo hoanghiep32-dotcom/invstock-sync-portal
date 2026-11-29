@@ -4,11 +4,15 @@ import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { GlossaryProvider, GlossaryScope, GlossaryPage, Term, useGlossaryTerms } from './glossary.jsx'
 import { ICB, icbOf, icbName, icbChildren } from './icb.js'
 import { AccountButton, queuePrefsSync, useAccount, PREFS_EVENT } from './account.jsx'
+import { NarrativeBody, narrativeSections } from './narrative.jsx'
+import { parseNarrative } from '../supabase/functions/_shared/narrative.js'
 
 // Thư viện công khai v2 – giao diện đọc.
 // Chỉ đọc bản đã xuất bản qua Edge Function public-research-library.
 
 const API = `${SUPABASE_URL}/functions/v1/public-research-library`
+// Bài đọc (Research Narrative) đi qua function riêng; tham số _fn: 'narr' chọn function này.
+const NARR_API = `${SUPABASE_URL}/functions/v1/lib-narratives`
 const READING_PROGRESS_KEY = 'invstock_last_reading_v2'
 const READER_SIZE_KEY = 'invstock_reader_size'
 
@@ -22,8 +26,9 @@ const storage = {
 }
 
 async function readApi(params) {
-  const url = new URL(API)
-  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v))
+  const { _fn, ...rest } = params
+  const url = new URL(_fn === 'narr' ? NARR_API : API)
+  Object.entries(rest).forEach(([k, v]) => url.searchParams.set(k, v))
   // Người đã đăng nhập gửi kèm token để xem thêm nội dung 'members'.
   const { data: { session } } = await supabase.auth.getSession()
   const headers = { apikey: SUPABASE_KEY }
@@ -48,13 +53,16 @@ function fetchCached(params) {
   return readApi(params).then(data => { apiCache.set(cacheKey(params), { data, at: Date.now() }); return data })
 }
 
+// params = null: chưa cần gọi (ví dụ chưa biết id), trả trạng thái rỗng.
 function useApi(params, deps) {
   const [state, setState] = useState(() => {
+    if (!params) return { data: null, loading: false, error: '' }
     const hit = cachedData(params)
     return hit ? { data: hit, loading: false, error: '' } : { data: null, loading: true, error: '' }
   })
   useEffect(() => {
     let active = true
+    if (!params) { setState({ data: null, loading: false, error: '' }); return }
     const hit = cachedData(params)
     if (hit) { setState({ data: hit, loading: false, error: '' }); return }
     setState({ data: null, loading: true, error: '' })
@@ -1045,7 +1053,7 @@ function SectionNav({ sections, active }) {
   return <nav className="rl-toc" aria-label="Mục lục">
     <div className="rl-toc-title">Mục lục</div>
     <div className="rl-toc-list" ref={listRef}>
-      {sections.map(s => <a key={s.id} data-id={s.id} href={`#${s.id}`} className={active === s.id ? 'active' : ''}>{s.title}</a>)}
+      {sections.map(s => <a key={s.id} data-id={s.id} href={`#${s.id}`} className={[active === s.id ? 'active' : '', s.level === 1 ? 'rl-toc-major' : ''].join(' ').trim() || undefined}>{s.title}</a>)}
     </div>
   </nav>
 }
@@ -1771,9 +1779,12 @@ function RegistryMatrix({ records }) {
 }
 
 // Hồ sơ cổ phiếu (tài liệu 12): Tổng quan = bản hiện hành; Chuyên đề; Cập nhật; Lịch sử các bản từng xuất bản.
+// Research Narrative First (2026-11-29): mã có bài đọc thì tab đầu là "Hiểu doanh nghiệp" (bài đọc), số liệu có cấu trúc
+// chuyển sang tab "Dữ liệu & định giá". Mã chưa có bài đọc giữ nguyên: tab đầu là Tổng quan (số liệu).
 const PROFILE_TABS = [
-  { id: 'tong-quan', title: 'Tổng quan' },
+  { id: 'tong-quan', title: 'Tổng quan', narrTitle: 'Hiểu doanh nghiệp' },
   { id: 'chuyen-de', title: 'Chuyên đề' },
+  { id: 'du-lieu', title: 'Dữ liệu & định giá', narrOnly: true },
   { id: 'phien-ban', title: 'Phiên bản' }
 ]
 // Hai tab cũ Cập nhật và Lịch sử đã gộp vào Phiên bản; địa chỉ cũ vẫn mở đúng tab mới.
@@ -1786,11 +1797,11 @@ const ROLE = {
 const recordHref = (item, id) => `${stockBase(item)}/ban/${id}${sanQuery(item)}`
 const profileHref = (item, tab) => stockBase(item) + (tab && tab !== 'tong-quan' ? `/${tab}` : '') + sanQuery(item)
 
-function ProfileTabs({ item, tab, history, noteCount = 0 }) {
+function ProfileTabs({ item, tab, history, noteCount = 0, narrative = false }) {
   const n = history?.items?.length || 0
   return <nav className="rl-ptabs" aria-label="Hồ sơ cổ phiếu">
-    {PROFILE_TABS.map(t => <a key={t.id} href={profileHref(item, t.id)} className={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}>
-      {t.title}{t.id === 'phien-ban' && n > 0 && <small>{n}</small>}{t.id === 'chuyen-de' && noteCount > 0 && <small>{noteCount}</small>}
+    {PROFILE_TABS.filter(t => narrative || !t.narrOnly || tab === t.id).map(t => <a key={t.id} href={profileHref(item, t.id)} className={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}>
+      {narrative && t.narrTitle ? t.narrTitle : t.title}{t.id === 'phien-ban' && n > 0 && <small>{n}</small>}{t.id === 'chuyen-de' && noteCount > 0 && <small>{noteCount}</small>}
     </a>)}
   </nav>
 }
@@ -1891,26 +1902,44 @@ function ResearchPage({ ticker, exchange, tab }) {
   const history = useApi({ action: 'history', ticker, exchange }, [ticker, exchange])
   const notes = useApi({ action: 'notes', ticker, exchange }, [ticker, exchange])
   const crit = useApi({ action: 'criteria' }, [])
+  const narrList = useApi({ _fn: 'narr', action: 'list', ticker, exchange }, [ticker, exchange])
   const [size, setSize] = useReaderSize()
   const data = report.data
   const p = data?.payload || {}
   const sourceMap = useSourceMap(data)
   const title = data ? `${ticker} · ${data.company || ''}` : ticker
-  const overview = tab === 'tong-quan'
+  // Chỉ bài đọc gắn đúng snapshot hiện hành mới làm trang mặc định (tài liệu 12: không dùng bài lịch sử như bản hiện hành).
+  // Chưa có thì hiện dữ liệu có cấu trúc kèm thông báo. Function bài đọc lỗi hoặc chưa triển khai: hồ sơ hiện như cũ.
+  const narrs = narrList.data?.narratives || []
+  const recNarrs = narrs.filter(n => n.target_type === 'record')
+  const mainNarr = data ? recNarrs.find(n => n.record_id === data.record_id) || null : null
+  const olderNarr = data && !mainNarr ? recNarrs[0] : null
+  const narr = useApi(mainNarr ? { _fn: 'narr', action: 'get', id: mainNarr.narrative_id } : null, [mainNarr?.narrative_id])
+  const parsed = useMemo(() => narr.data?.body_md ? parseNarrative(narr.data.body_md) : null, [narr.data])
+  const narrSections = useMemo(() => parsed ? narrativeSections(parsed.body) : [], [parsed])
+  const reading = tab === 'tong-quan' && Boolean(mainNarr)
+  const narrPending = tab === 'tong-quan' && narrList.loading
+  const overview = (tab === 'tong-quan' && !mainNarr && !narrPending) || tab === 'du-lieu'
   useEffect(() => { document.title = `${title} · InvStock` }, [title])
   useEffect(() => { upsertTab(researchTab(item, data?.company)) }, [ticker, exchange, data?.company]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const sections = useMemo(() => researchSections(data), [data])
-  const active = useScrollSpy(sections.map(s => s.id), Boolean(data) && overview)
-  const progress = useReadingProgress(researchHref(item), title, Boolean(data) && overview)
+  const spy = reading ? narrSections : sections
+  const active = useScrollSpy(spy.map(s => s.id), Boolean(data) && (overview || (reading && Boolean(parsed))))
+  const progress = useReadingProgress(researchHref(item), title, Boolean(data) && (overview || reading))
+  // Liên kết cũ tới một mục số liệu (#dinh-gia…) trên trang chính: chuyển sang tab Dữ liệu & định giá.
+  useEffect(() => {
+    const h = decodeURIComponent(window.location.hash.slice(1))
+    if (reading && h && sections.some(s => s.id === h)) navigate(profileHref(item, 'du-lieu') + '#' + h, { replace: true })
+  }, [reading, sections]) // eslint-disable-line react-hooks/exhaustive-deps
   // Mã chưa có bản hiện hành (ví dụ vừa thu hồi) vẫn mở được tab Lịch sử nếu còn bản lịch sử được phép xem.
   const hasHistory = (history.data?.items || []).some(i => i.role !== 'withdrawn')
 
   return <SourcesContext.Provider value={sourceMap}>
     <div className="rl rl-reader" style={{ '--reader-scale': size }}>
-      <TopBar progress={data && overview ? progress : undefined}>
+      <TopBar progress={data && (overview || reading) ? progress : undefined}>
         {data && <div className="rl-topbar-title"><b>{ticker}</b><span>{data.company}</span></div>}
-        {data && overview && <SizeControl size={size} setSize={setSize} />}
+        {data && (overview || reading) && <SizeControl size={size} setSize={setSize} />}
       </TopBar>
       <main className="rl-main">
         {report.loading && <><Skeleton rows={2} /><Skeleton rows={5} /></>}
@@ -1922,7 +1951,11 @@ function ResearchPage({ ticker, exchange, tab }) {
             kicker={`Báo cáo phân tích đầy đủ · Dữ liệu đến ${dateText(data.cutoff)}`}
             title={<>{data.company || ticker} <span className="rl-ticker-pill">{ticker} · {data.exchange}</span></>}
             sub={<SectorSub data={data} />} />
-          <ProfileTabs item={item} tab={tab} history={history.data} noteCount={notes.data?.notes?.length || 0} />
+          <ProfileTabs item={item} tab={tab} history={history.data} noteCount={notes.data?.notes?.length || 0} narrative={Boolean(mainNarr)} />
+          {narrPending && <Skeleton rows={5} />}
+          {reading && <NarrativeView item={item} data={data} meta={mainNarr} narr={narr} parsed={parsed} sections={narrSections} active={active}
+            history={history.data} noteNarrs={narrs.filter(n => n.target_type === 'note_version')} notes={notes.data?.notes || []} />}
+          {overview && tab === 'tong-quan' && narrList.data && <p className="rl-nv-none">Bản R{data.revision} chưa có bài đọc (Research Narrative) đã duyệt; dưới đây là dữ liệu nghiên cứu có cấu trúc.{olderNarr ? ` Bài đọc hiện có viết cho một bản trước nên không hiển thị như bản hiện hành.` : ''}</p>}
           {overview && <>
             <RecordStatus data={data} role="current" item={item} history={history.data} />
             <WhatsNew item={item} data={data} history={history.data} sections={sections} />
@@ -1933,14 +1966,90 @@ function ResearchPage({ ticker, exchange, tab }) {
               <ResearchArticle data={data} criteria={crit.data?.criteria} />
             </div></BlockProvider></NotesProvider>
           </>}
-          {tab === 'chuyen-de' && <TopicsTab item={item} notes={notes} current={data} />}
+          {tab === 'chuyen-de' && <TopicsTab item={item} notes={notes} current={data} narrs={narrs} />}
           {tab === 'phien-ban' && <VersionsTab item={item} history={history} currentId={data.record_id} />}
         </>}
       </main>
-      {overview && <BackToTop />}
+      {(overview || reading) && <BackToTop />}
       <Footer />
     </div>
   </SourcesContext.Provider>
+}
+
+/* ---------- Research Narrative: bài đọc dài, hiển thị trước số liệu ---------- */
+
+// Một dòng kết luận ở đầu bài đọc: người đọc biết ngay kết luận, rồi đọc để hiểu vì sao.
+function DecisionStrip({ item, data }) {
+  return <div className="rl-nv-strip" role="note" aria-label="Kết luận của bản hiện hành">
+    <span className="rl-nv-strip-label">Kết luận R{data.revision}</span>
+    <Badge map={DECISION} value={data.decision_status} />
+    {isNum(data.fair_value) && <span>Giá trị ước tính <b>{price(data.fair_value)} đ</b></span>}
+    {isNum(data.mos) && <span>Biên an toàn <b>{pct(data.mos)}</b></span>}
+    {data.risk_gate && <span>Rủi ro <Badge map={GATE} value={data.risk_gate} /></span>}
+    <a href={profileHref(item, 'du-lieu')}>Dữ liệu & định giá →</a>
+  </div>
+}
+
+function NarrativeMeta({ n, parsed, revision }) {
+  return <div className="rl-nv-meta">
+    <span>Viết cho <b>{n.target_type === 'record' ? `R${revision ?? '?'}` : 'chuyên đề'}</b>{n.cutoff ? <> · dữ liệu đến <b>{dateText(n.cutoff)}</b></> : null}</span>
+    {n.edited_on && <span>Biên tập <b>{dateText(n.edited_on)}</b></span>}
+    <span>Xuất bản <b>{dateText(n.published_at)}</b></span>
+    {parsed && <span>Khoảng <b>{parsed.reading_minutes} phút</b> đọc</span>}
+    {n.version > 1 && <span>Bài đọc phiên bản {n.version}</span>}
+    {n.visibility === 'members' && <span>Dành cho thành viên</span>}
+    <span className="rl-nv-hash" title={`Gắn với ${n.target_type === 'record' ? 'snapshot' : 'Note Version'} ${n.target_id}, SHA-256 ${n.target_sha256}`}>Gắn với bytes …{String(n.target_sha256 || '').slice(-8)}</span>
+  </div>
+}
+
+// compact: trang đã có tiêu đề bài ở đầu trang (trang chuyên đề), không lặp lại tiêu đề.
+function NarrativeArticle({ n, parsed, revision, kicker, warn, compact = false, children }) {
+  return <article className="rl-nv" lang="vi">
+    <header className="rl-nv-head">
+      <div className="rl-nv-kicker">{kicker}</div>
+      {!compact && <h2 className="rl-nv-title">{n.title}</h2>}
+      {n.subtitle && <p className="rl-nv-sub">{n.subtitle}</p>}
+      <NarrativeMeta n={n} parsed={parsed} revision={revision} />
+      {warn}
+      {parsed?.lead && <aside className="rl-nv-lead"><b>Ghi chú biên tập.</b> <Term>{parsed.lead}</Term></aside>}
+    </header>
+    <NarrativeBody text={parsed?.body || ''} />
+    {children}
+  </article>
+}
+
+function NarrativeView({ item, data, meta, narr, parsed, sections, active, history, noteNarrs, notes }) {
+  const n = narr.data
+  const target = (history?.items || []).find(i => i.record_id === meta.record_id)
+  const revision = meta.record_id === data.record_id ? data.revision : target?.revision
+  const older = meta.record_id !== data.record_id
+  return <>
+    <DecisionStrip item={item} data={data} />
+    {narr.loading && <Skeleton rows={6} />}
+    {narr.error && <Empty tone="error">Chưa tải được bài đọc ({narr.error}). <a href={profileHref(item, 'du-lieu')}>Mở Dữ liệu & định giá</a>.</Empty>}
+    {n && parsed && <div className="rl-layout rl-nv-layout">
+      <SectionNav sections={sections} active={active} />
+      <NarrativeArticle n={n} parsed={parsed} revision={revision} kicker={`Bài đọc · ${data.company || item.ticker}`}
+        warn={older && <div className="rl-nv-warn">Bài đọc này viết cho R{revision ?? '?'}. Bản hiện hành là R{data.revision}; kết luận ở dòng trên theo R{data.revision}. Số liệu trong bài có thể đã thay đổi.</div>}>
+        <NarrativeNext item={item} noteNarrs={noteNarrs} notes={notes} />
+      </NarrativeArticle>
+    </div>}
+  </>
+}
+
+// Cuối bài đọc: đi tiếp sang chuyên đề có bài đọc và sang phần số liệu.
+function NarrativeNext({ item, noteNarrs, notes }) {
+  const title = id => notes.find(x => x.note_version_id === id)
+  return <nav className="rl-nv-next" aria-label="Đọc tiếp">
+    <div className="rl-nv-next-title">Đọc tiếp</div>
+    <div className="rl-nv-next-grid">
+      {noteNarrs.map(x => <a key={x.narrative_id} href={noteHref(item, x.note_version_id)}>
+        <small>Chuyên đề{title(x.note_version_id) ? ` · ${NOTE_TOPIC[title(x.note_version_id).topic] || ''}` : ''} · {x.reading_minutes} phút đọc</small>
+        <b>{x.title}</b>{x.subtitle && <span>{x.subtitle}</span>}</a>)}
+      <a href={profileHref(item, 'du-lieu')}><small>Nâng cao</small><b>Dữ liệu & định giá</b><span>Định giá, điểm chất lượng, rủi ro, tài chính và nguồn theo từng mục của bản nghiên cứu.</span></a>
+      <a href={profileHref(item, 'chuyen-de')}><small>Tất cả</small><b>Chuyên đề của {item.ticker}</b><span>Các nghiên cứu bổ sung được duyệt và xuất bản riêng.</span></a>
+    </div>
+  </nav>
 }
 
 const NOTE_TOPIC = { OWNERSHIP: 'Sở hữu', FORENSICS: 'Chất lượng lợi nhuận', RISK: 'Rủi ro', EVENT: 'Sự kiện', INDUSTRY: 'Ngành',
@@ -1951,7 +2060,7 @@ const NOTE_OUTCOME = {
   URGENT_REVIEW: { vi: 'Cần rà soát gấp', tone: 'red' }
 }
 
-function TopicsTab({ item, notes, current }) {
+function TopicsTab({ item, notes, current, narrs = [] }) {
   const list = notes.data?.notes || []
   return <section className="rl-ptab-body">
     {notes.loading && <Skeleton rows={2} />}
@@ -1961,18 +2070,20 @@ function TopicsTab({ item, notes, current }) {
     </Empty>}
     {list.length > 0 && <>
       <p className="rl-muted rl-small">Chuyên đề được duyệt và xuất bản riêng. Chúng không tự thay đổi định giá, điểm hay quyết định của bản hiện hành{current ? ` (R${current.revision})` : ''}; khi được tích hợp sẽ có bản mới.</p>
-      <div className="rl-note-list">{list.map(n => <NoteCard key={n.note_version_id} item={item} n={n} current={current} />)}</div>
+      <div className="rl-note-list">{list.map(n => <NoteCard key={n.note_version_id} item={item} n={n} current={current} narr={narrs.find(x => x.note_version_id === n.note_version_id)} />)}</div>
     </>}
   </section>
 }
 
-function NoteCard({ item, n, current }) {
+function NoteCard({ item, n, current, narr }) {
   const primary = (n.links || []).find(l => l.role === 'PRIMARY')
   const other = (n.links || []).filter(l => l.role !== 'PRIMARY')
   return <a className="rl-note-card" href={noteHref(item, n.note_version_id)}>
     <div className="rl-note-kicker">{NOTE_TOPIC[n.topic] || n.topic} · Dữ liệu đến {dateText(n.cutoff)}{n.note_version > 1 ? ` · Phiên bản ${n.note_version}` : ''}</div>
-    <h3>{n.title}</h3>
+    <h3>{narr ? narr.title : n.title}</h3>
+    {narr?.subtitle && <p className="rl-note-sub">{narr.subtitle}</p>}
     <div className="rl-note-meta">
+      {narr && <span className="rl-badge tone-teal">Có bài đọc · {narr.reading_minutes} phút</span>}
       <Badge map={NOTE_OUTCOME} value={n.outcome} code={false} />
       {primary && <span>Mục chính: <b>{MODULES[primary.module_key] || primary.module_key}</b></span>}
       {other.length > 0 && <span>Liên quan: {other.map(l => MODULES[l.module_key] || l.module_key).join(', ')}</span>}
@@ -2061,16 +2172,28 @@ function NotePage({ ticker, exchange, id }) {
   useEffect(() => { document.title = `${title} · InvStock` }, [title])
   useEffect(() => { if (n) upsertTab({ path, kind: 'note', title: `${ticker} · ${NOTE_TOPIC[n.topic] || 'Chuyên đề'}`, sub: n.title }) }, [path, n?.title]) // eslint-disable-line react-hooks/exhaustive-deps
   const primary = (n?.links || []).find(l => l.role === 'PRIMARY')
+  // Bài đọc của chuyên đề (nếu có) hiện trước; phần dữ liệu có cấu trúc của chuyên đề chuyển sang mục "Dữ liệu chuyên đề".
+  const narrList = useApi({ _fn: 'narr', action: 'list', ticker, exchange }, [ticker, exchange])
+  const nm = (narrList.data?.narratives || []).find(x => x.note_version_id === id) || null
+  const narr = useApi(nm ? { _fn: 'narr', action: 'get', id: nm.narrative_id } : null, [nm?.narrative_id])
+  const parsed = useMemo(() => narr.data?.body_md ? parseNarrative(narr.data.body_md) : null, [narr.data])
+  const narrSections = useMemo(() => parsed ? narrativeSections(parsed.body) : [], [parsed])
+  const [view, setView] = useState(() => window.location.hash === '#du-lieu' ? 'data' : 'doc')
+  const showDoc = Boolean(nm) && view === 'doc'
+  const active = useScrollSpy(narrSections.map(s => s.id), showDoc && Boolean(parsed))
+  const [size, setSize] = useReaderSize()
+  const switchView = v => { setView(v); window.scrollTo({ top: 0 }) }
   return <SourcesContext.Provider value={sourceMap}>
-    <div className="rl rl-reader">
-      <TopBar>{n && <div className="rl-topbar-title"><b>{ticker}</b><span>{NOTE_TOPIC[n.topic] || 'Chuyên đề'}</span></div>}</TopBar>
+    <div className="rl rl-reader" style={{ '--reader-scale': size }}>
+      <TopBar>{n && <div className="rl-topbar-title"><b>{ticker}</b><span>{NOTE_TOPIC[n.topic] || 'Chuyên đề'}</span></div>}
+        {showDoc && <SizeControl size={size} setSize={setSize} />}</TopBar>
       <main className="rl-main rl-note-page">
         {!n && <a className="rl-back" href={profileHref(item, 'chuyen-de')}>← Chuyên đề của {ticker}</a>}
         {res.loading && <Skeleton rows={4} />}
         {res.error && <Empty tone="error">Không mở được chuyên đề ({res.error}). Chuyên đề có thể đã thu hồi hoặc chỉ dành cho thành viên.</Empty>}
         {n && <>
           <ReportHeader back={<a className="rl-back" href={profileHref(item, 'chuyen-de')}>← Chuyên đề của {ticker}</a>}
-            kicker={`${NOTE_TOPIC[n.topic] || 'Chuyên đề'} · ${ticker} · Dữ liệu đến ${dateText(n.cutoff)}`} title={n.title}
+            kicker={`${NOTE_TOPIC[n.topic] || 'Chuyên đề'} · ${ticker} · Dữ liệu đến ${dateText(n.cutoff)}`} title={nm ? nm.title : n.title}
             sub={`Thời điểm đánh giá ${dateText(n.as_of)} · Công bố ${dateText(n.published_at)}${n.note_version > 1 ? ` · Phiên bản ${n.note_version}` : ''}`} />
           <div className="rl-status-line">
             <Badge map={NOTE_OUTCOME} value={n.outcome} code={false} />
@@ -2079,6 +2202,20 @@ function NotePage({ ticker, exchange, id }) {
             {!p.base && <span className="rl-muted">Chưa có bản Full Research làm cơ sở</span>}
           </div>
           <div className="rl-note-notice">Chuyên đề là nghiên cứu bổ sung. Nó không tự thay đổi định giá, điểm hay quyết định của bản hiện hành.</div>
+          {nm && <nav className="rl-nv-switch" aria-label="Cách đọc chuyên đề">
+            <button type="button" className={showDoc ? 'active' : ''} aria-pressed={showDoc} onClick={() => switchView('doc')}>Bài đọc<small>{nm.reading_minutes} phút</small></button>
+            <button type="button" className={!showDoc ? 'active' : ''} aria-pressed={!showDoc} onClick={() => switchView('data')}>Dữ liệu chuyên đề<small>câu hỏi, bằng chứng, nguồn</small></button>
+          </nav>}
+          {showDoc && narr.loading && <Skeleton rows={6} />}
+          {showDoc && narr.error && <Empty tone="error">Chưa tải được bài đọc ({narr.error}).</Empty>}
+          {showDoc && narr.data && parsed && <div className="rl-layout rl-nv-layout">
+            <SectionNav sections={narrSections} active={active} />
+            <NarrativeArticle n={narr.data} parsed={parsed} revision={null} kicker={`Bài đọc chuyên đề · ${ticker}`} compact>
+              <div className="rl-nv-next"><button type="button" className="rl-nv-more" onClick={() => switchView('data')}>Xem dữ liệu chuyên đề: câu hỏi nghiên cứu, bằng chứng, rủi ro và nguồn →</button></div>
+            </NarrativeArticle>
+          </div>}
+          {!showDoc && <>
+          {nm && n.title !== nm.title && <p className="rl-muted rl-small">Tên chuyên đề trong dữ liệu: {n.title}</p>}
           <section className="rl-section"><h2>Câu hỏi nghiên cứu</h2><p><Term>{p.research_question}</Term></p><p className="rl-muted rl-small">Phạm vi: <Term>{p.scope}</Term></p></section>
           <section className="rl-section"><Markdown text={p.body?.text} /></section>
           {p.evidence?.length > 0 && <section className="rl-section"><h2>Bằng chứng</h2>
@@ -2093,8 +2230,10 @@ function NotePage({ ticker, exchange, id }) {
             <ul className="rl-impact">{p.impact_review.map((r, k) => <li key={k}><b title={r.path}>{blockTitle(r.path)}</b> <Badge map={IMPACT} value={r.result} code={false} /> <Term>{r.reason}</Term></li>)}</ul>
           </section>}
           {p.sources?.length > 0 && <SourcesBlock sources={p.sources} />}
+          </>}
         </>}
       </main>
+      {showDoc && <BackToTop />}
       <Footer />
     </div>
   </SourcesContext.Provider>
@@ -2909,4 +3048,22 @@ export function ReaderPreview({ data }) {
       <ResearchArticle data={data} criteria={crit.data?.criteria} />
     </main>
   </div></SourcesContext.Provider></GlossaryProvider>
+}
+
+// Xem trước một bài đọc Markdown đúng như người đọc sẽ thấy (dùng trong admin, trước khi xuất bản).
+export function NarrativePreview({ md, meta }) {
+  const parsed = useMemo(() => parseNarrative(md), [md])
+  const sections = useMemo(() => narrativeSections(parsed.body), [parsed])
+  const n = { title: parsed.title || '(chưa có tiêu đề)', subtitle: parsed.subtitle, cutoff: parsed.cutoff, edited_on: parsed.edited_on,
+    published_at: null, version: meta?.version || 1, target_type: meta?.target_type || parsed.target?.type || 'record',
+    target_id: meta?.target_id || parsed.target?.id, target_sha256: meta?.target_sha256 || parsed.target?.sha256 || '', visibility: meta?.visibility }
+  return <GlossaryProvider><div className="rl rl-reader rl-preview">
+    <main className="rl-main">
+      <span className="rl-preview-flag">Bản xem trước · chưa xuất bản</span>
+      <div className="rl-layout rl-nv-layout">
+        <SectionNav sections={sections} active={sections[0]?.id} />
+        <NarrativeArticle n={n} parsed={parsed} revision={meta?.revision ?? parsed.revision_mentioned} kicker="Bài đọc · xem trước" />
+      </div>
+    </main>
+  </div></GlossaryProvider>
 }

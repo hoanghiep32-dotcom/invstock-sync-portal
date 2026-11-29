@@ -6,6 +6,7 @@ import './library.css'
 import GlossaryAdminPanel from './glossaryAdmin.jsx'
 import ReadersAdminPanel from './readersAdmin.jsx'
 import PricesAdminPanel from './pricesAdmin.jsx'
+import NarrativesAdminPanel from './narrativesAdmin.jsx'
 import { ACCOUNTS_ENABLED } from './account.jsx'
 import ResearchOpsPanel from './researchOpsAdmin.jsx'
 import { TodoPanel, useAdminLists, matches, countTodo } from './adminTodo.jsx'
@@ -315,6 +316,7 @@ const ADMIN_TABS = [
   { id: 'nhap', label: 'Nhập dữ liệu' },
   { id: 'xuat-ban', label: 'Xuất bản' },
   { id: 'khoi-chuyen-de', label: 'Khối & chuyên đề' },
+  { id: 'bai-doc', label: 'Bài đọc' },
   { id: 'thuat-ngu', label: 'Thuật ngữ' },
   { id: 'gia', label: 'Giá thị trường' },
   ...(ACCOUNTS_ENABLED ? [{ id: 'nguoi-doc', label: 'Người đọc' }] : [])
@@ -361,6 +363,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab === 'xuat-ban' && <RecordsPanel session={session} refreshKey={refreshKey} filter={filter} />}
     {tab === 'khoi-chuyen-de' && <ResearchOpsPanel session={session} callFn={callFn} refreshKey={refreshKey} filter={filter} />}
     {tab === 'thuat-ngu' && <GlossaryAdminPanel session={session} callFn={callFn} />}
+    {tab === 'bai-doc' && <NarrativesAdminPanel session={session} />}
     {tab === 'gia' && <PricesAdminPanel session={session} />}
     {ACCOUNTS_ENABLED && tab === 'nguoi-doc' && <ReadersAdminPanel session={session} />}
     <footer>InvStock Tracker · Admin</footer>
