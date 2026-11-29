@@ -98,7 +98,7 @@ function useLinkInterceptor() {
       const href = a.getAttribute('href')
       if (!href || href.startsWith('#')) return
       const url = new URL(a.href, window.location.href)
-      if (url.origin !== window.location.origin || url.pathname.startsWith('/admin')) return
+      if (url.origin !== window.location.origin || url.pathname.startsWith('/admin') || url.pathname.startsWith('/api/')) return
       if (url.pathname + url.search === currentPath() && url.hash) return
       e.preventDefault()
       navigate(url.pathname + url.search + url.hash)
@@ -382,7 +382,7 @@ function TabStrip() {
 
 function Footer() {
   return <footer className="rl-footer">
-    InvStock Tracker · Nội dung chỉ phục vụ nghiên cứu và tham khảo, không phải khuyến nghị mua bán chứng khoán.
+    InvStock Tracker · Nội dung chỉ phục vụ nghiên cứu và tham khảo, không phải khuyến nghị mua bán chứng khoán. · <a href="/api/v1">API công khai</a>
   </footer>
 }
 

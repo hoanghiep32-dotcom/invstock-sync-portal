@@ -12,6 +12,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/v1/(.*)",
+      "destination": "/api/v1?p=$1"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
     },
