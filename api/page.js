@@ -26,7 +26,14 @@ async function loadShell(origin) {
 }
 
 const TABS = { 'phien-ban': 'Phiên bản', 'chuyen-de': 'Chuyên đề' }
-const MOD_VI = { executive_summary: 'Tóm tắt điều hành' }
+// Cùng thứ tự và tên với MODULES trong src/library.jsx.
+const MOD_VI = { executive_summary: 'Tóm tắt điều hành', company_intelligence: 'Hiểu doanh nghiệp', industry_macro: 'Ngành và vĩ mô',
+  competitive_advantage: 'Lợi thế cạnh tranh', financial_performance: 'Kết quả tài chính', financial_forensics: 'Soi chất lượng BCTC',
+  debt_liquidity: 'Nợ và thanh khoản', ownership_governance: 'Sở hữu và quản trị', assets_projects: 'Tài sản và dự án',
+  growth_forecast: 'Dự phóng tăng trưởng', valuation_engine: 'Mô hình định giá', catalysts_expectations: 'Catalyst và kỳ vọng',
+  scorecard_risk: 'Scorecard và rủi ro', decision_monitoring: 'Quyết định và theo dõi' }
+const ORDER = Object.keys(MOD_VI)
+const num1 = v => typeof v === 'number' ? v.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : v
 
 async function build(path, search, origin) {
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
@@ -52,14 +59,14 @@ async function build(path, search, origin) {
     const head = `${t} – ${d.company || t}`
     const facts = [
       ['Kết luận', DECISION_VI[d.decision_status] || d.decision_status], ['Mức rủi ro', GATE_VI[d.risk_gate] || d.risk_gate],
-      ['Điểm chất lượng', d.official_total ?? (d.normalized_score != null ? `${d.normalized_score} (tạm)` : '—')],
+      ['Điểm chất lượng', d.official_total != null ? num1(d.official_total) : d.normalized_score != null ? `${num1(d.normalized_score)}/100 (tạm tính)` : '—'],
       ['Giá trị ước tính', price(d.fair_value)], ['Biên an toàn', pct(d.mos)], ['Dữ liệu đến', dateVi(d.cutoff)]
     ]
     const old = parts[2] === 'ban'
     const tab = TABS[parts[2]] || ''
     const title = `${head}${tab ? ` · ${tab}` : old ? ` · Bản R${d.revision}` : ''}: ${facts[0][1]}, giá trị ước tính ${price(d.fair_value)} · ${SITE}`
     const desc = clip(`${d.company || t} (${t}, ${d.exchange || san}) R${d.revision}, dữ liệu đến ${dateVi(d.cutoff)}. ${summary}`)
-    const sections = Object.keys(p.modules || {}).map(k => MOD_VI[k] || k.replace(/_/g, ' '))
+    const sections = Object.keys(p.modules || {}).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99)).map(k => MOD_VI[k] || k.replace(/_/g, ' '))
     return { ...base, type: 'article', title, desc, robots: old && d.role !== 'current' ? 'noindex, follow' : 'index, follow',
       body: `<article><p><a href="/">Thư viện</a> › ${esc(d.sector || '')}</p><h1>${esc(head)}</h1><p>Báo cáo phân tích đầy đủ, bản R${esc(d.revision)}${old && d.role !== 'current' ? ' (bản lịch sử)' : ''}.</p>
 <dl>${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${summary ? `<p>${esc(clip(summary, 700))}</p>` : ''}
