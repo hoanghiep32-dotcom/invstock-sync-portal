@@ -25,7 +25,7 @@ export async function api(params, ttl = 120000) {
   const url = new URL(`${SB_URL}/functions/v1/public-research-library`)
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v))
   try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000)
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000)
     const r = await fetch(url, { headers: { apikey: SB_KEY }, signal: ctl.signal })
     clearTimeout(t)
     const data = r.ok ? await r.json() : null
