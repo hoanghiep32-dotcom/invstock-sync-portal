@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import './tokens.css'
 import './style.css'
 import PublicLibrary, { ReaderPreview, recordFromPayload } from './library.jsx'
 import './library.css'
@@ -342,7 +343,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
   }
   return <main className="shell">
     <header className="topbar">
-      <div><div className="eyebrow">INVSTOCK SYNC PORTAL · CHUẨN v2.0.0</div><h1>Đồng bộ & xuất bản</h1></div>
+      <div className="topbar-brand"><img src="/logo.svg" alt="" width="40" height="40" /><div><div className="eyebrow">INVSTOCK SYNC PORTAL · CHUẨN v2.0.0</div><h1>Đồng bộ & xuất bản</h1></div></div>
       <div className="admin-navigation">
         <span className="account"><span className="online" />{session.user.email}</span>
         <a className="button secondary" href={libraryReturn().path}>{libraryReturn().label}</a>
