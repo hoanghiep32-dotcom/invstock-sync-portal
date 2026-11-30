@@ -84,16 +84,6 @@ export default function NarrativesAdminPanel({ session }) {
     setMsg(r.ok ? { tone: 'ok', text: 'Đã thu hồi.' } : { tone: 'error', text: `Chưa thu hồi: ${r.data.error}` })
     load()
   }
-  // Bài đã xuất bản cho thành viên, đích đã công khai: admin nâng lên công khai, bắt buộc lý do (lưu nhật ký). Nội dung không đổi.
-  const makePublic = async n => {
-    const reason = window.prompt('Lý do công khai bài đọc này (ít nhất 5 ký tự, lưu vào nhật ký):')
-    if (!reason) return
-    const r = await call({ action: 'public_override', narrative_id: n.narrative_id, expected_sha256: n.body_sha256, reason })
-    setMsg(r.ok ? { tone: 'ok', text: r.data.status === 'unchanged' ? 'Bài đọc đã công khai từ trước.' : 'Đã công khai bài đọc · đọc lại khớp mã băm.' }
-      : { tone: 'error', text: `Chưa công khai: ${r.data.error === 'reason_required' ? 'cần lý do ít nhất 5 ký tự' : String(r.data.error).startsWith('target_not_public') ? 'đích (snapshot/chuyên đề) chưa công khai' : r.data.error}` })
-    load()
-  }
-  const targetPublic = n => list.targets.find(t => t.id === n.target_id)?.visibility === 'public'
   const removeDraft = async n => {
     if (!window.confirm(`Xóa bản nháp "${n.title}" (phiên bản ${n.version})?`)) return
     const r = await call({ action: 'delete_draft', narrative_id: n.narrative_id })
@@ -164,7 +154,6 @@ export default function NarrativesAdminPanel({ session }) {
             <button className="button subtle" onClick={() => openPreview(n)}>Xem</button>
             {n.status === 'draft' && <button className="button primary" onClick={() => setPublishing(n)}>Duyệt…</button>}
             {n.status === 'draft' && <button className="button subtle" onClick={() => removeDraft(n)}>Xóa</button>}
-            {n.status === 'published' && n.visibility === 'members' && targetPublic(n) && <button className="button secondary" title="Đích đã công khai. Nội dung và mã băm bài đọc giữ nguyên." onClick={() => makePublic(n)}>Công khai (ghi lý do)</button>}
             {(n.status === 'published' || n.status === 'superseded') && <button className="button subtle" onClick={() => withdraw(n)}>Thu hồi</button>}
           </td>
         </tr>)}</tbody>

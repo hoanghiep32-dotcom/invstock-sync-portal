@@ -13,7 +13,6 @@
 //   POST { action: "upload", body_md, filename, target_type, target_id, target_sha256, visibility }  lưu bản nháp
 //   POST { action: "publish", narrative_id, approval_text, checklist?, review_note? }  approval_text kết thúc bằng 8 ký tự cuối body_sha256
 //   POST { action: "withdraw", narrative_id, reason }
-//   POST { action: "public_override", narrative_id, expected_sha256, reason }  nâng bài đã xuất bản từ thành viên lên công khai (đích phải công khai)
 //   POST { action: "delete_draft", narrative_id }
 import { cors, json, serviceClient, callerId, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
 import { parseNarrative, normalizeMarkdown, viNumber } from "../_shared/narrative.js";
@@ -283,19 +282,6 @@ Deno.serve(async (req) => {
       if (error) throw error;
       if (!data) return json({ error: "not_withdrawable" }, 409);
       return json({ success: true, ...data });
-    }
-
-    if (action === "public_override") {
-      const id = String(body.narrative_id ?? "").toLowerCase();
-      const sha = String(body.expected_sha256 ?? "").toLowerCase();
-      const reason = String(body.reason ?? "").trim();
-      if (!UUID.test(id)) return json({ error: "narrative_id_required" }, 400);
-      if (!SHA.test(sha)) return json({ error: "expected_sha256_required" }, 400);
-      if (reason.length < 5) return json({ error: "reason_required" }, 400);
-      const { data, error } = await db.rpc("lib_narrative_public_override", { p_narrative_id: id, p_expected_sha256: sha, p_actor: uid, p_reason: reason });
-      if (error) return json({ error: error.message }, 409);
-      const { data: back } = await db.from("lib_narratives").select("narrative_id,status,visibility,body_sha256").eq("narrative_id", id).maybeSingle();
-      return json({ success: back?.visibility === "public" && back?.body_sha256 === sha, ...data, readback: back });
     }
 
     if (action === "delete_draft") {
