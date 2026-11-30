@@ -41,7 +41,13 @@ export default async function handler(req, res) {
   const san = (u.searchParams.get('san') || 'HOSE').toUpperCase()
   if (!/^[A-Z]{2,10}$/.test(san)) return send(res, 400, { code: 'bad_exchange', message: 'Tham số san không hợp lệ.' })
 
-  if (parts[0] === 'openapi.json' && !parts[1]) return send(res, 200, openapi(origin), 3600)
+  // Trả nguyên tài liệu OpenAPI (không bọc api_version) để công cụ nhập như GPT Actions đọc được.
+  if (parts[0] === 'openapi.json' && !parts[1]) {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.setHeader('Access-Control-Allow-Origin', '*')
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400')
+    return res.status(200).send(JSON.stringify(openapi(origin), null, 2))
+  }
 
   if (!parts.length) return send(res, 200, {
     name: 'InvStock – API thư viện nghiên cứu (chỉ đọc)',
