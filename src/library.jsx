@@ -443,6 +443,7 @@ function readQuery() {
     gate: q.get('gate') || '',
     sector: q.get('sector') || '',
     watch: q.get('theo-doi') === '1',
+    narr: q.get('bai-doc') === '1',
     minScore: /^\d{1,3}$/.test(q.get('diem') || '') ? q.get('diem') : '',
     minMos: /^-?\d{1,3}$/.test(q.get('mos') || '') ? q.get('mos') : '',
     sort: SORTS[q.get('sort')] ? q.get('sort') : 'recent',
@@ -458,6 +459,7 @@ function writeQuery(state) {
   if (state.gate) q.set('gate', state.gate)
   if (state.sector) q.set('sector', state.sector)
   if (state.watch) q.set('theo-doi', '1')
+  if (state.narr) q.set('bai-doc', '1')
   if (state.minScore) q.set('diem', state.minScore)
   if (state.minMos) q.set('mos', state.minMos)
   if (state.sort !== 'recent') q.set('sort', state.sort)
@@ -511,10 +513,11 @@ function StarButton({ item }) {
 
 // Bộ lọc đã lưu: tên + chuỗi truy vấn, lưu trong trình duyệt.
 const SAVED_KEY = 'invstock_saved_filters_v1'
-const FILTER_KEYS = ['q', 'decision', 'gate', 'sector', 'watch', 'minScore', 'minMos']
+const FILTER_KEYS = ['q', 'decision', 'gate', 'sector', 'watch', 'narr', 'minScore', 'minMos']
 function filterSummary(f) {
   const parts = []
   if (f.watch) parts.push('đang theo dõi')
+  if (f.narr) parts.push('có bài đọc')
   if (f.decision) parts.push(DECISION[f.decision]?.vi || f.decision)
   if (f.gate) parts.push(`rủi ro ${GATE[f.gate]?.vi || f.gate}`)
   if (f.sector) parts.push(ICB[f.sector]?.vi || f.sector)
@@ -740,7 +743,7 @@ function PriceChart({ ticker, fv, maxBuy }) {
   </div>
 }
 
-function ResearchCard({ item }) {
+function ResearchCard({ item, narr }) {
   const provisional = item.official_total == null && item.normalized_score != null
   return <a className="rl-card" href={researchHref(item)}>
     <div className="rl-card-head">
@@ -759,6 +762,7 @@ function ResearchCard({ item }) {
       <div><dt title={KF.risk.what}>Mức rủi ro</dt><dd><Badge map={GATE} value={item.risk_gate} code={false} /></dd></div>
     </dl>
     <CardMarket item={item} />
+    {narr && <div className="rl-card-narr" title={narr.title}><span className="rl-badge sm tone-teal">Bài đọc</span><span>{narr.reading_minutes ? `${narr.reading_minutes} phút` : ''}</span><em>{narr.title}</em></div>}
     <div className="rl-card-foot">
       <span>Dữ liệu đến {dateText(item.cutoff)} · R{item.revision}{item.visibility === 'members' ? ' · Thành viên' : ''} <FreshTag item={item} /></span>
       <span className="rl-card-actions"><OpenTabButton item={item} /><span className="rl-card-cta">Đọc →</span></span>
@@ -800,6 +804,75 @@ function ScreeningCard({ item }) {
     </dl>
     <div className="rl-card-foot"><span>Dữ liệu đến {dateText(item.cutoff)}</span><span className="rl-card-cta">Xem kết quả →</span></div>
   </a>
+}
+
+/* ---------- Mới trên thư viện (đợt B) ---------- */
+
+// Dùng chính luồng /api/v1/changes (công khai) để trang chủ và ChatGPT thấy cùng một danh sách thay đổi.
+const VISIT_KEY = 'invstock_last_visit_v1'
+const PREV_VISIT = (() => { const v = storage.get(VISIT_KEY); return typeof v === 'string' ? v : null })()
+let feedPromise = null
+function loadFeed() {
+  if (!feedPromise) feedPromise = fetch('/api/v1/changes?since=2020-01-01', { headers: { accept: 'application/json' } })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
+    .then(d => Array.isArray(d.items) ? d.items : [])
+    .catch(err => { feedPromise = null; throw err })
+  return feedPromise
+}
+function useFeed() {
+  const [st, setSt] = useState({ items: null, error: '' })
+  useEffect(() => {
+    let on = true
+    loadFeed().then(items => on && setSt({ items, error: '' })).catch(e => on && setSt({ items: [], error: e.message }))
+    // Ghi mốc lần ghé này sau vài giây, để lần sau biết mục nào là mới.
+    const t = setTimeout(() => storage.set(VISIT_KEY, new Date().toISOString()), 4000)
+    return () => { on = false; clearTimeout(t) }
+  }, [])
+  return st
+}
+// Bài đọc mới nhất cho từng bản Full Research (theo record_id).
+function narrativeIndex(items) {
+  const m = new Map()
+  for (const x of items || []) if (x.kind === 'narrative_published' && x.record_id && !m.has(x.record_id)) m.set(x.record_id, x)
+  return m
+}
+const FEED_KIND = {
+  version_published: { vi: 'Bản mới', tone: 'blue' },
+  narrative_published: { vi: 'Bài đọc', tone: 'teal' },
+  note_published: { vi: 'Chuyên đề', tone: 'amber' },
+  version_withdrawn: { vi: 'Thu hồi', tone: 'red' }
+}
+function feedHref(x) {
+  const item = { ticker: x.ticker, exchange: x.exchange }
+  if (x.kind === 'note_published') return noteHref(item, x.note_version_id)
+  if (x.kind === 'version_published' && x.role !== 'current') return recordHref(item, x.record_id)
+  return profileHref(item)
+}
+function LibraryFeed({ feed, byTicker, watch }) {
+  const [more, setMore] = useState(false)
+  const items = (feed.items || []).filter(x => FEED_KIND[x.kind])
+  if (feed.items === null) return <section className="rl-new" aria-busy="true"><div className="rl-new-head"><h2>Mới trên thư viện</h2></div><Skeleton rows={2} /></section>
+  if (!items.length) return null
+  const fresh = PREV_VISIT ? items.filter(x => x.at > PREV_VISIT).length : 0
+  const shown = more ? items.slice(0, 24) : items.slice(0, 6)
+  return <section className="rl-new" aria-label="Mới trên thư viện">
+    <div className="rl-new-head">
+      <h2>Mới trên thư viện</h2>
+      {fresh > 0 && <span className="rl-new-count">{fresh} mục mới kể từ lần bạn ghé trước</span>}
+      {items.length > 6 && <button type="button" className="rl-link rl-push" onClick={() => setMore(m => !m)}>{more ? 'Thu gọn' : `Xem ${Math.min(items.length, 24)} mục gần nhất`}</button>}
+    </div>
+    <ol className={`rl-new-list${more ? ' more' : ''}`}>{shown.map((x, i) => {
+      const k = FEED_KIND[x.kind], r = byTicker.get(x.ticker), w = watch.has(`${x.ticker}:${x.exchange || 'HOSE'}`)
+      const title = x.kind === 'version_published' ? `${r?.company || x.ticker} · R${x.revision}` : x.title
+      return <li key={`${x.kind}-${x.at}-${i}`} className={PREV_VISIT && x.at > PREV_VISIT ? 'fresh' : undefined}>
+        <a href={feedHref(x)}>
+          <span className="rl-new-top"><b className="rl-new-ticker">{x.ticker}</b>{w && <span className="rl-new-star" title="Bạn đang theo dõi mã này">★</span>}<span className={`rl-badge sm tone-${k.tone}`}>{k.vi}</span><time dateTime={x.at}>{dateText(x.at)}</time></span>
+          <span className="rl-new-title">{title}</span>
+          <span className="rl-new-sub">{x.kind === 'narrative_published' ? `${x.reading_minutes ? `${x.reading_minutes} phút đọc` : 'Bài đọc dài'}` : x.kind === 'version_published' ? (x.role === 'current' ? 'Bản hiện hành' : 'Đã có bản mới hơn') : x.kind === 'note_published' ? 'Chuyên đề nghiên cứu sâu' : ''}</span>
+        </a>
+      </li>
+    })}</ol>
+  </section>
 }
 
 function ContinueReading() {
@@ -854,6 +927,8 @@ function Home() {
   const [f, setF] = useState(readQuery)
   const searchRef = useRef(null)
   const watch = useWatch()
+  const feed = useFeed()
+  const narrByRecord = useMemo(() => narrativeIndex(feed.items), [feed.items])
   const set = patch => setF(prev => ({ ...prev, ...patch }))
   useEffect(() => { writeQuery(f) }, [f])
   useEffect(() => { document.title = 'Thư viện nghiên cứu · InvStock' }, [])
@@ -885,9 +960,10 @@ function Home() {
     .filter(r => !f.gate || r.risk_gate === f.gate)
     .filter(r => !f.sector || (ICB[f.sector] ? (icbOf(r).industry === f.sector || icbOf(r).code === f.sector) : r.sector === f.sector))
     .filter(r => !f.watch || watch.has(watchId(r)))
+    .filter(r => !f.narr || narrByRecord.has(r.record_id))
     .filter(r => minScore === null || (isNum(scoreOf(r)) && scoreOf(r) >= minScore))
     .filter(r => minMos === null || (isNum(r.mos) && r.mos >= minMos))
-    .sort(SORTS[f.sort].fn), [all, needle, f.decision, f.gate, f.sector, f.sort, f.watch, watch, minScore, minMos])
+    .sort(SORTS[f.sort].fn), [all, needle, f.decision, f.gate, f.sector, f.sort, f.watch, f.narr, narrByRecord, watch, minScore, minMos])
   const screeningList = useMemo(() => screenings.filter(s => !needle || fold(`${s.strategy} ${s.universe}`).includes(needle)), [screenings, needle])
   const lastUpdate = useMemo(() => [...all, ...screenings].map(x => x.published_at).filter(Boolean).sort().pop(), [all, screenings])
   const hasFilters = FILTER_KEYS.some(k => f[k])
@@ -910,6 +986,7 @@ function Home() {
         <p className="rl-search-hint"><button type="button" className="rl-link" onClick={openPalette}>Tìm cả trong nội dung bài, thuật ngữ và ngành</button><span className="rl-kbd-hint"> · phím tắt <kbd>Ctrl</kbd> <kbd>K</kbd></span></p>
         <ContinueReading />
       </section>
+      {!loading && !error && <LibraryFeed feed={feed} byTicker={new Map(all.map(r => [r.ticker, r]))} watch={watch} />}
 
       <div className="rl-tabs" role="tablist">
         <button role="tab" aria-selected={f.tab === 'research'} className={f.tab === 'research' ? 'active' : ''} onClick={() => set({ tab: 'research' })}>
@@ -923,8 +1000,9 @@ function Home() {
       {f.tab === 'research' && <>
         <div className="rl-filters">
           <div className="rl-chips" role="group" aria-label="Lọc theo kết luận">
-            <button className={!f.decision && !f.watch ? 'active' : ''} onClick={() => set({ decision: '', watch: false })}>Tất cả</button>
+            <button className={!f.decision && !f.watch && !f.narr ? 'active' : ''} onClick={() => set({ decision: '', watch: false, narr: false })}>Tất cả</button>
             <button className={f.watch ? 'active rl-chip-watch' : 'rl-chip-watch'} onClick={() => set({ watch: !f.watch })} title="Chỉ hiện mã bạn đã gắn sao">★ Theo dõi <span>{watchCount}</span></button>
+            {narrByRecord.size > 0 && <button className={f.narr ? 'active' : ''} onClick={() => set({ narr: !f.narr })} title="Chỉ hiện mã đã có bài đọc dài cho bản hiện hành">Có bài đọc <span>{all.filter(r => narrByRecord.has(r.record_id)).length}</span></button>}
             {options.decisions.map(d => <button key={d} className={f.decision === d ? `active tone-${DECISION[d].tone}` : ''} onClick={() => set({ decision: f.decision === d ? '' : d })}>{DECISION[d].vi}</button>)}
           </div>
           <div className="rl-filter-row">
@@ -948,13 +1026,13 @@ function Home() {
         </div>
         {!loading && !error && <div className="rl-result-line">
           {hasFilters ? `${research.length} / ${all.length} báo cáo phù hợp` : `${all.length} báo cáo`}
-          {hasFilters && <button className="rl-link" onClick={() => set({ q: '', decision: '', gate: '', sector: '', watch: false, minScore: '', minMos: '' })}>Xóa bộ lọc</button>}
+          {hasFilters && <button className="rl-link" onClick={() => set({ q: '', decision: '', gate: '', sector: '', watch: false, narr: false, minScore: '', minMos: '' })}>Xóa bộ lọc</button>}
           <a className="rl-link rl-push" href="/nganh">Xem tất cả ngành →</a>
         </div>}
         {loading && <div className="rl-cards">{[0, 1, 2].map(i => <div className="rl-card rl-card-ghost" key={i}><Skeleton rows={4} /></div>)}</div>}
         {error && <Empty tone="error">Không tải được thư viện ({error}). Hãy thử tải lại trang.</Empty>}
         {!loading && !error && (research.length
-          ? (f.view === 'table' ? <ResearchTable items={research} /> : f.view === 'sector' ? <SectorView items={research} /> : <div className="rl-cards">{research.map(item => <ResearchCard item={item} key={item.lineage_key} />)}</div>)
+          ? (f.view === 'table' ? <ResearchTable items={research} /> : f.view === 'sector' ? <SectorView items={research} /> : <div className="rl-cards">{research.map(item => <ResearchCard item={item} narr={narrByRecord.get(item.record_id)} key={item.lineage_key} />)}</div>)
           : <Empty>{f.watch && !watchCount ? 'Bạn chưa theo dõi mã nào. Bấm ngôi sao trên thẻ để thêm.' : all.length ? 'Không có báo cáo nào khớp với bộ lọc.' : 'Chưa có Full Research nào được xuất bản.'}</Empty>)}
       </>}
 
@@ -2057,7 +2135,7 @@ function VersionRail({ item, items, currentId, readingId }) {
     <ol>{list.map(i => <li key={i.record_id} className={[i.record_id === readingId ? 'on' : '', i.record_id === currentId ? 'cur' : ''].join(' ').trim() || undefined}>
       <a href={i.record_id === currentId ? profileHref(item) : recordHref(item, i.record_id)} aria-current={i.record_id === readingId ? 'true' : undefined}
         title={`R${i.revision} · dữ liệu đến ${dateText(i.cutoff)}${i.record_id === currentId ? ' · bản hiện hành' : ''}`}>
-        <b>R{i.revision}</b><small>{dateText(i.cutoff)}</small></a></li>)}</ol>
+        <b>R{i.revision}</b><small>{dateText(i.cutoff)}</small>{isNum(scoreOf(i)) && <em title="Điểm chất lượng">{score(scoreOf(i))}</em>}</a></li>)}</ol>
     <a className="rl-vrail-cmp" href={withParam(profileHref(item, 'phien-ban'), 'so-sanh', `${last2[0].revision}-${last2[1].revision}`)}>So sánh R{last2[0].revision} ↔ R{last2[1].revision} →</a>
   </nav>
 }
