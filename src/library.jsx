@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import './tokens.css'
 import './style.css'
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { GlossaryProvider, GlossaryScope, GlossaryPage, Term, useGlossaryTerms } from './glossary.jsx'
@@ -369,7 +370,7 @@ function TopBar({ children, progress }) {
         <span className="rl-brand-text"><strong>INVSTOCK TRACKER</strong><small>INVESTMENT RESEARCH</small></span>
       </a>
       <div className="rl-topbar-mid">{children}</div>
-      <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a><AccountButton /></nav>
+      <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a><ThemeToggle /><AccountButton /></nav>
     </div>
     <TabStrip />
     {progress !== undefined && <div className="rl-progress" style={{ transform: `scaleX(${progress})` }} />}
@@ -1079,13 +1080,50 @@ function SectionNav({ sections, active }) {
   </nav>
 }
 
+// Độ rộng cột chữ của bài đọc: hẹp (dễ theo dòng) hoặc rộng (màn hình lớn). Đặt trên <html> để mọi trang đọc dùng chung.
+const MEASURE_KEY = 'invstock_reader_measure'
+const applyMeasure = m => { document.documentElement.dataset.measure = m === 'wide' ? 'wide' : 'normal' }
+function useMeasure() {
+  const [m, setM] = useState(() => storage.get(MEASURE_KEY, 'normal') === 'wide' ? 'wide' : 'normal')
+  useEffect(() => { applyMeasure(m); storage.set(MEASURE_KEY, m) }, [m])
+  return [m, setM]
+}
+
 function SizeControl({ size, setSize }) {
   const steps = [0.92, 1, 1.1, 1.2]
   const i = steps.indexOf(size)
-  return <div className="rl-size" role="group" aria-label="Cỡ chữ">
+  const [m, setM] = useMeasure()
+  const wide = m === 'wide'
+  return <div className="rl-size" role="group" aria-label="Cỡ chữ và độ rộng">
     <button onClick={() => setSize(steps[Math.max(0, i - 1)])} disabled={i <= 0} title="Chữ nhỏ hơn">A−</button>
     <button onClick={() => setSize(steps[Math.min(steps.length - 1, i + 1)])} disabled={i >= steps.length - 1} title="Chữ lớn hơn">A+</button>
+    <button className="rl-size-measure" onClick={() => setM(wide ? 'normal' : 'wide')} aria-pressed={wide} title={wide ? 'Thu hẹp cột chữ' : 'Mở rộng cột chữ'}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">{wide ? <path d="M9 5v14M15 5v14M3 12h4M21 12h-4M5 10l-2 2 2 2M19 10l2 2-2 2" /> : <path d="M9 5v14M15 5v14M2 12h5M22 12h-5M5 10l2 2-2 2M19 10l-2 2 2 2" />}</svg>
+    </button>
   </div>
+}
+
+// Giao diện người đọc: theo máy (mặc định), sáng hoặc tối. Lưu trong trình duyệt; index.html áp dụng trước khi vẽ trang để không nháy.
+const THEME_KEY = 'invstock_theme'
+const THEMES = [
+  { id: 'auto', label: 'Theo máy', icon: <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></> },
+  { id: 'light', label: 'Sáng', icon: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></> },
+  { id: 'dark', label: 'Tối', icon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /> }
+]
+const applyTheme = t => {
+  const root = document.documentElement
+  if (t === 'light' || t === 'dark') root.dataset.theme = t
+  else delete root.dataset.theme
+}
+function ThemeToggle() {
+  const [theme, setTheme] = useState(() => { const t = storage.get(THEME_KEY, 'auto'); return THEMES.some(x => x.id === t) ? t : 'auto' })
+  useEffect(() => { applyTheme(theme); storage.set(THEME_KEY, theme) }, [theme])
+  const i = THEMES.findIndex(x => x.id === theme)
+  const cur = THEMES[i], next = THEMES[(i + 1) % THEMES.length]
+  return <button type="button" className="rl-theme" onClick={() => setTheme(next.id)}
+    title={`Giao diện: ${cur.label}. Bấm để chuyển sang ${next.label}`} aria-label={`Giao diện ${cur.label}, chuyển sang ${next.label}`}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">{cur.icon}</svg>
+  </button>
 }
 
 function BackToTop() {
@@ -2020,6 +2058,8 @@ function NarrativeMeta({ n, parsed, revision }) {
     {n.version > 1 && <span>Bài đọc phiên bản {n.version}</span>}
     {n.visibility === 'members' && <span>Dành cho thành viên</span>}
     <span className="rl-nv-hash" title={`Gắn với ${n.target_type === 'record' ? 'snapshot' : 'Note Version'} ${n.target_id}, SHA-256 ${n.target_sha256}`}>Gắn với bytes …{String(n.target_sha256 || '').slice(-8)}</span>
+    <button type="button" className="rl-nv-print" onClick={() => window.print()} title="In bài hoặc lưu thành PDF">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>In / PDF</button>
   </div>
 }
 
