@@ -50,8 +50,10 @@ export default function NarrativesAdminPanel({ session }) {
     if (!tid && r.data.target?.id) setTargetId(r.data.target.id)
     if (!visibility && r.data.visibility) setVisibility(r.data.visibility)
   }
+  const [dragging, setDragging] = useState(false)
   const onFile = async e => {
-    const f = e.target.files?.[0]
+    const f = e.target.files?.[0] || e.dataTransfer?.files?.[0]
+    if (e.target?.value !== undefined) e.target.value = ''
     setMsg(null); setInspect(null); setTargetId(''); setVisibility(''); setPreview(null)
     if (!f) { setFile(null); return }
     if (f.size > 400_000) { setMsg({ tone: 'error', text: 'File quá lớn (tối đa 400 KB).' }); return }
@@ -100,8 +102,11 @@ export default function NarrativesAdminPanel({ session }) {
     {msg && <div className={msg.tone === 'error' ? 'error' : 'notice'}>{msg.text}</div>}
 
     <h3>1. Tải file</h3>
-    <div className="narr-row">
+    <div className={`narr-row drop-zone${dragging ? ' over' : ''}`}
+      onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)}
+      onDrop={e => { e.preventDefault(); setDragging(false); onFile(e) }}>
       <input type="file" accept=".md,.markdown,text/markdown,text/plain" onChange={onFile} aria-label="Chọn file Markdown" />
+      <span className="muted">hoặc kéo thả file .md vào đây</span>
       {busy === 'inspect' && <span className="muted">Đang đối chiếu…</span>}
     </div>
     {inspect && file && <>

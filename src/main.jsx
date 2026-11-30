@@ -71,12 +71,21 @@ function SignIn() {
 
 // Nhập nhiều file cùng lúc: mỗi file tự chạy Preview, nhưng sync vẫn duyệt TỪNG file (8 ký tự cuối + ghi chú),
 // vì mỗi lần duyệt gắn với đúng bytes của một file.
-function SyncPanel({ session, onSynced }) {
+// Luồng một bản Full Research: tải lên → máy chủ kiểm tra → admin duyệt mã băm và sync → xuất bản (tab Xuất bản).
+const FLOW = ['Tải lên', 'Kiểm tra', 'Duyệt & sync', 'Xuất bản']
+function FlowSteps({ at, failed = false }) {
+  return <ol className="flow-steps" aria-label="Các bước">{FLOW.map((label, i) => <li key={label}
+    className={i < at ? 'done' : i === at ? (failed ? 'current failed' : 'current') : undefined} aria-current={i === at ? 'step' : undefined}>
+    <span>{i < at ? '✓' : i + 1}</span>{label}</li>)}</ol>
+}
+
+function SyncPanel({ session, onSynced, onNext }) {
   const [files, setFiles] = useState([])
   const [viewing, setViewing] = useState(null)
+  const [dragging, setDragging] = useState(false)
   async function pick(e) {
-    const list = [...(e.target.files || [])]
-    e.target.value = ''
+    const list = [...(e.target.files || e.dataTransfer?.files || [])].filter(f => /\.json$/i.test(f.name) || f.type === 'application/json')
+    if (e.target?.value !== undefined) e.target.value = ''
     const read = await Promise.all(list.map(async f => {
       const buf = await f.arrayBuffer()
       let parsed = null
@@ -89,11 +98,13 @@ function SyncPanel({ session, onSynced }) {
   return <section className="panel">
     <div className="section-head"><h2>Đồng bộ file JSON v2</h2>{files.length > 0 && <button className="button subtle" onClick={() => setFiles([])}>Bỏ tất cả</button>}</div>
     <p className="muted">Chọn một hoặc nhiều file đã chạy validate.py. Mỗi file được kiểm tra riêng; hash tính trên chính bytes của file, không định dạng lại. Sync vẫn duyệt từng file.</p>
-    <div className="file-row">
+    <div className={`file-row drop-zone${dragging ? ' over' : ''}`}
+      onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)}
+      onDrop={e => { e.preventDefault(); setDragging(false); pick(e) }}>
       <span className="button secondary file-button">Chọn file JSON<input type="file" accept=".json,application/json" multiple onChange={pick} /></span>
-      <span className="muted">{files.length ? `${files.length} file trong hàng chờ` : 'Chưa chọn file'}</span>
+      <span className="muted">{files.length ? `${files.length} file trong hàng chờ · kéo thả thêm file vào đây` : 'hoặc kéo thả một hay nhiều file .json vào đây'}</span>
     </div>
-    {files.map(f => <SyncItem key={f.id} item={f} session={session} onSynced={onSynced} onRemove={() => remove(f.id)} onView={setViewing} />)}
+    {files.map(f => <SyncItem key={f.id} item={f} session={session} onSynced={onSynced} onNext={onNext} onRemove={() => remove(f.id)} onView={setViewing} />)}
     {viewing && <PreviewOverlay data={viewing} onClose={() => setViewing(null)} />}
   </section>
 }
@@ -111,7 +122,7 @@ function PreviewOverlay({ data, onClose }) {
   </div>
 }
 
-function SyncItem({ item, session, onSynced, onRemove, onView }) {
+function SyncItem({ item, session, onSynced, onNext, onRemove, onView }) {
   const { file, b64 } = item
   const [preview, setPreview] = useState(null)
   const [hashConfirm, setHashConfirm] = useState('')
@@ -147,12 +158,13 @@ function SyncItem({ item, session, onSynced, onRemove, onView }) {
   const state = result?.success ? ['ok', 'Đã sync'] : busy && !preview ? ['', 'Đang kiểm tra…'] : error && !preview ? ['bad', 'Lỗi'] : !preview ? ['', ''] : !preview.valid ? ['bad', 'Không đạt validator'] : preview.blockers?.length ? ['bad', 'Chưa thể sync'] : ['warn', 'Chờ duyệt']
   const rec = preview?.record
 
-  return <details className="sync-item" open={!result?.success}>
+  return <details className="sync-item" open>
     <summary>
       <b>{rec ? (rec.ticker ? `${rec.ticker} R${rec.revision}` : `Screening ${rec.universe} R${rec.revision}`) : file.name}</b>
       <span className="muted">{file.name} · {file.size.toLocaleString('vi-VN')} bytes</span>
       {state[1] && <span className={`pill ${state[0]}`}>{state[1]}</span>}
     </summary>
+    <FlowSteps at={result?.success ? 3 : preview?.valid && !preview.blockers?.length ? 2 : 1} failed={Boolean(preview && (!preview.valid || preview.blockers?.length)) || Boolean(error && !preview)} />
     <div className="file-row">
       {local && <button className="button secondary" onClick={() => onView(local)}>Xem như người đọc</button>}
       {!result?.success && <button className="button subtle" onClick={onRemove}>Bỏ khỏi hàng chờ</button>}
@@ -183,7 +195,8 @@ function SyncItem({ item, session, onSynced, onRemove, onView }) {
     {error && <div className="error">{error}</div>}
     {result?.success && <div className="panel success-panel"><div className="success-title">SYNCED & VERIFIED</div>
       <dl className="result-grid"><dt>record_id</dt><dd>{result.record?.record_id}</dd><dt>SHA-256 đọc lại</dt><dd>{result.read_back_sha256}</dd></dl>
-      <p className="muted">Bản ghi đã vào thư viện nhưng chưa công khai. Xuất bản ở tab Xuất bản.</p></div>}
+      <p className="muted">Bản ghi đã vào thư viện nhưng chưa công khai.</p>
+      {onNext && <button className="button primary" onClick={() => onNext(rec?.ticker || '')}>Bước tiếp: xuất bản {rec?.ticker ? `${rec.ticker} R${rec.revision}` : 'bản này'} →</button>}</div>}
   </details>
 }
 
@@ -314,16 +327,49 @@ function Admin() {
 }
 
 const ADMIN_TABS = [
-  { id: 'tong-quan', label: 'Việc cần làm' },
-  { id: 'co-phieu', label: 'Tổng quan cổ phiếu' },
-  { id: 'nhap', label: 'Nhập dữ liệu' },
-  { id: 'xuat-ban', label: 'Xuất bản' },
-  { id: 'khoi-chuyen-de', label: 'Khối & chuyên đề' },
-  { id: 'bai-doc', label: 'Bài đọc' },
-  { id: 'thuat-ngu', label: 'Thuật ngữ' },
-  { id: 'gia', label: 'Giá thị trường' },
-  ...(ACCOUNTS_ENABLED ? [{ id: 'nguoi-doc', label: 'Người đọc' }] : [])
+  { id: 'tong-quan', label: 'Việc cần làm', group: 'Hằng ngày', icon: 'M5 12l4 4L19 6' },
+  { id: 'co-phieu', label: 'Tổng quan cổ phiếu', group: 'Hằng ngày', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
+  { id: 'nhap', label: 'Nhập dữ liệu', group: 'Quy trình xuất bản', step: 1, icon: 'M12 4v11M7 10l5 5 5-5M5 20h14' },
+  { id: 'xuat-ban', label: 'Xuất bản', group: 'Quy trình xuất bản', step: 2, icon: 'M4 12l16-8-6 16-2-7-8-1z' },
+  { id: 'khoi-chuyen-de', label: 'Khối & chuyên đề', group: 'Quy trình xuất bản', step: 3, icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+  { id: 'bai-doc', label: 'Bài đọc', group: 'Quy trình xuất bản', step: 4, icon: 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h7z' },
+  { id: 'thuat-ngu', label: 'Thuật ngữ', group: 'Tham chiếu', icon: 'M6 4h12v16H6zM9 8h6M9 12h6M9 16h3' },
+  { id: 'gia', label: 'Giá thị trường', group: 'Tham chiếu', icon: 'M3 17l6-6 4 4 8-8M15 7h6v6' },
+  ...(ACCOUNTS_ENABLED ? [{ id: 'nguoi-doc', label: 'Người đọc', group: 'Tham chiếu', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' }] : [])
 ]
+const ADMIN_GROUPS = [...new Set(ADMIN_TABS.map(t => t.group))]
+
+// Bảng lệnh Ctrl/⌘ K của admin: gõ tên mục để nhảy tới, hoặc gõ mã để lọc tab Xuất bản theo mã đó.
+function AdminPalette({ open, onClose, tickers, go, setFilter }) {
+  const [q, setQ] = useState('')
+  const [i, setI] = useState(0)
+  useEffect(() => { if (open) { setQ(''); setI(0) } }, [open])
+  if (!open) return null
+  const n = q.trim().toLowerCase()
+  const fold = v => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase()
+  const items = [
+    ...ADMIN_TABS.filter(t => !n || fold(t.label).includes(fold(n))).map(t => ({ key: `t-${t.id}`, label: t.label, hint: t.group, run: () => go(t.id) })),
+    ...tickers.filter(t => n && t.toLowerCase().startsWith(n)).flatMap(t => [
+      { key: `x-${t}`, label: `${t} · Xuất bản`, hint: 'lọc theo mã', run: () => { setFilter(t); go('xuat-ban') } },
+      { key: `k-${t}`, label: `${t} · Khối & chuyên đề`, hint: 'lọc theo mã', run: () => { setFilter(t); go('khoi-chuyen-de') } }])
+  ].slice(0, 12)
+  const pick = it => { if (it) { it.run(); onClose() } }
+  return <div className="admin-palette-wrap" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+    <div className="admin-palette" role="dialog" aria-modal="true" aria-label="Bảng lệnh">
+      <input autoFocus value={q} placeholder="Gõ tên mục hoặc mã cổ phiếu…" onChange={e => { setQ(e.target.value); setI(0) }}
+        onKeyDown={e => {
+          if (e.key === 'Escape') onClose()
+          else if (e.key === 'ArrowDown') { e.preventDefault(); setI(x => Math.min(items.length - 1, x + 1)) }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setI(x => Math.max(0, x - 1)) }
+          else if (e.key === 'Enter') pick(items[i])
+        }} />
+      <ul>{items.map((it, k) => <li key={it.key} className={k === i ? 'on' : undefined} onMouseEnter={() => setI(k)} onClick={() => pick(it)}><b>{it.label}</b><span>{it.hint}</span></li>)}
+        {!items.length && <li className="empty">Không có mục nào khớp.</li>}</ul>
+      <div className="admin-palette-foot"><kbd>↑</kbd><kbd>↓</kbd> chọn · <kbd>Enter</kbd> mở · <kbd>Esc</kbd> đóng</div>
+    </div>
+  </div>
+}
+
 const tabFromHash = () => { const h = window.location.hash.slice(1); return ADMIN_TABS.some(t => t.id === h) ? h : 'tong-quan' }
 
 // Admin chia theo việc: mỗi tab một trang, địa chỉ #tab để quay lại đúng chỗ. Hộp việc cần làm luôn là tab đầu.
@@ -336,6 +382,16 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     return () => window.removeEventListener('hashchange', on)
   }, [])
   const go = id => { if (window.location.hash.slice(1) !== id) window.location.hash = id; else setTab(id) }
+  const [palette, setPalette] = useState(false)
+  useEffect(() => {
+    const on = e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(p => !p) } }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [])
+  const tickers = [...new Set((lists.pub?.records || []).map(r => r.ticker).filter(Boolean))].sort()
+  const current = ADMIN_TABS.find(t => t.id === tab)
+  // Trên điện thoại thanh mục là dải cuộn ngang: kéo mục đang mở vào tầm nhìn.
+  useEffect(() => { document.querySelector('.admin-side a.active')?.scrollIntoView?.({ block: 'nearest', inline: 'center' }) }, [tab])
   const pendingCount = id => {
     if (!lists.pub) return 0
     const groups = { 'xuat-ban': ['publish', 'verify', 'stale'], 'khoi-chuyen-de': ['manifest', 'note-review', 'note-publish', 'integrate'] }[id]
@@ -350,14 +406,25 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
         <button className="button subtle" onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
       </div>
     </header>
-    <nav className="admin-tabs" role="tablist">{ADMIN_TABS.map(t => <a key={t.id} href={`#${t.id}`} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''}>
-      {t.label}{pendingCount(t.id) > 0 && <span className="count">{pendingCount(t.id)}</span>}</a>)}</nav>
+    <div className="admin-layout">
+    <nav className="admin-side" aria-label="Mục quản trị">
+      <button type="button" className="admin-find" onClick={() => setPalette(true)}><span>Tìm mục hoặc mã</span><kbd>⌘K</kbd></button>
+      {ADMIN_GROUPS.map(g => <div key={g} className="admin-side-group">
+        <div className="admin-side-title">{g}</div>
+        {ADMIN_TABS.filter(t => t.group === g).map(t => <a key={t.id} href={`#${t.id}`} className={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg>
+          <span>{t.step ? <small className="admin-step">{t.step}</small> : null}{t.label}</span>
+          {pendingCount(t.id) > 0 && <span className="count">{pendingCount(t.id)}</span>}</a>)}
+      </div>)}
+    </nav>
+    <div className="admin-content">
+    <h2 className="admin-content-title">{current?.label}{current?.step ? <span className="muted"> · bước {current.step} của quy trình xuất bản</span> : null}</h2>
     {tab === 'tong-quan' && <>
       <div className="notice">Sync không tự xuất bản. Sau khi sync, bản ghi là bất biến; muốn sửa phải tạo revision mới có parent_id.</div>
       <TodoPanel lists={lists} onFilter={t => { setFilter(t); go('xuat-ban') }} />
     </>}
     {tab === 'co-phieu' && <AdminOverview session={session} lists={lists} onOpen={t => { setFilter(t); go('xuat-ban') }} />}
-    {tab === 'nhap' && <SyncPanel session={session} onSynced={() => setRefreshKey(k => k + 1)} />}
+    {tab === 'nhap' && <SyncPanel session={session} onSynced={() => setRefreshKey(k => k + 1)} onNext={t => { setFilter(t); go('xuat-ban') }} />}
     {(tab === 'xuat-ban' || tab === 'khoi-chuyen-de') && <div className="filter-bar">
       <label htmlFor="admin-filter">Lọc theo mã</label>
       <input id="admin-filter" type="search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Ví dụ: FPT" />
@@ -370,6 +437,9 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab === 'bai-doc' && <NarrativesAdminPanel session={session} />}
     {tab === 'gia' && <PricesAdminPanel session={session} />}
     {ACCOUNTS_ENABLED && tab === 'nguoi-doc' && <ReadersAdminPanel session={session} />}
+    </div>
+    </div>
+    <AdminPalette open={palette} onClose={() => setPalette(false)} tickers={tickers} go={go} setFilter={setFilter} />
     <footer>InvStock Tracker · Admin</footer>
   </main>
 }
