@@ -1044,3 +1044,26 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 @media (max-width:640px){.rl-vrail-cmp{margin-left:0}}
 @media print{.rl-vrail{display:none!important}}
 .nv-refcheck code{font-family:var(--font-ui);font-size:var(--fs-xs);color:var(--text-2)}
+
+/* ---------- Đợt B: Mới trên thư viện, nhãn bài đọc trên thẻ, điểm trên dải phiên bản ---------- */
+.rl-new{margin:22px 0 6px}
+.rl-new-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;margin-bottom:10px}
+.rl-new-head h2{font-size:var(--fs-lg);font-weight:700}
+.rl-new-count{font-size:var(--fs-sm);color:var(--amber);font-weight:600}
+.rl-new-head .rl-push{margin-left:auto}
+.rl-new-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rl-new-list li a{display:flex;flex-direction:column;gap:4px;height:100%;padding:11px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--text);transition:border-color .15s}
+.rl-new-list li a:hover{border-color:var(--accent)}
+.rl-new-list li.fresh a{border-left:3px solid var(--brand,#e8a325)}
+.rl-new-top{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm)}
+.rl-new-ticker{font-weight:800;letter-spacing:.02em}
+.rl-new-star{color:var(--brand,#e8a325)}
+.rl-new-top time{margin-left:auto;font-size:var(--fs-xs);color:var(--muted)}
+.rl-new-title{font-weight:600;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rl-new-sub{font-size:var(--fs-xs);color:var(--muted)}
+@media (max-width:960px){.rl-new-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.rl-new-list{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:16px;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}.rl-new-list::-webkit-scrollbar{display:none}.rl-new-list li{flex:0 0 78%;scroll-snap-align:start}.rl-new-list.more{display:grid;grid-template-columns:1fr;margin:0;padding:0}}
+.rl-card-narr{display:flex;align-items:center;gap:8px;margin:2px 0 0;font-size:var(--fs-xs);color:var(--muted);min-width:0}
+.rl-card-narr em{font-style:normal;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rl-vrail li a em{font-style:normal;font-size:var(--fs-xs);font-weight:700;font-variant-numeric:tabular-nums;color:var(--text);padding-left:6px;border-left:1px solid var(--line-2)}
+.rl-vrail li.on a em{color:#fff;border-left-color:#ffffff60}
