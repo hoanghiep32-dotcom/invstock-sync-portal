@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Term } from './glossary.jsx'
 
 // Trình hiển thị Research Narrative: Markdown an toàn (không dùng HTML thô), viết riêng cho văn xuôi dài.
@@ -29,14 +29,66 @@ export function narrativeSections(text) {
   return out
 }
 
+// Tham chiếu số liệu trong bài đọc (đợt C):
+//   [chữ hiển thị]{m: Tên chỉ tiêu @ Kỳ}            ví dụ [16 triệu tấn]{m: Công suất thép thô @ 2025}
+//   [chữ hiển thị]{m: module/Tên chỉ tiêu @ Kỳ}      khi hai module có chỉ tiêu trùng tên và kỳ
+//   [chữ hiển thị]{s: S7}                            dẫn thẳng tới một nguồn trong Full Research
+// Người đọc thấy chữ như bình thường, rê chuột hoặc chạm để xem giá trị, kỳ, phân loại và nguồn.
+// Trình xem Markdown khác chỉ thấy [chữ] kèm phần {…}, không mất nội dung.
+export const NarrativeRefs = createContext(null)
+const REF_SRC = '\\[([^\\]]+)\\]\\{\\s*([ms])\\s*:\\s*([^}]+?)\\s*\\}'
+export function parseRefSpec(kind, spec) {
+  if (kind === 's') return { kind, ids: spec.split(/[,;\s]+/).filter(Boolean) }
+  const at = spec.lastIndexOf('@')
+  let name = at >= 0 ? spec.slice(0, at) : spec
+  const period = at >= 0 ? spec.slice(at + 1).trim() : ''
+  let module = ''
+  const slash = /^([a-z_]+)\/(.*)$/.exec(name.trim())
+  if (slash) { module = slash[1]; name = slash[2] }
+  return { kind, module, name: name.trim(), period }
+}
+// Liệt kê mọi tham chiếu trong bài (dùng cho bước kiểm tra trước khi xuất bản).
+export function narrativeRefs(text) {
+  const out = [], re = new RegExp(REF_SRC, 'g')
+  let m
+  const plain = String(text || '').replace(/```[\s\S]*?```/g, '')
+  while ((m = re.exec(plain))) out.push({ label: m[1], raw: m[0], ...parseRefSpec(m[2], m[3]) })
+  return out
+}
+
+function RefSpan({ label, kind, spec, k }) {
+  const ctx = useContext(NarrativeRefs)
+  const [open, setOpen] = useState(false)
+  const box = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const off = e => { if (box.current && !box.current.contains(e.target)) setOpen(false) }
+    const esc = e => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', off); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', off); document.removeEventListener('keydown', esc) }
+  }, [open])
+  const text = inline(label, `${k}-l`)
+  if (!ctx) return <>{text}</>
+  const ref = parseRefSpec(kind, spec)
+  const hit = ctx.resolve(ref)
+  if (!hit) return <span className="nv-ref missing" title={ctx.missingTitle}>{text}</span>
+  return <span ref={box} className={`nv-ref nv-ref-${kind}${open ? ' open' : ''}`} tabIndex={0} role="button" aria-expanded={open}
+    onClick={e => { if (e.target.closest('a')) return; setOpen(o => !o) }}
+    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => !o) } }}>
+    {text}<span className="nv-ref-pop" role="tooltip">{ctx.render(hit, ref)}</span>
+  </span>
+}
+
 function inline(text, key = 0) {
   const out = []
-  const re = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`|\[[^\]]+\]\((https?:\/\/[^)\s]+)\))/g
+  const re = /(\[[^\]]+\]\{\s*[ms]\s*:[^}]+\}|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`|\[[^\]]+\]\((https?:\/\/[^)\s]+)\))/g
   let last = 0, m, i = 0
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(<Term key={`${key}-t${i++}`}>{text.slice(last, m.index)}</Term>)
     const t = m[0]
-    if (t.startsWith('**')) out.push(<strong key={`${key}-${i++}`}>{inline(t.slice(2, -2), `${key}-b${i}`)}</strong>)
+    const r = t.startsWith('[') && t.endsWith('}') ? new RegExp(`^${REF_SRC}$`).exec(t) : null
+    if (r) out.push(<RefSpan key={`${key}-${i++}`} k={`${key}-${i}`} label={r[1]} kind={r[2]} spec={r[3]} />)
+    else if (t.startsWith('**')) out.push(<strong key={`${key}-${i++}`}>{inline(t.slice(2, -2), `${key}-b${i}`)}</strong>)
     else if (t.startsWith('`')) out.push(<code key={`${key}-${i++}`}>{t.slice(1, -1)}</code>)
     else if (t.startsWith('[')) out.push(<a key={`${key}-${i++}`} href={m[2]} target="_blank" rel="noopener noreferrer">{t.slice(1, t.indexOf(']'))}</a>)
     else out.push(<em key={`${key}-${i++}`}>{t.slice(1, -1)}</em>)

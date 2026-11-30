@@ -5,7 +5,7 @@ import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { GlossaryProvider, GlossaryScope, GlossaryPage, Term, useGlossaryTerms } from './glossary.jsx'
 import { ICB, icbOf, icbName, icbChildren } from './icb.js'
 import { AccountButton, queuePrefsSync, useAccount, PREFS_EVENT } from './account.jsx'
-import { NarrativeBody, narrativeSections } from './narrative.jsx'
+import { NarrativeBody, narrativeSections, NarrativeRefs, narrativeRefs } from './narrative.jsx'
 import { parseNarrative } from '../supabase/functions/_shared/narrative.js'
 
 // Thư viện công khai v2 – giao diện đọc.
@@ -1039,17 +1039,26 @@ function useReadingProgress(path, title, ready) {
   return progress
 }
 
+// Mục đang đọc = tiêu đề cuối cùng đã đi qua mép trên (dưới thanh trên). Tính theo vị trí cuộn nên đúng cả khi nhảy xa
+// (bấm mục lục, mở đường dẫn có #mục), không chỉ khi tiêu đề lướt qua một dải quan sát.
 function useScrollSpy(ids, ready) {
   const [active, setActive] = useState(ids[0])
   useEffect(() => {
     if (!ready) return
-    const els = ids.map(id => document.getElementById(id)).filter(Boolean)
-    const observer = new IntersectionObserver(entries => {
-      const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
-      if (visible[0]) setActive(visible[0].target.id)
-    }, { rootMargin: '-120px 0px -65% 0px' })
-    els.forEach(el => observer.observe(el))
-    return () => observer.disconnect()
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const els = ids.map(id => document.getElementById(id)).filter(Boolean)
+      if (!els.length) return
+      const line = 140
+      let cur = els[0].id
+      for (const el of els) { if (el.getBoundingClientRect().top - line <= 0) cur = el.id; else break }
+      setActive(cur)
+    }
+    const on = () => { if (!frame) frame = requestAnimationFrame(update) }
+    update()
+    window.addEventListener('scroll', on, { passive: true }); window.addEventListener('resize', on)
+    return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on); if (frame) cancelAnimationFrame(frame) }
   }, [ids.join('|'), ready]) // eslint-disable-line react-hooks/exhaustive-deps
   return ids.includes(active) ? active : ids[0]
 }
@@ -2038,6 +2047,21 @@ function ResearchPage({ ticker, exchange, tab }) {
 /* ---------- Research Narrative: bài đọc dài, hiển thị trước số liệu ---------- */
 
 // Một dòng kết luận ở đầu bài đọc: người đọc biết ngay kết luận, rồi đọc để hiểu vì sao.
+// Dải phiên bản ngay trên bài đọc: R1 → R2 …, bấm một mốc để đọc bản đó, hoặc so sánh hai bản gần nhất.
+function VersionRail({ item, items, currentId, readingId }) {
+  const list = (items || []).filter(i => i.role !== 'withdrawn').sort((a, b) => a.revision - b.revision)
+  if (list.length < 2) return null
+  const last2 = list.slice(-2)
+  return <nav className="rl-vrail" aria-label="Các phiên bản">
+    <span className="rl-vrail-label">Phiên bản</span>
+    <ol>{list.map(i => <li key={i.record_id} className={[i.record_id === readingId ? 'on' : '', i.record_id === currentId ? 'cur' : ''].join(' ').trim() || undefined}>
+      <a href={i.record_id === currentId ? profileHref(item) : recordHref(item, i.record_id)} aria-current={i.record_id === readingId ? 'true' : undefined}
+        title={`R${i.revision} · dữ liệu đến ${dateText(i.cutoff)}${i.record_id === currentId ? ' · bản hiện hành' : ''}`}>
+        <b>R{i.revision}</b><small>{dateText(i.cutoff)}</small></a></li>)}</ol>
+    <a className="rl-vrail-cmp" href={withParam(profileHref(item, 'phien-ban'), 'so-sanh', `${last2[0].revision}-${last2[1].revision}`)}>So sánh R{last2[0].revision} ↔ R{last2[1].revision} →</a>
+  </nav>
+}
+
 function DecisionStrip({ item, data }) {
   return <div className="rl-nv-strip" role="note" aria-label="Kết luận của bản hiện hành">
     <span className="rl-nv-strip-label">Kết luận R{data.revision}</span>
@@ -2064,8 +2088,140 @@ function NarrativeMeta({ n, parsed, revision }) {
 }
 
 // compact: trang đã có tiêu đề bài ở đầu trang (trang chuyên đề), không lặp lại tiêu đề.
-function NarrativeArticle({ n, parsed, revision, kicker, warn, compact = false, children }) {
-  return <article className="rl-nv" lang="vi">
+/* ---------- Tham chiếu số liệu trong bài đọc (đợt C) ---------- */
+
+const normRef = v => String(v ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim()
+
+// Đọc số đầu tiên trong chữ hiển thị theo kiểu Việt Nam ("34.491" = 34491; "12,7" = 12.7).
+function labelNumber(label) {
+  const m = /-?\d[\d.,]*/.exec(String(label).replace(/\u2212/g, '-'))
+  if (!m) return null
+  let t = m[0].replace(/[.,]$/, '')
+  if (/,\d+$/.test(t)) t = t.replace(/\./g, '').replace(',', '.')
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
+  const v = Number(t)
+  return Number.isFinite(v) ? v : null
+}
+// Số trong bài có khớp giá trị dữ liệu không, cho phép làm tròn và đổi đơn vị nghìn/triệu/tỷ, phần trăm.
+function labelMatches(label, m) {
+  const a = labelNumber(label), v = m?.value
+  if (a === null || !isNum(v) || v === 0) return null
+  const cands = [v, v * 100, v / 1000, v * 1000, v / 1e6, v * 1e6, Math.abs(v)]
+  return cands.some(c => Math.abs(a - c) <= Math.max(Math.abs(c) * 0.006, 0.051))
+}
+
+function buildRefIndex(payload) {
+  const idx = new Map()
+  for (const [mod, body] of Object.entries(payload?.modules || {})) {
+    for (const m of body?.metrics || []) {
+      const key = `${normRef(m.name)}@${normRef(m.period)}`
+      if (!idx.has(key)) idx.set(key, [])
+      idx.get(key).push({ module: mod, m })
+    }
+  }
+  return idx
+}
+
+// Ngữ cảnh cho thẻ số liệu: tra chỉ tiêu theo tên và kỳ trong bản Full Research mà bài đọc gắn vào.
+function useNarrativeRefContext({ payload, revision, asOf, href, extraSources }) {
+  return useMemo(() => {
+    if (!payload && !extraSources?.length) return null
+    const idx = buildRefIndex(payload)
+    const sources = Object.fromEntries([...(payload?.sources || []), ...(extraSources || [])].map(x => [x.id, x]))
+    const resolve = ref => {
+      if (ref.kind === 's') { const list = ref.ids.map(id => sources[id]).filter(Boolean); return list.length ? { sources: list } : null }
+      const hits = idx.get(`${normRef(ref.name)}@${normRef(ref.period)}`) || []
+      const pick = ref.module ? hits.filter(h => h.module === ref.module) : hits
+      return pick.length === 1 ? pick[0] : null
+    }
+    const srcList = ids => (ids || []).map(id => sources[id] || { id }).map(x => <li key={x.id}><b>{x.id}</b> {x.locator && /^https?:/.test(x.locator) ? <a href={x.locator} target="_blank" rel="noopener noreferrer">{x.title || x.locator}</a> : (x.title || '')}{x.published_on ? <span className="rl-muted"> · {dateText(x.published_on)}</span> : null}</li>)
+    const render = hit => {
+      if (hit.sources) return <><span className="nv-ref-kicker">Nguồn trong R{revision ?? '?'}</span><ul className="nv-ref-src">{srcList(hit.sources.map(x => x.id))}</ul></>
+      const { m, module } = hit
+      const val = formatMetric(m), unit = unitLabel(m.unit)
+      return <>
+        <span className="nv-ref-kicker">{MODULES[module] || module} · R{revision ?? '?'}</span>
+        <span className="nv-ref-name">{m.name}</span>
+        <span className="nv-ref-val">{val ?? '—'}{val && unit ? <small> {unit}</small> : null}</span>
+        <span className="nv-ref-meta">Kỳ {m.period || '—'} · {CLASSIFICATION[m.classification] || m.classification || '—'} · {m.verification === 'VERIFIED' ? 'đã xác minh' : 'chưa xác minh'}</span>
+        {m.method && <span className="nv-ref-method">{m.method}</span>}
+        {m.source_ids?.length > 0 && <ul className="nv-ref-src">{srcList(m.source_ids)}</ul>}
+        {href && <a className="nv-ref-more" href={href}>Xem trong Dữ liệu & định giá →</a>}
+      </>
+    }
+    return { resolve, render, missingTitle: `Chưa tìm thấy chỉ tiêu này trong R${revision ?? '?'}${asOf ? ` (dữ liệu đến ${dateText(asOf)})` : ''}` }
+  }, [payload, revision, asOf, href, extraSources])
+}
+
+// Kiểm tra tham chiếu trước khi xuất bản: khớp, không tìm thấy, hoặc số trong bài khác dữ liệu.
+function RefCheck({ text, payload }) {
+  const rows = useMemo(() => {
+    const idx = buildRefIndex(payload), src = new Set((payload?.sources || []).map(x => x.id))
+    return narrativeRefs(text).map(r => {
+      if (r.kind === 's') { const miss = r.ids.filter(id => !src.has(id)); return { ...r, status: miss.length ? 'missing' : 'ok', note: miss.length ? `Không có nguồn ${miss.join(', ')}` : '' } }
+      const hits = (idx.get(`${normRef(r.name)}@${normRef(r.period)}`) || []).filter(h => !r.module || h.module === r.module)
+      if (!hits.length) return { ...r, status: 'missing', note: 'Không tìm thấy tên chỉ tiêu và kỳ này' }
+      if (hits.length > 1) return { ...r, status: 'missing', note: `Trùng ở ${hits.map(h => h.module).join(', ')}: thêm module/ trước tên` }
+      const ok = labelMatches(r.label, hits[0].m)
+      return { ...r, status: ok === false ? 'diff' : 'ok', note: ok === false ? `Dữ liệu: ${formatMetric(hits[0].m)} ${unitLabel(hits[0].m.unit)}`.trim() : '' }
+    })
+  }, [text, payload])
+  if (!rows.length) return <div className="nv-refcheck"><b>Tham chiếu số liệu:</b> bài chưa có tham chiếu nào. Cú pháp: <code>[16 triệu tấn]{'{'}m: Tên chỉ tiêu @ Kỳ{'}'}</code>.</div>
+  if (!payload) return <div className="nv-refcheck"><b>Tham chiếu số liệu:</b> {rows.length} chỗ. Chưa tải được bản Full Research đích nên chưa kiểm tra được.</div>
+  const bad = rows.filter(r => r.status !== 'ok')
+  return <details className="nv-refcheck" open={bad.length > 0}>
+    <summary><b>Tham chiếu số liệu:</b> {rows.length} chỗ · {rows.length - bad.length} khớp{bad.length ? ` · ${bad.length} cần xem` : ''}</summary>
+    <table className="rl-table"><tbody>{rows.map((r, i) => <tr key={i} className={`nv-rc-${r.status}`}>
+      <td>{r.status === 'ok' ? '✓' : r.status === 'diff' ? '≠' : '✗'}</td><td>{r.label}</td>
+      <td><code>{r.kind === 's' ? r.ids.join(', ') : `${r.module ? r.module + '/' : ''}${r.name} @ ${r.period}`}</code></td><td>{r.note}</td></tr>)}</tbody></table>
+  </details>
+}
+
+// Bôi đen một đoạn trong bài đọc để sao chép kèm nguồn (tiêu đề, revision, đường dẫn tới mục), tiện dán vào ChatGPT hay ghi chú.
+function QuoteCopy({ articleRef, cite }) {
+  const [pos, setPos] = useState(null)
+  const [done, setDone] = useState(false)
+  useEffect(() => {
+    const check = () => {
+      const sel = window.getSelection?.()
+      const art = articleRef.current
+      if (!sel || sel.isCollapsed || !art || sel.rangeCount === 0) { setPos(null); return }
+      const range = sel.getRangeAt(0)
+      const body = art.querySelector('.rl-nv-body')
+      if (!body || !body.contains(range.commonAncestorContainer) || sel.toString().trim().length < 12) { setPos(null); return }
+      const r = range.getBoundingClientRect()
+      setPos({ x: Math.min(Math.max(r.left + r.width / 2, 90), window.innerWidth - 90), y: r.top })
+      setDone(false)
+    }
+    const later = () => setTimeout(check, 0)
+    document.addEventListener('mouseup', later); document.addEventListener('keyup', later); document.addEventListener('touchend', later)
+    window.addEventListener('scroll', check, { passive: true })
+    return () => { document.removeEventListener('mouseup', later); document.removeEventListener('keyup', later); document.removeEventListener('touchend', later); window.removeEventListener('scroll', check) }
+  }, [articleRef])
+  if (!pos) return null
+  const copy = async () => {
+    const sel = window.getSelection()
+    const text = sel.toString().replace(/\s+/g, ' ').trim()
+    // Mục gần nhất phía trên đoạn được chọn, để đường dẫn mở đúng chỗ.
+    let anchor = ''
+    const node = sel.anchorNode?.nodeType === 1 ? sel.anchorNode : sel.anchorNode?.parentElement
+    const heads = [...(articleRef.current?.querySelectorAll('.rl-nv-body [id]') || [])]
+    for (const h of heads) if (node && (h.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) anchor = h.id
+    const url = window.location.origin + window.location.pathname + window.location.search + (anchor ? `#${anchor}` : '')
+    const out = `“${text}”\n— ${cite}. InvStock. ${url}`
+    try { await navigator.clipboard.writeText(out) } catch { /* trình duyệt chặn clipboard: để người dùng tự sao chép */ }
+    setDone(true)
+    setTimeout(() => setPos(null), 1200)
+  }
+  return <button type="button" className="rl-quote-copy" style={{ left: pos.x, top: Math.max(pos.y - 44, 8) }}
+    onMouseDown={e => e.preventDefault()} onClick={copy}>{done ? 'Đã sao chép ✓' : 'Sao chép trích dẫn'}</button>
+}
+
+function NarrativeArticle({ n, parsed, revision, kicker, warn, compact = false, refs = null, cite, children }) {
+  const artRef = useRef(null)
+  const citeText = cite || [n.title, revision ? `R${revision}` : null].filter(Boolean).join(' · ')
+  return <NarrativeRefs.Provider value={refs}><article className="rl-nv" lang="vi" ref={artRef}>
+    <QuoteCopy articleRef={artRef} cite={citeText} />
     <header className="rl-nv-head">
       <div className="rl-nv-kicker">{kicker}</div>
       {!compact && <h2 className="rl-nv-title">{n.title}</h2>}
@@ -2076,7 +2232,7 @@ function NarrativeArticle({ n, parsed, revision, kicker, warn, compact = false, 
     </header>
     <NarrativeBody text={parsed?.body || ''} />
     {children}
-  </article>
+  </article></NarrativeRefs.Provider>
 }
 
 function NarrativeView({ item, data, meta, narr, parsed, sections, active, history, noteNarrs, notes }) {
@@ -2084,13 +2240,17 @@ function NarrativeView({ item, data, meta, narr, parsed, sections, active, histo
   const target = (history?.items || []).find(i => i.record_id === meta.record_id)
   const revision = meta.record_id === data.record_id ? data.revision : target?.revision
   const older = meta.record_id !== data.record_id
+  // Thẻ số liệu tra trong bản mà bài đọc gắn vào; nếu bài viết cho bản cũ thì tải bản đó.
+  const targetRec = useApi(older && meta.record_id ? { action: 'record', id: meta.record_id } : null, [older, meta.record_id])
+  const refs = useNarrativeRefContext({ payload: older ? targetRec.data?.payload : data.payload, revision, asOf: older ? targetRec.data?.cutoff : data.cutoff, href: profileHref(item, 'du-lieu') })
   return <>
     <DecisionStrip item={item} data={data} />
+    <VersionRail item={item} items={history?.items} currentId={data.record_id} readingId={meta.record_id} />
     {narr.loading && <Skeleton rows={6} />}
     {narr.error && <Empty tone="error">Chưa tải được bài đọc ({narr.error}). <a href={profileHref(item, 'du-lieu')}>Mở Dữ liệu & định giá</a>.</Empty>}
     {n && parsed && <div className="rl-layout rl-nv-layout">
       <SectionNav sections={sections} active={active} />
-      <NarrativeArticle n={n} parsed={parsed} revision={revision} kicker={`Bài đọc · ${data.company || item.ticker}`}
+      <NarrativeArticle n={n} parsed={parsed} revision={revision} refs={refs} cite={`${n.title}, ${item.ticker} R${revision ?? '?'}`} kicker={`Bài đọc · ${data.company || item.ticker}`}
         warn={older && <div className="rl-nv-warn">Bài đọc này viết cho R{revision ?? '?'}. Bản hiện hành là R{data.revision}; kết luận ở dòng trên theo R{data.revision}. Số liệu trong bài có thể đã thay đổi.</div>}>
         <NarrativeNext item={item} noteNarrs={noteNarrs} notes={notes} />
       </NarrativeArticle>
@@ -2239,6 +2399,9 @@ function NotePage({ ticker, exchange, id }) {
   const narr = useApi(nm ? { _fn: 'narr', action: 'get', id: nm.narrative_id } : null, [nm?.narrative_id])
   const parsed = useMemo(() => narr.data?.body_md ? parseNarrative(narr.data.body_md) : null, [narr.data])
   const narrSections = useMemo(() => parsed ? narrativeSections(parsed.body) : [], [parsed])
+  // Bài đọc chuyên đề tra số liệu trong bản Full Research làm nền của chuyên đề.
+  const baseRec = useApi(parsed && n?.base_record_id ? { action: 'record', id: n.base_record_id } : null, [Boolean(parsed), n?.base_record_id])
+  const noteRefs = useNarrativeRefContext({ payload: baseRec.data?.payload, revision: baseRec.data?.revision, asOf: baseRec.data?.cutoff, extraSources: p.sources })
   const [view, setView] = useState(() => window.location.hash === '#du-lieu' ? 'data' : 'doc')
   const showDoc = Boolean(nm) && view === 'doc'
   const active = useScrollSpy(narrSections.map(s => s.id), showDoc && Boolean(parsed))
@@ -2271,7 +2434,7 @@ function NotePage({ ticker, exchange, id }) {
           {showDoc && narr.error && <Empty tone="error">Chưa tải được bài đọc ({narr.error}).</Empty>}
           {showDoc && narr.data && parsed && <div className="rl-layout rl-nv-layout">
             <SectionNav sections={narrSections} active={active} />
-            <NarrativeArticle n={narr.data} parsed={parsed} revision={null} kicker={`Bài đọc chuyên đề · ${ticker}`} compact>
+            <NarrativeArticle n={narr.data} parsed={parsed} revision={null} refs={noteRefs} cite={`${narr.data?.title || ''}, chuyên đề ${ticker}`} kicker={`Bài đọc chuyên đề · ${ticker}`} compact>
               <div className="rl-nv-next"><button type="button" className="rl-nv-more" onClick={() => switchView('data')}>Xem dữ liệu chuyên đề: câu hỏi nghiên cứu, bằng chứng, rủi ro và nguồn →</button></div>
             </NarrativeArticle>
           </div>}
@@ -3119,12 +3282,18 @@ export function NarrativePreview({ md, meta }) {
   const n = { title: parsed.title || '(chưa có tiêu đề)', subtitle: parsed.subtitle, cutoff: parsed.cutoff, edited_on: parsed.edited_on,
     published_at: null, version: meta?.version || 1, target_type: meta?.target_type || parsed.target?.type || 'record',
     target_id: meta?.target_id || parsed.target?.id, target_sha256: meta?.target_sha256 || parsed.target?.sha256 || '', visibility: meta?.visibility }
+  // Tham chiếu số liệu chỉ tra được khi bài gắn với một bản Full Research đã công khai.
+  const recId = n.target_type === 'record' ? n.target_id : parsed.base?.record_id
+  const rec = useApi(recId ? { action: 'record', id: recId } : null, [recId])
+  const revision = meta?.revision ?? rec.data?.revision ?? parsed.revision_mentioned
+  const refs = useNarrativeRefContext({ payload: rec.data?.payload, revision, asOf: rec.data?.cutoff })
   return <GlossaryProvider><div className="rl rl-reader rl-preview">
     <main className="rl-main">
       <span className="rl-preview-flag">Bản xem trước · chưa xuất bản</span>
+      <RefCheck text={parsed.body} payload={rec.loading ? undefined : rec.data?.payload} />
       <div className="rl-layout rl-nv-layout">
         <SectionNav sections={sections} active={sections[0]?.id} />
-        <NarrativeArticle n={n} parsed={parsed} revision={meta?.revision ?? parsed.revision_mentioned} kicker="Bài đọc · xem trước" />
+        <NarrativeArticle n={n} parsed={parsed} revision={revision} refs={refs} kicker="Bài đọc · xem trước" />
       </div>
     </main>
   </div></GlossaryProvider>
