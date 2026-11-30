@@ -4,7 +4,7 @@
 import { readFile } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SITE, esc, clip, price, pct, dateVi, api, originOf, firstText, DECISION_VI, GATE_VI } from './_seo.js'
+import { SITE, esc, clip, price, pct, dateVi, api, fnGet, originOf, firstText, DECISION_VI, GATE_VI } from './_seo.js'
 
 let shell = null
 // Khung trang: đọc dist/index.html đi kèm hàm (vercel.json includeFiles). Không gọi lại qua HTTP vì
@@ -83,6 +83,26 @@ ${sections.length ? `<p>Các phần: ${esc(sections.join(', '))}.</p>` : ''}<p><
     return { ...base, desc: items.length ? clip(`${items.length} báo cáo phân tích đầy đủ: ${items.map(i => i.ticker).join(', ')}. ${base.desc}`) : base.desc, body: `<h1>Thư viện nghiên cứu</h1><ul>${links}</ul>` }
   }
 
+  if (parts[0] === 'bai-viet') {
+    // Bài viết (lib-articles): trang bài có tiêu đề, mô tả, ảnh chia sẻ; danh sách có liên kết tới từng bài.
+    if (parts[1] && !['chuyen-muc', 'the', 'tim'].includes(parts[1])) {
+      const r = await fnGet('lib-articles', { action: 'get', slug: parts[1].toLowerCase() })
+      const a = r?.article
+      if (!a) return { ...base, title: `Bài viết · ${SITE}`, robots: 'noindex, follow' } // có thể là bài chỉ dành cho thành viên: vẫn trả 200 để ứng dụng mở
+      const text = String(a.body_md || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#*_>|`]/g, '')
+      return { ...base, type: 'article', title: `${clip(a.title, 90)} · ${SITE}`, desc: clip(a.excerpt || text), image: a.cover_image,
+        body: `<article><p><a href="/bai-viet">Bài viết</a></p><h1>${esc(a.title)}</h1><p>${esc(dateVi(a.written_at))}</p><p>${esc(clip(text, 900))}</p></article>`,
+        ld: { '@type': 'Article', headline: clip(a.title, 110), datePublished: a.written_at || a.published_at, dateModified: a.updated_at, image: a.cover_image || undefined, inLanguage: 'vi',
+          author: a.author ? { '@type': 'Person', name: a.author } : undefined } }
+    }
+    const params = parts[1] === 'chuyen-muc' && parts[2] ? { action: 'list', limit: 50, cat: parts[2] } : parts[1] === 'the' && parts[2] ? { action: 'list', limit: 50, tag: parts[2] } : { action: 'list', limit: 50 }
+    const r = await fnGet('lib-articles', params)
+    const list = r?.articles || []
+    return { ...base, title: `Bài viết kinh tế, tài chính · ${SITE}`, desc: 'Bài viết về kinh tế, tài chính cá nhân, bảo hiểm và bài học từ các nền kinh tế, viết đơn giản và dễ hiểu.',
+      robots: parts[1] === 'tim' ? 'noindex, follow' : base.robots,
+      body: `<h1>Bài viết</h1><ul>${list.map(a => `<li><a href="/bai-viet/${esc(a.slug)}">${esc(a.title)}</a> · ${esc(dateVi(a.written_at))}</li>`).join('')}</ul>` }
+  }
+
   if (parts[0] === 'thuat-ngu') {
     const g = await api({ action: 'glossary' }, 600000)
     const terms = g?.terms || []
@@ -116,7 +136,7 @@ export default async function handler(req, res) {
     <meta property="og:site_name" content="${SITE}" /><meta property="og:locale" content="vi_VN" />
     <meta property="og:type" content="${m.type}" /><meta property="og:title" content="${esc(m.title)}" />
     <meta property="og:description" content="${esc(m.desc)}" /><meta property="og:url" content="${esc(canonical)}" />
-    <meta name="twitter:card" content="summary" />${ld}`
+    ${m.image ? `<meta property="og:image" content="${esc(m.image)}" /><meta name="twitter:card" content="summary_large_image" />` : '<meta name="twitter:card" content="summary" />'}${ld}`
   const out = html.replace(/\s*<meta (name="description"|property="og:[a-z_]+")[^>]*>/g, '').replace(/<title>[\s\S]*?<\/title>/, head)
     .replace('<div id="root"></div>', `<div id="root"><div style="max-width:860px;margin:0 auto;padding:24px;font-family:system-ui,sans-serif;line-height:1.6">${m.body || ''}</div></div>`)
   res.setHeader('Content-Type', 'text/html; charset=utf-8')

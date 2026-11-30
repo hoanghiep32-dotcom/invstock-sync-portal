@@ -1,0 +1,278 @@
+// Bài viết (/bai-viet): trang tạp chí cho bài viết chuyển từ WordPress hoặc viết mới.
+// Bố cục lấy cảm hứng từ site cũ của tác giả (kinhtetaichinh.vn): dải chuyên mục tối, thẻ bài ảnh trái, nhãn chuyên mục,
+// cột bên chuyên mục và thẻ, đầu trang bài có dải màu. Màu, chữ, sáng/tối dùng chung token của Library.
+//   /bai-viet                     trang chủ bài viết
+//   /bai-viet/chuyen-muc/<slug>   một chuyên mục
+//   /bai-viet/the/<tên thẻ>       một thẻ
+//   /bai-viet/tim?q=…             tìm trong bài viết
+//   /bai-viet/<slug>              một bài
+import React, { useEffect, useMemo, useState } from 'react'
+import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
+import { NarrativeBody, narrativeSections } from './narrative.jsx'
+import './articles.css'
+
+const API = `${SUPABASE_URL}/functions/v1/lib-articles`
+const PAGE = 12
+
+const cache = new Map()
+async function artApi(params) {
+  const key = JSON.stringify(params)
+  const hit = cache.get(key)
+  if (hit && Date.now() - hit.at < 120000) return hit.data
+  const url = new URL(API)
+  Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '') url.searchParams.set(k, v) })
+  const { data: { session } } = await supabase.auth.getSession()
+  const headers = { apikey: SUPABASE_KEY }
+  if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`
+  const res = await fetch(url, { headers })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || !data.success) { const e = new Error(data.error || `HTTP ${res.status}`); e.status = res.status; throw e }
+  cache.set(key, { data, at: Date.now() })
+  return data
+}
+
+function useArt(params, deps) {
+  const [s, set] = useState({ data: null, loading: Boolean(params), error: '' })
+  useEffect(() => {
+    if (!params) { set({ data: null, loading: false, error: '' }); return }
+    let on = true
+    set(x => ({ data: x.data, loading: true, error: '' }))
+    artApi(params).then(d => on && set({ data: d, loading: false, error: '' }))
+      .catch(e => on && set({ data: null, loading: false, error: e.status === 404 ? 'not_found' : e.message }))
+    return () => { on = false }
+  }, deps) // eslint-disable-line react-hooks/exhaustive-deps
+  return s
+}
+
+export const articleHref = slug => `/bai-viet/${slug}`
+const catHref = slug => `/bai-viet/chuyen-muc/${slug}`
+const tagHref = tag => `/bai-viet/the/${encodeURIComponent(tag)}`
+const dateVi = v => v ? new Date(v).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
+
+function useCategories() {
+  const r = useArt({ action: 'categories' }, [])
+  const byslug = useMemo(() => Object.fromEntries((r.data?.categories || []).map(c => [c.slug, c])), [r.data])
+  return { ...r, byslug, categories: r.data?.categories || [], tags: r.data?.tags || [] }
+}
+
+function CatLabel({ slug, cats, small = false }) {
+  const c = cats[slug]
+  return <a className={`ar-label${small ? ' small' : ''}`} href={catHref(slug)} style={c?.color ? { '--lab': c.color } : undefined}>{c?.name || slug}</a>
+}
+
+function Cover({ a, className = '' }) {
+  return a.cover_image
+    ? <img className={`ar-cover ${className}`} src={a.cover_image} alt={a.cover_alt || ''} loading="lazy" decoding="async" />
+    : <div className={`ar-cover ar-cover-empty ${className}`} aria-hidden="true"><span>{(a.title || '?').slice(0, 1)}</span></div>
+}
+
+function Meta({ a }) {
+  return <div className="ar-meta">
+    {a.written_at && <time dateTime={a.written_at}>{dateVi(a.written_at)}</time>}
+    {a.reading_minutes ? <span>{a.reading_minutes} phút đọc</span> : null}
+    {a.visibility === 'members' && <span className="ar-members">Thành viên</span>}
+  </div>
+}
+
+// Thẻ bài nằm ngang: ảnh trái, nhãn chuyên mục, tiêu đề, trích đoạn, ngày, "Đọc tiếp".
+function RowCard({ a, cats }) {
+  return <article className="ar-row">
+    <a href={articleHref(a.slug)} className="ar-row-img" tabIndex={-1} aria-hidden="true"><Cover a={a} /></a>
+    <div className="ar-row-body">
+      <div className="ar-labels">{(a.categories || []).slice(0, 2).map(c => <CatLabel key={c} slug={c} cats={cats} small />)}</div>
+      <h3><a href={articleHref(a.slug)}>{a.title}</a></h3>
+      {a.excerpt && <p className="ar-excerpt">{a.excerpt}</p>}
+      <div className="ar-row-foot"><Meta a={a} /><a className="ar-more" href={articleHref(a.slug)}>Đọc tiếp →</a></div>
+    </div>
+  </article>
+}
+
+function TileCard({ a, cats, big = false }) {
+  return <article className={`ar-tile${big ? ' big' : ''}`}>
+    <a href={articleHref(a.slug)} className="ar-tile-img" tabIndex={-1} aria-hidden="true"><Cover a={a} /></a>
+    <div className="ar-tile-body">
+      <div className="ar-labels">{(a.categories || []).slice(0, 1).map(c => <CatLabel key={c} slug={c} cats={cats} small />)}</div>
+      <h3><a href={articleHref(a.slug)}>{a.title}</a></h3>
+      {big && a.excerpt && <p className="ar-excerpt">{a.excerpt}</p>}
+      <Meta a={a} />
+    </div>
+  </article>
+}
+
+function Sidebar({ cat, active }) {
+  const [q, setQ] = useState('')
+  return <aside className="ar-side">
+    <form className="ar-widget ar-search" role="search" onSubmit={e => { e.preventDefault(); if (q.trim()) { window.history.pushState(null, '', `/bai-viet/tim?q=${encodeURIComponent(q.trim())}`); window.dispatchEvent(new Event('rl:navigate')) } }}>
+      <h4>Tìm bài viết</h4>
+      <div><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Ví dụ: lãi suất" aria-label="Tìm bài viết" /><button type="submit">Tìm</button></div>
+    </form>
+    <section className="ar-widget">
+      <h4>Chuyên mục</h4>
+      {cat.loading && !cat.categories.length ? <p className="rl-muted">Đang tải…</p> : <ul className="ar-catlist">
+        {cat.categories.filter(c => c.count > 0).map(c => <li key={c.slug} className={active === c.slug ? 'active' : ''}>
+          <a href={catHref(c.slug)}><span className="ar-dot" style={c.color ? { background: c.color } : undefined} />{c.name}</a><span>{c.count}</span></li>)}
+      </ul>}
+    </section>
+    {cat.tags.length > 0 && <section className="ar-widget">
+      <h4>Thẻ</h4>
+      <div className="ar-tags">{cat.tags.slice(0, 30).map(t => <a key={t.tag} href={tagHref(t.tag)}>#{t.tag}</a>)}</div>
+    </section>}
+  </aside>
+}
+
+// Dải chuyên mục tối ngay dưới thanh trên cùng (giống menu chính của site cũ).
+function CatBar({ cat, active }) {
+  return <nav className="ar-catbar" aria-label="Chuyên mục bài viết">
+    <div className="ar-catbar-inner">
+      <a href="/bai-viet" className={!active ? 'active' : ''}>Tất cả bài viết</a>
+      {cat.categories.filter(c => c.count > 0 && !c.parent_slug).map(c => <a key={c.slug} href={catHref(c.slug)} className={active === c.slug ? 'active' : ''}>{c.name}</a>)}
+    </div>
+  </nav>
+}
+
+function Pager({ total, offset, onPage }) {
+  const pages = Math.ceil(total / PAGE)
+  if (pages <= 1) return null
+  const cur = Math.floor(offset / PAGE)
+  return <nav className="ar-pager" aria-label="Trang">
+    {Array.from({ length: pages }, (_, i) => <button key={i} type="button" className={i === cur ? 'active' : ''} aria-current={i === cur ? 'page' : undefined} onClick={() => onPage(i * PAGE)}>{i + 1}</button>)}
+  </nav>
+}
+
+function Shell({ TopBar, Footer, children, cat, active, header }) {
+  return <div className="rl ar">
+    <TopBar />
+    <CatBar cat={cat} active={active} />
+    {header}
+    <main className="ar-main">{children}</main>
+    <Footer />
+  </div>
+}
+
+// skip: bỏ qua N bài đầu (trang chủ đã hiện chúng ở khối nổi bật).
+function Listing({ params, cats, title, empty, skip = 0 }) {
+  const [offset, setOffset] = useState(0)
+  const r = useArt({ action: 'list', limit: PAGE, offset: offset + skip, ...params }, [JSON.stringify(params), offset, skip])
+  const list = r.data?.articles || []
+  return <section>
+    {title}
+    {r.loading && !list.length && <div className="rl-skeleton"><div /><div /><div /></div>}
+    {r.error && <div className="rl-empty bad">Không tải được bài viết ({r.error}).</div>}
+    {!r.loading && !r.error && !list.length && <div className="rl-empty">{empty}</div>}
+    <div className="ar-rows">{list.map(a => <RowCard key={a.slug} a={a} cats={cats} />)}</div>
+    <Pager total={Math.max((r.data?.total || 0) - skip, 0)} offset={offset} onPage={o => { setOffset(o); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+  </section>
+}
+
+function ArticlesHome({ cat }) {
+  const top = useArt({ action: 'list', limit: 5 }, [])
+  const lead = top.data?.articles || []
+  const [hero, ...side] = lead
+  return <>
+    {hero && <section className="ar-hero">
+      <TileCard a={hero} cats={cat.byslug} big />
+      <div className="ar-hero-side">{side.slice(0, 4).map(a => <TileCard key={a.slug} a={a} cats={cat.byslug} />)}</div>
+    </section>}
+    {!top.loading && !lead.length && !top.error && <div className="rl-empty">Chưa có bài viết nào được xuất bản.</div>}
+    {top.data && <div className="ar-grid">
+      <Listing params={{}} skip={Math.min(lead.length, 5)} cats={cat.byslug} title={<h2 className="ar-h2">Bài mới</h2>} empty="Chưa có thêm bài viết." />
+      <Sidebar cat={cat} />
+    </div>}
+    <Explore cat={cat} />
+  </>
+}
+
+// Khám phá chuyên mục: mỗi chuyên mục chính một ô màu, số bài và mô tả ngắn.
+function Explore({ cat }) {
+  const top = cat.categories.filter(c => !c.parent_slug && c.count > 0)
+  if (top.length < 2) return null
+  const kids = slug => cat.categories.filter(c => c.parent_slug === slug && c.count > 0)
+  return <section className="ar-explore">
+    <h2 className="ar-h2">Khám phá chuyên mục</h2>
+    <div className="ar-explore-grid">{top.map(c => <a key={c.slug} href={catHref(c.slug)} className="ar-topic" style={c.color ? { '--lab': c.color } : undefined}>
+      <span className="ar-topic-count">{c.count} bài</span>
+      <b>{c.name}</b>
+      {c.description && <span className="ar-topic-desc">{c.description}</span>}
+      {kids(c.slug).length > 0 && <span className="ar-topic-kids">{kids(c.slug).map(k => k.name).join(' · ')}</span>}
+    </a>)}</div>
+  </section>
+}
+
+function ArticlePage({ slug, cat }) {
+  const r = useArt({ action: 'get', slug }, [slug])
+  const a = r.data?.article
+  const sections = useMemo(() => a ? narrativeSections(a.body_md) : [], [a])
+  useEffect(() => { if (a) document.title = `${a.title} · Bài viết · InvStock Tracker` }, [a])
+  if (r.loading) return <div className="ar-article"><div className="rl-skeleton"><div /><div /><div /></div></div>
+  if (r.error === 'not_found') return <div className="rl-empty">Không tìm thấy bài viết này, hoặc bài chỉ dành cho thành viên. <a href="/bai-viet">Về trang Bài viết</a></div>
+  if (r.error) return <div className="rl-empty bad">Không tải được bài viết ({r.error}).</div>
+  return <ArticleView a={a} related={r.data.related} cats={cat.byslug} sections={sections} />
+}
+
+// Dùng chung cho người đọc và xem trước trong admin.
+export function ArticleView({ a, related = [], cats = {}, sections = [], preview = false }) {
+  const [copied, setCopied] = useState(false)
+  const copy = () => { navigator.clipboard?.writeText(window.location.origin + articleHref(a.slug)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600) }) }
+  // Ảnh đại diện đã hiện ở đầu bài thì bỏ ảnh trùng ở dòng đầu thân bài.
+  const body = useMemo(() => {
+    if (!a.cover_image) return a.body_md
+    const first = a.body_md.trimStart().split('\n')[0]
+    return first.includes(a.cover_image) ? a.body_md.trimStart().split('\n').slice(1).join('\n') : a.body_md
+  }, [a])
+  // Trích đoạn tự lấy từ đoạn đầu thì không nhắc lại ở đầu bài.
+  const plainStart = body.replace(/[*_`]/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 400)
+  const leadInBody = Boolean(a.excerpt) && plainStart.startsWith(a.excerpt.replace(/…$/, '').trim().slice(0, 120))
+  return <>
+    <header className="ar-pagehead">
+      <div className="ar-pagehead-inner">
+        <nav className="ar-crumbs"><a href="/">Thư viện</a><span>›</span><a href="/bai-viet">Bài viết</a>
+          {(a.categories || [])[0] && <><span>›</span><a href={catHref(a.categories[0])}>{cats[a.categories[0]]?.name || a.categories[0]}</a></>}</nav>
+        <div className="ar-labels">{(a.categories || []).map(c => <CatLabel key={c} slug={c} cats={cats} />)}</div>
+        <h1>{a.title}</h1>
+        {a.excerpt && !leadInBody && <p className="ar-lead">{a.excerpt}</p>}
+        <div className="ar-byline">{a.author && <b>{a.author}</b>}<Meta a={a} />{a.words ? <span className="rl-muted">{a.words.toLocaleString('vi-VN')} chữ</span> : null}</div>
+      </div>
+    </header>
+    <div className={`ar-article${sections.length >= 3 ? ' with-toc' : ''}`}>
+      {sections.length >= 3 && <nav className="ar-toc" aria-label="Mục lục"><b>Trong bài</b>{sections.map(s => <a key={s.id} href={`#${s.id}`} className={`l${s.level}`}>{s.title}</a>)}</nav>}
+      <article className="ar-body">
+        {a.cover_image && <figure className="ar-hero-img"><img src={a.cover_image} alt={a.cover_alt || ''} />{a.cover_alt && <figcaption>{a.cover_alt}</figcaption>}</figure>}
+        <NarrativeBody text={body} />
+        {(a.tags?.length > 0 || a.tickers?.length > 0) && <div className="ar-foot-tags">
+          {a.tickers?.map(t => <a key={t} className="ar-ticker" href={`/co-phieu/${t}`}>{t}</a>)}
+          {a.tags?.map(t => <a key={t} href={tagHref(t)}>#{t}</a>)}
+        </div>}
+        <div className="ar-share">
+          {!preview && <button type="button" onClick={copy}>{copied ? 'Đã sao chép link' : 'Sao chép link bài'}</button>}
+          {!preview && <button type="button" onClick={() => window.print()}>In / lưu PDF</button>}
+          {a.original_url && <span className="rl-muted">Đăng lần đầu tại {new URL(a.original_url).hostname}{a.written_at ? `, ${dateVi(a.written_at)}` : ''}</span>}
+        </div>
+      </article>
+    </div>
+    {related.length > 0 && <section className="ar-related">
+      <h2 className="ar-h2">Bài liên quan</h2>
+      <div className="ar-related-grid">{related.slice(0, 3).map(r => <TileCard key={r.slug} a={r} cats={cats} />)}</div>
+    </section>}
+  </>
+}
+
+export default function ArticlesRoute({ path, search, TopBar, Footer }) {
+  const cat = useCategories()
+  const [kind, arg] = path[1] === 'chuyen-muc' ? ['cat', path[2]] : path[1] === 'the' ? ['tag', path[2] ? decodeURIComponent(path[2]) : ''] : path[1] === 'tim' ? ['search', ''] : path[1] ? ['post', path[1]] : ['home', '']
+  useEffect(() => { if (kind !== 'post') document.title = 'Bài viết · InvStock Tracker' }, [kind])
+  const q = new URLSearchParams(search).get('q') || ''
+  if (kind === 'post') return <Shell TopBar={TopBar} Footer={Footer} cat={cat}><ArticlePage slug={arg.toLowerCase()} cat={cat} /></Shell>
+  const c = kind === 'cat' ? cat.byslug[arg] : null
+  const head = kind === 'home' ? null : <header className="ar-pagehead slim"><div className="ar-pagehead-inner">
+    <nav className="ar-crumbs"><a href="/">Thư viện</a><span>›</span><a href="/bai-viet">Bài viết</a></nav>
+    <h1>{kind === 'cat' ? (c?.name || arg) : kind === 'tag' ? `#${arg}` : `Tìm: “${q}”`}</h1>
+    {c?.description && <p className="ar-lead">{c.description}</p>}
+  </div></header>
+  const content = kind === 'home' ? <ArticlesHome cat={cat} />
+    : <div className="ar-grid">
+      <Listing params={kind === 'cat' ? { cat: arg } : kind === 'tag' ? { tag: arg } : { q }} cats={cat.byslug}
+        empty={kind === 'search' ? 'Không có bài nào khớp.' : 'Chưa có bài viết trong mục này.'} />
+      <Sidebar cat={cat} active={kind === 'cat' ? arg : ''} />
+    </div>
+  return <Shell TopBar={TopBar} Footer={Footer} cat={cat} active={kind === 'cat' ? arg : ''} header={head}>{content}</Shell>
+}
