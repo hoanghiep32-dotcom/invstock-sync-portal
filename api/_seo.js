@@ -17,12 +17,15 @@ export const DECISION_VI = { WATCH: 'Theo dõi', ACCUMULATE: 'Tích lũy', HOLD:
 export const GATE_VI = { PASS: 'Đạt', CAUTION: 'Thận trọng', RESTRICTED: 'Hạn chế', BLOCKED: 'Chặn' }
 
 const cache = new Map()
-export async function api(params, ttl = 120000) {
-  const key = JSON.stringify(params)
+export const api = (params, ttl = 120000) => fnGet('public-research-library', params, ttl)
+
+// GET một Edge Function công khai (không kèm token người dùng, nên chỉ thấy nội dung công khai).
+export async function fnGet(fn, params, ttl = 120000) {
+  const key = fn + JSON.stringify(params)
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < ttl) return hit.data
   if (!SB_URL) return null
-  const url = new URL(`${SB_URL}/functions/v1/public-research-library`)
+  const url = new URL(`${SB_URL}/functions/v1/${fn}`)
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v))
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000)
