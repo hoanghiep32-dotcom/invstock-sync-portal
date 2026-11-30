@@ -81,16 +81,18 @@ function RefSpan({ label, kind, spec, k }) {
 
 function inline(text, key = 0) {
   const out = []
-  const re = /(\[[^\]]+\]\{\s*[ms]\s*:[^}]+\}|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`|\[[^\]]+\]\((https?:\/\/[^)\s]+)\))/g
+  const re = /(\[[^\]]+\]\{\s*[ms]\s*:[^}]+\}|!\[[^\]]*\]\(((?:https?:\/\/|blob:)[^)\s]+)(?:\s+"[^"]*")?\)|\[!\[[^\]]*\]\(((?:https?:\/\/|blob:)[^)\s]+)\)\]\([^)\s]+\)|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`|\[[^\]]+\]\(((?:https?:\/\/|\/)[^)\s]*)\))/g
   let last = 0, m, i = 0
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(<Term key={`${key}-t${i++}`}>{text.slice(last, m.index)}</Term>)
     const t = m[0]
     const r = t.startsWith('[') && t.endsWith('}') ? new RegExp(`^${REF_SRC}$`).exec(t) : null
     if (r) out.push(<RefSpan key={`${key}-${i++}`} k={`${key}-${i}`} label={r[1]} kind={r[2]} spec={r[3]} />)
+    else if (m[2] || m[3]) out.push(<img key={`${key}-${i++}`} className="rl-nv-inline-img" src={m[2] || m[3]} alt={/!\[([^\]]*)\]/.exec(t)[1]} loading="lazy" />)
     else if (t.startsWith('**')) out.push(<strong key={`${key}-${i++}`}>{inline(t.slice(2, -2), `${key}-b${i}`)}</strong>)
     else if (t.startsWith('`')) out.push(<code key={`${key}-${i++}`}>{t.slice(1, -1)}</code>)
-    else if (t.startsWith('[')) out.push(<a key={`${key}-${i++}`} href={m[2]} target="_blank" rel="noopener noreferrer">{t.slice(1, t.indexOf(']'))}</a>)
+    else if (t.startsWith('[')) out.push(m[4].startsWith('/') ? <a key={`${key}-${i++}`} href={m[4]}>{t.slice(1, t.indexOf(']'))}</a>
+      : <a key={`${key}-${i++}`} href={m[4]} target="_blank" rel="noopener noreferrer">{t.slice(1, t.indexOf(']'))}</a>)
     else out.push(<em key={`${key}-${i++}`}>{t.slice(1, -1)}</em>)
     last = m.index + t.length
   }
@@ -98,9 +100,12 @@ function inline(text, key = 0) {
   return out
 }
 
+// Một dòng chỉ có link YouTube (bài viết chuyển từ WordPress) hiện thành video nhúng.
+const YT_LINE = /^\[[^\]]*\]\(https:\/\/(?:www\.)?(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/)([\w-]{11})[^)\s]*\)$/
+const IMG_LINE = /^(?:!\[([^\]]*)\]\(((?:https?:\/\/|blob:)[^)\s]+)(?:\s+"([^"]*)")?\)|\[!\[([^\]]*)\]\(((?:https?:\/\/|blob:)[^)\s]+)\)\]\([^)\s]+\))$/
 const LIST = /^(\s*)([-*+]|\d+[.)])\s+/
 const isCaption = l => /^\s*\*[^*].*\*\s*$/.test(l) || /^\s*_[^_].*_\s*$/.test(l)
-const isBlockStart = l => /^(#{1,6}\s|```|>|\s*\||\s*([-*+]|\d+[.)])\s|-{3,}\s*$|\*{3,}\s*$)/.test(l)
+const isBlockStart = l => /^(#{1,6}\s|```|>|!\[|\[!\[|\s*\||\s*([-*+]|\d+[.)])\s|-{3,}\s*$|\*{3,}\s*$)/.test(l)
 
 function parseBlocks(text) {
   const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n')
@@ -120,6 +125,17 @@ function parseBlocks(text) {
       blocks.push({ t: 'code', body: body.join('\n'), caption: cap[0] }); continue
     }
     if (/^(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { blocks.push({ t: 'hr' }); i++; continue }
+    // Ảnh đứng riêng một dòng (bài viết): ![mô tả](https://…) hoặc [![mô tả](ảnh)](link); dòng in nghiêng ngay sau là chú thích.
+    const yt = YT_LINE.exec(line.trim())
+    if (yt) { blocks.push({ t: 'video', id: yt[1] }); i++; continue }
+    const im = IMG_LINE.exec(line.trim())
+    if (im) {
+      let j = i + 1
+      while (j < lines.length && !lines[j].trim()) j++
+      let caption
+      if (isCaption(lines[j] || '')) { caption = lines[j].trim().slice(1, -1); i = j + 1 } else i++
+      blocks.push({ t: 'img', alt: im[1] || im[4] || '', src: im[2] || im[5], title: im[3], caption }); continue
+    }
     const h = /^(#{1,6})\s+(.*)$/.exec(line)
     if (h) { blocks.push({ t: 'h', level: h[1].length, text: h[2].trim() }); i++; continue }
     if (/^\s*\|.*\|\s*$/.test(line)) {
@@ -194,6 +210,13 @@ function renderBlock(b, key, ids) {
   if (b.t === 'quote') return <blockquote key={key}>{b.paras.map((p, k) => <p key={k}>{inline(p, `${key}-${k}`)}</p>)}</blockquote>
   if (b.t === 'list') return renderList(b, key)
   if (b.t === 'note') return <p key={key} className="rl-nv-note">{inline(b.text, key)}</p>
+  if (b.t === 'video') return <figure key={key} className="rl-nv-figure rl-nv-video">
+    <iframe src={`https://www.youtube-nocookie.com/embed/${b.id}`} title="Video YouTube" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+  </figure>
+  if (b.t === 'img') return <figure key={key} className="rl-nv-figure rl-nv-image">
+    <img src={b.src} alt={b.alt} loading="lazy" decoding="async" />
+    {(b.caption || b.title) && <figcaption>{inline(b.caption || b.title, key)}</figcaption>}
+  </figure>
   return <p key={key}>{inline(b.text, key)}</p>
 }
 

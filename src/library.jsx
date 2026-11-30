@@ -7,6 +7,7 @@ import { ICB, icbOf, icbName, icbChildren } from './icb.js'
 import { AccountButton, queuePrefsSync, useAccount, PREFS_EVENT } from './account.jsx'
 import { NarrativeBody, narrativeSections, NarrativeRefs, narrativeRefs } from './narrative.jsx'
 import { parseNarrative } from '../supabase/functions/_shared/narrative.js'
+import ArticlesRoute from './articles.jsx'
 
 // Thư viện công khai v2 – giao diện đọc.
 // Chỉ đọc bản đã xuất bản qua Edge Function public-research-library.
@@ -370,7 +371,7 @@ function TopBar({ children, progress }) {
         <span className="rl-brand-text"><strong>INVSTOCK TRACKER</strong><small>INVESTMENT RESEARCH</small></span>
       </a>
       <div className="rl-topbar-mid">{children}</div>
-      <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a><ThemeToggle /><AccountButton /></nav>
+      <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href="/bai-viet">Bài viết</a><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a><ThemeToggle /><AccountButton /></nav>
     </div>
     <TabStrip />
     {progress !== undefined && <div className="rl-progress" style={{ transform: `scaleX(${progress})` }} />}
@@ -3300,6 +3301,7 @@ function LibraryRoutes() {
   if (path[0] === 'screening' && path[1]) return <ScreeningPage key={loc} lineageKey={decodeURIComponent(path[1])} />
   if (path[0] === 'compare') return <ComparePage search={url.search} />
   if (path[0] === 'nganh') return <SectorPage key={url.pathname} code={path[1] && /^\d{2}(\d{2})?$/.test(path[1]) ? path[1] : ''} />
+  if (path[0] === 'bai-viet') return <ArticlesRoute key={url.pathname + url.search} path={path} search={url.search} TopBar={TopBar} Footer={Footer} />
   if (path[0] === 'thuat-ngu') return <GlossaryPage key={url.pathname} slug={path[1] ? decodeURIComponent(path[1]) : ''} TopBar={TopBar} Footer={Footer} />
   return <Home key={loc} />
 }
