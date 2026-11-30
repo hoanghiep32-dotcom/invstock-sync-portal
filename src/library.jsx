@@ -365,7 +365,7 @@ function TopBar({ children, progress }) {
   return <header className="rl-topbar">
     <div className="rl-topbar-inner">
       <a className="rl-brand" href="/" aria-label="Về thư viện">
-        <span className="rl-brand-mark">IS</span>
+        <img className="rl-brand-mark" src="/logo.svg" alt="" width="32" height="32" />
         <span className="rl-brand-text"><strong>INVSTOCK TRACKER</strong><small>INVESTMENT RESEARCH</small></span>
       </a>
       <div className="rl-topbar-mid">{children}</div>

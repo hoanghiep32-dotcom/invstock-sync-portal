@@ -42,7 +42,7 @@ body:has(.rl) #root{min-height:100vh}
 .rl-topbar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
 .rl-topbar-inner{max-width:1200px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:16px;min-height:56px}
 .rl-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text)!important;flex:none}
-.rl-brand-mark{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--accent);color:var(--surface);font-weight:800;font-size:var(--fs-sm)}
+.rl-brand-mark{width:32px;height:32px;border-radius:8px;display:block;flex:none}
 .rl-brand-text strong,.rl-brand-text small{display:block;line-height:1.15}
 .rl-brand-text strong{font-size:var(--fs-xs);letter-spacing:.14em}.rl-brand-text small{font-size:var(--fs-xs);letter-spacing:.2em;color:var(--muted);margin-top:2px}
 .rl-topbar-mid{flex:1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
@@ -646,7 +646,7 @@ a.rl-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow
 @media (prefers-color-scheme: dark){.rl{--line:#232c3a;--line-2:#2f3b4d}}
 .rl-topbar{background:color-mix(in srgb,var(--bg) 85%,transparent)}
 .rl-topbar-inner{min-height:52px;padding:8px 20px}
-.rl-brand-mark{border-radius:8px;width:28px;height:28px;font-size:var(--fs-xs)}
+.rl-brand-mark{width:28px;height:28px;border-radius:7px}
 
 /* Đầu bài: tiêu đề nhẹ hơn, dòng nhỏ không viết hoa màu nhấn */
 .rl-kicker{font-size:var(--fs-xs);font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
@@ -944,3 +944,15 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 .rl-diff-table thead th:first-child{width:24%}
 .rl-diff-table small{white-space:nowrap}
 .rl-history .rl-check{margin:0}
+
+/* ===== Căn đều hai bên cho văn bản đọc dài =====
+   Đoạn văn, gạch đầu dòng và trích dẫn trong bài đọc, chuyên đề, tóm tắt: lề phải thẳng hàng.
+   Không áp cho bảng, nhãn, tiêu đề, phụ lục nguồn (nhiều đường dẫn dài sẽ tạo khoảng trắng lớn). */
+.rl-prose p,.rl-bullets li,.rl-risk p,.rl-opinion p,.rl-criterion-detail p,.rl-md p,.rl-md li,.rl-md blockquote p,
+.rl-nv-body>p,.rl-nv-body li,.rl-nv-body blockquote p{text-align:justify;text-justify:inter-word;hyphens:auto;overflow-wrap:break-word}
+.rl-nv-appendix p,.rl-nv-appendix li,.rl-md li:has(a[href^="http"]),.rl-nv-body li:has(a[href^="http"]){text-align:left}
+/* Cột quá hẹp thì khoảng trắng giữa các từ bị giãn quá mức: quay về căn trái. */
+@media (max-width:380px){
+  .rl-prose p,.rl-bullets li,.rl-risk p,.rl-opinion p,.rl-criterion-detail p,.rl-md p,.rl-md li,.rl-md blockquote p,
+  .rl-nv-body>p,.rl-nv-body li,.rl-nv-body blockquote p{text-align:left}
+}
