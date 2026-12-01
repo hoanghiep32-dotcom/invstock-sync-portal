@@ -162,3 +162,8 @@
 .ar-stock h2{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:var(--fs-lg, 1.2rem)}
 .ar-stock h2 small{font-size:var(--fs-xs);font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 8px}
 .ar-stock>p{margin:0 0 14px}
+
+/* Nhãn chuyên mục ở đầu bài viết: khung bo tròn quanh từng nhãn. */
+.ar-pagehead .ar-labels{gap:8px;margin-bottom:12px}
+.ar-pagehead .ar-label{border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:999px;padding:3px 12px}
+.ar-pagehead .ar-label[style]{border-color:var(--lab)}
