@@ -404,7 +404,9 @@ function TopBar({ children, progress }) {
         <span className="rl-brand-text"><strong>InvStock</strong><em>Tracker</em></span>
       </a>
       <div className="rl-topbar-mid">{children}</div>
-      <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href={LIB}>Thư viện</a><a href="/bai-viet">Bài viết</a><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a><ThemeToggle /><AccountButton /></nav>
+      <nav className="rl-topbar-nav"><a href={LIB}>Stock Tracker</a><a href="/bai-viet">Bài viết</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a>
+        <button type="button" className="rl-find rl-icon-btn" onClick={openPalette} title="Tìm kiếm (Ctrl/⌘ K)" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></button>
+        <ThemeToggle /><AccountButton /></nav>
     </div>
     <TabStrip />
     {progress !== undefined && <div className="rl-progress" style={{ transform: `scaleX(${progress})` }} />}
@@ -1022,7 +1024,7 @@ function Landing() {
   const { data, loading, error } = useApi({ action: 'list' }, [])
   const feed = useFeed()
   const narrByRecord = useMemo(() => narrativeIndex(feed.items), [feed.items])
-  useEffect(() => { document.title = 'InvStock Tracker · Thư viện nghiên cứu cổ phiếu và bài viết' }, [])
+  useEffect(() => { document.title = 'InvStock Tracker · Stock Tracker và bài viết' }, [])
   useScrollMemory('home', !loading)
   const all = data?.research || []
   // Thứ tự: mã công bố hoặc cập nhật trong 7 ngày đứng đầu (mới nhất trước), các mã còn lại xáo ngẫu nhiên theo ngày.
@@ -1044,11 +1046,11 @@ function Landing() {
 
       <section className="rl-shelf" aria-labelledby="shelf-research">
         <div className="rl-shelf-head">
-          <h2 id="shelf-research"><span className="rl-shelf-no">1</span><a href={LIB}>Thư viện nghiên cứu<span className="rl-shelf-sub"> – Hiểu doanh nghiệp qua các câu hỏi lớn</span></a></h2>
+          <h2 id="shelf-research"><span className="rl-shelf-no">1</span><a href={LIB}>Stock Tracker<span className="rl-shelf-sub"> – Hiểu doanh nghiệp qua các câu hỏi lớn</span></a></h2>
           {!loading && !error && <span className="rl-shelf-meta">{all.length} doanh nghiệp{narrCount ? ` · ${narrCount} có bài đọc` : ''}</span>}
           <span className="rl-push rl-shelf-nav">
             {ordered.length > 1 && <><button type="button" onClick={() => step(-1)} aria-label="Thẻ trước">‹</button><button type="button" onClick={() => step(1)} aria-label="Thẻ sau">›</button></>}
-            <a className="rl-shelf-all" href={LIB}>Mở thư viện →</a>
+            <a className="rl-shelf-all" href={LIB}>Mở Stock Tracker →</a>
           </span>
         </div>
         {loading && <div className="rl-rail">{[0, 1, 2, 3].map(i => <div className="rl-mini rl-card-ghost" key={i}><Skeleton rows={3} /></div>)}</div>}
@@ -1080,7 +1082,7 @@ function LibraryHome() {
   const narrByRecord = useMemo(() => narrativeIndex(feed.items), [feed.items])
   const set = patch => setF(prev => ({ ...prev, ...patch }))
   useEffect(() => { writeQuery(f) }, [f])
-  useEffect(() => { document.title = 'Thư viện nghiên cứu · InvStock' }, [])
+  useEffect(() => { document.title = 'Stock Tracker · InvStock' }, [])
   useScrollMemory('thu-vien', !loading)
   useEffect(() => {
     const onKey = e => {
@@ -1123,7 +1125,7 @@ function LibraryHome() {
     <main className="rl-main">
       <section className="rl-intro">
         <div className="rl-intro-head">
-          <h1>Thư viện nghiên cứu</h1>
+          <h1>Stock Tracker</h1>
           {!loading && !error && <span className="rl-intro-meta">{all.length} Full Research · {screenings.length} Screening{lastUpdate ? ` · cập nhật ${dateText(lastUpdate)}` : ''}</span>}
         </div>
         <div className="rl-search">
@@ -1144,6 +1146,7 @@ function LibraryHome() {
         <button role="tab" aria-selected={f.tab === 'screening'} className={f.tab === 'screening' ? 'active' : ''} onClick={() => set({ tab: 'screening' })}>
           Screening <span>{screenings.length}</span>
         </button>
+        <a className="rl-tabs-link" href="/nganh">Ngành <span aria-hidden="true">→</span></a>
       </div>
 
       {f.tab === 'research' && <>
@@ -1213,7 +1216,7 @@ function SectorPage({ code }) {
   return <div className="rl">
     <TopBar />
     <main className="rl-main">
-      <nav className="rl-crumbs"><a href={LIB}>Thư viện</a><span>›</span>{code ? <><a href="/nganh">Ngành</a>{node?.parent && <><span>›</span><a href={sectorHref(node.parent)}>{icbName(node.parent)}</a></>}</> : <span>Ngành</span>}</nav>
+      <nav className="rl-crumbs"><a href={LIB}>Stock Tracker</a><span>›</span>{code ? <><a href="/nganh">Ngành</a>{node?.parent && <><span>›</span><a href={sectorHref(node.parent)}>{icbName(node.parent)}</a></>}</> : <span>Ngành</span>}</nav>
       {!code && <>
         <section className="rl-intro"><div className="rl-intro-head"><h1>Ngành</h1><span className="rl-intro-meta">Phân ngành theo chuẩn ICB</span></div></section>
         {loading && <Skeleton rows={4} />}
@@ -1352,13 +1355,15 @@ const applyTheme = t => {
   if (t === 'light' || t === 'dark') root.dataset.theme = t
   else delete root.dataset.theme
 }
+// Sáng/tối: biểu tượng mặt trời khi đang sáng, mặt trăng khi đang tối; bấm để đổi. Chưa chọn thì theo máy.
+const systemDark = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
 function ThemeToggle() {
-  const [theme, setTheme] = useState(() => { const t = storage.get(THEME_KEY, 'auto'); return THEMES.some(x => x.id === t) ? t : 'auto' })
-  useEffect(() => { applyTheme(theme); storage.set(THEME_KEY, theme) }, [theme])
-  const i = THEMES.findIndex(x => x.id === theme)
-  const cur = THEMES[i], next = THEMES[(i + 1) % THEMES.length]
-  return <button type="button" className="rl-theme" onClick={() => setTheme(next.id)}
-    title={`Giao diện: ${cur.label}. Bấm để chuyển sang ${next.label}`} aria-label={`Giao diện ${cur.label}, chuyển sang ${next.label}`}>
+  const [theme, setTheme] = useState(() => { const t = storage.get(THEME_KEY, 'auto'); return t === 'light' || t === 'dark' ? t : (systemDark() ? 'dark' : 'light') })
+  const chosen = useRef(storage.get(THEME_KEY, 'auto') !== 'auto')
+  useEffect(() => { if (chosen.current) { applyTheme(theme); storage.set(THEME_KEY, theme) } else applyTheme('auto') }, [theme])
+  const cur = THEMES.find(x => x.id === theme), next = theme === 'dark' ? 'light' : 'dark'
+  return <button type="button" className="rl-theme rl-icon-btn" onClick={() => { chosen.current = true; setTheme(next) }}
+    title={`Giao diện ${cur.label.toLowerCase()}. Bấm để chuyển sang giao diện ${next === 'dark' ? 'tối' : 'sáng'}`} aria-label={`Giao diện ${cur.label.toLowerCase()}, chuyển sang ${next === 'dark' ? 'tối' : 'sáng'}`}>
     <svg viewBox="0 0 24 24" aria-hidden="true">{cur.icon}</svg>
   </button>
 }
@@ -1812,7 +1817,7 @@ function SectorSub({ data, star = true }) {
 
 function ReportHeader({ kicker, title, sub, chips, back }) {
   return <section className="rl-report-head">
-    {back || <a className="rl-back" href={LIB}>← Thư viện</a>}
+    {back || <a className="rl-back" href={LIB}>← Stock Tracker</a>}
     {kicker && <div className="rl-kicker">{kicker}</div>}
     <h1>{title}</h1>
     {sub && <div className="rl-report-sub">{sub}</div>}
@@ -2240,7 +2245,7 @@ function ResearchPage({ ticker, exchange, tab }) {
       </TopBar>
       <main className="rl-main">
         {report.loading && <><Skeleton rows={2} /><Skeleton rows={5} /></>}
-        {report.error && <><a className="rl-back" href={LIB}>← Thư viện</a>
+        {report.error && <><a className="rl-back" href={LIB}>← Stock Tracker</a>
           <Empty tone="error">Không mở được bản hiện hành của {ticker} ({report.error}). Báo cáo có thể chưa được xuất bản, đã thu hồi, hoặc chỉ dành cho thành viên.</Empty>
           {hasHistory && <><ProfileTabs item={item} tab="phien-ban" history={history.data} /><VersionsTab item={item} history={history} currentId={null} /></>}</>}
         {data && <>
@@ -3015,7 +3020,7 @@ function ScreeningPage({ lineageKey }) {
       <TopBar>{data && <div className="rl-topbar-title"><b>Screening</b><span>{data.strategy}</span></div>}</TopBar>
       <main className="rl-main rl-narrow">
         {report.loading && <Skeleton rows={5} />}
-        {report.error && <><a className="rl-back" href="/?tab=screening">← Thư viện</a><Empty tone="error">Không mở được Screening ({report.error}).</Empty></>}
+        {report.error && <><a className="rl-back" href={`${LIB}?tab=screening`}>← Stock Tracker</a><Empty tone="error">Không mở được Screening ({report.error}).</Empty></>}
         {data && <>
           <ReportHeader kicker={`Screening · R${data.revision} · Dữ liệu đến ${dateText(data.cutoff)}`} title={data.strategy || 'Screening'} sub={data.universe} />
           <div className="rl-stat-row">
@@ -3253,7 +3258,7 @@ function ComparePage({ search }) {
               {chosen.has(k) ? '✓ ' : '+ '}{t.ticker}
             </button>
           })}
-          {!pool.length && <span className="rl-muted">Chưa có bài nào đang mở. Về Thư viện và bấm “+ Mở tab” ở 2–3 bài.</span>}
+          {!pool.length && <span className="rl-muted">Chưa có bài nào đang mở. Về Stock Tracker và bấm “+ Mở tab” ở 2–3 bài.</span>}
         </div>
       </section>
 
@@ -3351,7 +3356,7 @@ function CommandPalette() {
       const watched = research.filter(r => watch.has(watchId(r)))
       if (watched.length) out.push({ title: 'Đang theo dõi', items: watched.map(r => ({ key: `w-${r.lineage_key}`, href: researchHref(r), main: r.ticker, sub: r.company, tag: icbOf(r).label })) })
       out.push({ title: 'Đi nhanh', items: [
-        { key: 'g-home', href: '/', main: 'Trang chủ', sub: 'Thư viện nghiên cứu và bài viết' },
+        { key: 'g-home', href: '/', main: 'Trang chủ', sub: 'Stock Tracker và bài viết' },
         { key: 'g-watch', href: '/?theo-doi=1', main: 'Danh sách theo dõi', sub: `${watched.length} mã` },
         { key: 'g-sector', href: '/nganh', main: 'Ngành', sub: 'Duyệt theo chuẩn ICB' },
         { key: 'g-gloss', href: '/thuat-ngu', main: 'Thuật ngữ', sub: `${terms.length} mục` }
