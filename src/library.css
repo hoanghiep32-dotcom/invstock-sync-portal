@@ -1188,3 +1188,46 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 .rl-cards>*{min-width:0}
 .rl-card-head>:first-child{min-width:0}.rl-card-tr{flex:none}
 .rl-tabs + .rl-cards,.rl-tabs + .rl-empty{margin-top:16px}
+
+/* ---------- Thẻ doanh nghiệp (Stock Tracker, dạng thẻ) ---------- */
+.rl-card{gap:12px}
+.rl-card-id{display:flex;flex-direction:column;gap:2px}
+/* Mã, nhãn kết luận và ngôi sao cùng một hàng, căn giữa theo chiều dọc. */
+.rl-card .rl-card-head{align-items:center;margin-bottom:4px}
+.rl-card .rl-card-ticker{line-height:1.2}
+.rl-card .rl-card-tr{align-items:center}
+.rl-card .rl-card-tr .rl-star{display:inline-flex;align-items:center;justify-content:center}
+/* Tên công ty luôn hiện đủ, xuống dòng khi dài. */
+.rl-card h3{margin:0;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.4}
+.rl-card .rl-meter{margin-top:2px}
+.rl-card .rl-card-change{margin:-4px 0 0}
+/* Ba chỉ số: cột trái căn trái, giữa căn giữa, phải căn phải; khoảng trống giữa các cột bằng nhau. */
+.rl-card .rl-card-facts{display:flex;justify-content:space-between;gap:12px;padding:12px 0 0}
+.rl-card .rl-card-facts>div{min-width:0}
+.rl-card .rl-card-facts>div:nth-child(2){text-align:center}
+.rl-card .rl-card-facts>div:nth-child(3){text-align:right}
+.rl-card .rl-card-facts dd{line-height:1.5}
+/* Bài đọc: icon sách + tiêu đề đầy đủ. */
+.rl-card .rl-card-narr{align-items:flex-start;gap:8px;margin:0;font-size:var(--fs-sm);line-height:1.45}
+.rl-card .rl-card-narr .rl-ico{flex:none;margin-top:3px;color:var(--accent)}
+.rl-card .rl-card-narr em{white-space:normal;overflow:visible;text-overflow:clip;color:var(--text-2)}
+/* Dòng cuối: ngày dữ liệu bên trái, trạng thái + Mở tab bên phải, cùng cỡ chữ và chiều cao, thẳng một hàng. */
+.rl-card .rl-card-foot{align-items:center;flex-wrap:wrap;row-gap:6px;font-size:var(--fs-xs);line-height:1}
+.rl-card .rl-card-date{white-space:nowrap}
+.rl-card .rl-card-actions{gap:6px;margin-left:auto}
+.rl-card .rl-card-actions .rl-badge,.rl-card .rl-card-actions .rl-open-tab{box-sizing:border-box;height:24px;display:inline-flex;align-items:center;padding:0 10px;font-size:var(--fs-xs);font-weight:600;line-height:1;border-radius:999px}
+.rl-card .rl-card-foot{column-gap:8px}
+.rl-card .rl-card-actions{gap:5px}
+.rl-card .rl-card-actions .rl-badge,.rl-card .rl-card-actions .rl-open-tab{padding:0 8px}
+.rl-card .rl-card-foot,.rl-card .rl-card-actions .rl-badge,.rl-card .rl-card-actions .rl-open-tab{font-size:11.5px}
+.rl-card .rl-card-narr em::before{content:none}
+.rl-card .rl-card-narr .rl-ico{color:var(--teal)}
+/* Thẻ đủ rộng để dòng cuối nằm trên một hàng: tối thiểu 340px; thẻ hẹp (điện thoại) thì gọn chữ lại. */
+.rl-cards{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+.rl-card{container-type:inline-size}
+@container (max-width:370px){
+  .rl-card .rl-card-rev{display:none}
+  .rl-card .rl-card-foot,.rl-card .rl-card-actions .rl-badge,.rl-card .rl-card-actions .rl-open-tab{font-size:11px}
+  .rl-card .rl-card-actions .rl-badge,.rl-card .rl-card-actions .rl-open-tab{padding:0 7px}
+}
+@media (max-width:720px){.rl-cards{grid-template-columns:1fr}}
