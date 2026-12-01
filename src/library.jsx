@@ -1043,7 +1043,7 @@ function Landing() {
 
       <section className="rl-shelf" aria-labelledby="shelf-articles">
         <div className="rl-shelf-head">
-          <h2 id="shelf-articles"><span className="rl-shelf-no">2</span><a href="/bai-viet">Thư viện bài viết</a></h2>
+          <h2 id="shelf-articles"><span className="rl-shelf-no">2</span><a href="/bai-viet">Thư viện bài viết<span className="rl-shelf-sub"> – Góc nhìn độc đáo và thú vị của kinh tế tài chính</span></a></h2>
           <span className="rl-push rl-shelf-nav"><a className="rl-shelf-all" href="/bai-viet">Tất cả bài viết →</a></span>
         </div>
         <ArticlesShowcase />

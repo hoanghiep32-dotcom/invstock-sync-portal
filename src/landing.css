@@ -40,6 +40,8 @@
 .rl-shelf-head h2{display:flex;align-items:center;gap:10px;font-size:var(--fs-lg);font-weight:700;margin:0}
 .rl-shelf-head h2 a{color:var(--text)!important;text-decoration:none}
 .rl-shelf-head h2 a:hover{color:var(--accent)!important}
+.rl-shelf-sub{font-weight:500;color:var(--text-2)}
+@media (max-width:600px){.rl-shelf-sub{display:block;font-size:var(--fs-sm);margin-top:2px}}
 .rl-shelf-no{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:var(--brand-navy,#1d5a9e);color:#fff;font-size:var(--fs-xs);font-weight:700}
 .rl-shelf-meta{font-size:var(--fs-sm);color:var(--muted)}
 .rl-shelf-nav{display:flex;align-items:center;gap:6px}
