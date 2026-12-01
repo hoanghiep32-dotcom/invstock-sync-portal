@@ -69,7 +69,6 @@ function Cover({ a, className = '' }) {
 function Meta({ a }) {
   return <div className="ar-meta">
     {a.written_at && <time dateTime={a.written_at}>{dateVi(a.written_at)}</time>}
-    {a.reading_minutes ? <span>{a.reading_minutes} phút đọc</span> : null}
     {a.visibility === 'members' && <span className="ar-members">Thành viên</span>}
   </div>
 }
@@ -324,12 +323,10 @@ export function ArticleView({ a, related = [], cats = {}, sections = [], preview
   return <>
     <header className={`ar-pagehead${sections.length >= 3 ? ' with-toc' : ''}`}>
       <div className="ar-pagehead-inner">
-        <nav className="ar-crumbs"><a href="/">Trang chủ</a><span>›</span><a href="/bai-viet">Bài viết</a>
-          {(a.categories || [])[0] && <><span>›</span><a href={catHref(a.categories[0])}>{cats[a.categories[0]]?.name || a.categories[0]}</a></>}</nav>
         <div className="ar-labels">{(a.categories || []).map(c => <CatLabel key={c} slug={c} cats={cats} />)}</div>
         <h1>{a.title}</h1>
         {a.excerpt && !leadInBody && <p className="ar-lead">{a.excerpt}</p>}
-        <div className="ar-byline"><b>{authorName(a.author)}</b><Meta a={a} />{a.words ? <span className="rl-muted">{a.words.toLocaleString('vi-VN')} chữ</span> : null}</div>
+        <div className="ar-byline"><b>{authorName(a.author)}</b><Meta a={a} /></div>
       </div>
     </header>
     <div className={`ar-article${sections.length >= 3 ? ' with-toc' : ''}`}>
