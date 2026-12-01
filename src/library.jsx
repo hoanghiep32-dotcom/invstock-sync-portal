@@ -244,7 +244,7 @@ function closeTab(path) {
   if (i < 0) return
   s.tabs.splice(i, 1)
   writeTabs(s)
-  if (path === currentPath()) navigate((s.tabs[i] || s.tabs[i - 1])?.path || s.home)
+  if (path === currentPath()) navigate((s.tabs[i] || s.tabs[i - 1])?.path || '/')
 }
 function useTabs() {
   const [state, setState] = useState(readTabs)
@@ -395,6 +395,7 @@ function TopBar({ children, progress }) {
   </header>
 }
 
+const DocIcon = () => <svg className="rl-tab-doc" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V20.5H7z" /><path d="M14 3.5v4h4M9.5 12h6M9.5 15.5h6" /></svg>
 const HomeIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5" /><path d="M6.5 10v9h11v-9" /></svg>
 
 // Hàng tab: Thư viện luôn ở đầu, sau đó là các bài đang mở. Đóng tab không xóa bài, chỉ bỏ khỏi hàng.
@@ -402,7 +403,7 @@ const HomeIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 1
 const withoutProfileTab = path => path.replace(/^(\/co-phieu\/[^/?]+)\/(phien-ban|chuyen-de)(?=$|\?)/, '$1').replace(/[?&]so-sanh=[0-9-]+/, '').replace(/^([^?]*)&/, '$1?')
 
 function TabStrip() {
-  const { tabs, home } = useTabs()
+  const { tabs } = useTabs()
   const here = withoutProfileTab(currentPath())
   const onCompare = window.location.pathname === '/compare'
   const research = tabs.filter(t => t.kind === 'research' && t.ticker)
@@ -415,11 +416,11 @@ function TabStrip() {
   const isHome = !tabs.some(t => t.path === here) && !onCompare
   return <div className="rl-tabstrip">
     <div className="rl-tabstrip-inner" ref={stripRef} role="tablist" aria-label="Bài đang mở">
-      <a href={home} className={`rl-tab rl-tab-home ${isHome ? 'active' : ''}`} role="tab" aria-selected={isHome} title="Thư viện"><HomeIcon /><span>Thư viện</span></a>
+      <a href="/" className={`rl-tab rl-tab-home ${isHome ? 'active' : ''}`} role="tab" aria-selected={isHome} title="Trang chủ"><HomeIcon /><span>Trang chủ</span></a>
       {tabs.map(t => <div key={t.path} className={`rl-tab ${t.path === here ? 'active' : ''}`} role="tab" aria-selected={t.path === here}
         onAuxClick={e => { if (e.button === 1) { e.preventDefault(); closeTab(t.path) } }}>
         <a href={t.path} title={[t.title, t.sub].filter(Boolean).join(' · ')}>
-          <b>{t.title}</b>{t.sub && <span>{t.sub}</span>}
+          {t.kind === 'article' ? <><DocIcon /><span className="rl-tab-art">{t.title}</span></> : <><b>{t.title}</b>{t.sub && <span>{t.sub}</span>}</>}
         </a>
         <button type="button" onClick={() => closeTab(t.path)} aria-label={`Đóng ${t.title}`} title="Đóng tab">×</button>
       </div>)}
@@ -3334,7 +3335,7 @@ function CommandPalette() {
       const watched = research.filter(r => watch.has(watchId(r)))
       if (watched.length) out.push({ title: 'Đang theo dõi', items: watched.map(r => ({ key: `w-${r.lineage_key}`, href: researchHref(r), main: r.ticker, sub: r.company, tag: icbOf(r).label })) })
       out.push({ title: 'Đi nhanh', items: [
-        { key: 'g-home', href: '/', main: 'Thư viện', sub: 'Tất cả báo cáo' },
+        { key: 'g-home', href: '/', main: 'Trang chủ', sub: 'Thư viện nghiên cứu và bài viết' },
         { key: 'g-watch', href: '/?theo-doi=1', main: 'Danh sách theo dõi', sub: `${watched.length} mã` },
         { key: 'g-sector', href: '/nganh', main: 'Ngành', sub: 'Duyệt theo chuẩn ICB' },
         { key: 'g-gloss', href: '/thuat-ngu', main: 'Thuật ngữ', sub: `${terms.length} mục` }
@@ -3438,7 +3439,7 @@ function LibraryRoutes() {
   if (path[0] === 'screening' && path[1]) return <ScreeningPage key={loc} lineageKey={decodeURIComponent(path[1])} />
   if (path[0] === 'compare') return <ComparePage search={url.search} />
   if (path[0] === 'nganh') return <SectorPage key={url.pathname} code={path[1] && /^\d{2}(\d{2})?$/.test(path[1]) ? path[1] : ''} />
-  if (path[0] === 'bai-viet') return <ArticlesRoute key={url.pathname + url.search} path={path} search={url.search} TopBar={TopBar} Footer={Footer} />
+  if (path[0] === 'bai-viet') return <ArticlesRoute key={url.pathname + url.search} path={path} search={url.search} TopBar={TopBar} Footer={Footer} openTab={upsertTab} />
   if (path[0] === 'thuat-ngu') return <GlossaryPage key={url.pathname} slug={path[1] ? decodeURIComponent(path[1]) : ''} TopBar={TopBar} Footer={Footer} />
   if (path[0] === 'thu-vien') return <LibraryHome key={loc} />
   return <Landing key={loc} />
