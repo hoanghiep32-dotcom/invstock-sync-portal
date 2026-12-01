@@ -8,7 +8,7 @@ import { NARRATIVE_CHECKLIST } from '../supabase/functions/_shared/narrative.js'
 const FN = `${SUPABASE_URL}/functions/v1/lib-narratives`
 const when = v => v ? new Date(v).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '—'
 const STATUS = { draft: ['Nháp', 'warn'], published: ['Đang xuất bản', 'ok'], superseded: ['Đã thay bằng bản mới', ''], withdrawn: ['Đã thu hồi', 'bad'] }
-const VIS = { public: 'Công khai', members: 'Thành viên' }
+const VIS = { public: 'Công khai', members: 'Chỉ thành viên' }
 const LEVEL = { ok: ['Đạt', 'ok'], warn: ['Cần xem', 'warn'], error: ['Chặn', 'bad'] }
 
 export default function NarrativesAdminPanel({ session }) {
@@ -92,6 +92,17 @@ export default function NarrativesAdminPanel({ session }) {
     setMsg(r.ok ? { tone: 'ok', text: 'Đã xóa bản nháp.' } : { tone: 'error', text: `Chưa xóa: ${r.data.error}` })
     load()
   }
+  const targetOf = n => list.targets.find(t => t.id === n.target_id)
+  // Đổi phạm vi bài đang xuất bản: Công khai ↔ Chỉ thành viên. Nội dung và mã băm giữ nguyên; lý do được ghi nhật ký.
+  const changeVisibility = async (n, vis) => {
+    const reason = window.prompt(`Chuyển "${n.title}" sang ${VIS[vis]}. Lý do (ít nhất 5 ký tự, lưu vào nhật ký):`)
+    if (!reason) return
+    const r = await call({ action: 'set_visibility', narrative_id: n.narrative_id, expected_sha256: n.body_sha256, visibility: vis, reason })
+    const e = String(r.data.error || '')
+    setMsg(r.ok ? { tone: 'ok', text: r.data.status === 'unchanged' ? `Bài đọc đã ở phạm vi ${VIS[vis]} từ trước.` : `Đã chuyển sang ${VIS[vis]} · đọc lại khớp mã băm.` }
+      : { tone: 'error', text: `Chưa đổi phạm vi: ${e === 'reason_required' ? 'cần lý do ít nhất 5 ký tự' : e.startsWith('target_not_public') ? 'đích (snapshot/chuyên đề) chưa công khai, cần công khai đích trước' : /lib_narrative_set_visibility|function .* does not exist/i.test(e) ? 'chưa chạy migration 20261201_narr_03' : e}` })
+    load()
+  }
   const targetLabel = n => list.targets.find(t => t.id === n.target_id)?.label || `${n.target_type === 'record' ? 'Snapshot' : 'Chuyên đề'} ${n.target_id.slice(0, 8)}`
 
   return <section className="panel">
@@ -125,13 +136,14 @@ export default function NarrativesAdminPanel({ session }) {
           <option value="">Chọn snapshot hoặc chuyên đề…</option>
           {list.targets.map(t => <option key={t.id} value={t.id}>{t.label} · {VIS[t.visibility]}{inspect.detected?.id === t.id ? ' · khớp bài' : ''}</option>)}
         </select>
-        <label htmlFor="narr-vis">Phạm vi</label>
+        <label htmlFor="narr-vis" title="Chọn lại được ở bước Duyệt và xuất bản">Phạm vi dự kiến</label>
         <select id="narr-vis" value={visibility} onChange={e => setVisibility(e.target.value)}>
           <option value="">Chọn…</option>
           <option value="public" disabled={target?.visibility === 'members'}>Công khai</option>
-          <option value="members">Thành viên</option>
+          <option value="members">Chỉ thành viên</option>
         </select>
       </div>
+      <p className="muted">Phạm vi được chốt khi bấm Xuất bản. Bài đã xuất bản vẫn đổi được phạm vi (ghi lý do).</p>
       {target?.visibility === 'members' && <p className="muted">Đích chỉ dành cho thành viên nên bài đọc chỉ được ở phạm vi Thành viên. Muốn công khai bài đọc, cần công khai đích trước.</p>}
       {visTooWide && <div className="error">Phạm vi bài đọc rộng hơn đích.</div>}
       <h3>3. Đối chiếu</h3>
@@ -159,12 +171,15 @@ export default function NarrativesAdminPanel({ session }) {
             <button className="button subtle" onClick={() => openPreview(n)}>Xem</button>
             {n.status === 'draft' && <button className="button primary" onClick={() => setPublishing(n)}>Duyệt…</button>}
             {n.status === 'draft' && <button className="button subtle" onClick={() => removeDraft(n)}>Xóa</button>}
+            {n.status === 'published' && n.visibility === 'members' && <button className="button secondary" disabled={targetOf(n)?.visibility !== 'public'}
+              title={targetOf(n)?.visibility === 'public' ? 'Nội dung và mã băm giữ nguyên.' : 'Đích đang chỉ dành cho thành viên. Công khai đích trước.'} onClick={() => changeVisibility(n, 'public')}>Chuyển sang Công khai…</button>}
+            {n.status === 'published' && n.visibility === 'public' && <button className="button subtle" title="Nội dung và mã băm giữ nguyên." onClick={() => changeVisibility(n, 'members')}>Chuyển sang Chỉ thành viên…</button>}
             {(n.status === 'published' || n.status === 'superseded') && <button className="button subtle" onClick={() => withdraw(n)}>Thu hồi</button>}
           </td>
         </tr>)}</tbody>
       </table></div>}
 
-    {publishing && <PublishForm n={publishing} call={call} onClose={() => setPublishing(null)} onDone={text => { setPublishing(null); setMsg({ tone: 'ok', text }); load() }} />}
+    {publishing && <PublishForm n={publishing} target={targetOf(publishing)} call={call} onClose={() => setPublishing(null)} onDone={text => { setPublishing(null); setMsg({ tone: 'ok', text }); load() }} />}
     {preview && <div className="narr-preview">
       <div className="narr-row"><b>{preview.title}</b><button className="button subtle" onClick={() => setPreview(null)}>Đóng xem trước</button></div>
       <div className="preview-scroll"><NarrativePreview md={preview.md} meta={preview.meta} /></div>
@@ -173,7 +188,9 @@ export default function NarrativesAdminPanel({ session }) {
 }
 
 // Duyệt: rà soát theo checklist tài liệu 14 §7 (không chấm điểm), rồi gõ 8 ký tự cuối mã băm của file để xác nhận đúng bytes.
-function PublishForm({ n, call, onClose, onDone }) {
+function PublishForm({ n, target, call, onClose, onDone }) {
+  const targetMembers = target?.visibility !== 'public'
+  const [vis, setVis] = useState(targetMembers ? 'members' : n.visibility)
   const [checks, setChecks] = useState({})
   const [note, setNote] = useState('')
   const [typed, setTyped] = useState('')
@@ -183,14 +200,22 @@ function PublishForm({ n, call, onClose, onDone }) {
   const done = useMemo(() => NARRATIVE_CHECKLIST.filter(([k]) => checks[k]).length, [checks])
   const submit = async () => {
     setBusy(true); setErr(null)
-    const r = await call({ action: 'publish', narrative_id: n.narrative_id, approval_text: `Duyệt xuất bản bài đọc ${typed.trim()}`, checklist: checks, review_note: note })
+    const r = await call({ action: 'publish', narrative_id: n.narrative_id, approval_text: `Duyệt xuất bản bài đọc ${typed.trim()}`, visibility: vis, checklist: checks, review_note: note })
     setBusy(false)
     if (!r.ok) { setErr(r.data.checks ? r.data.checks.filter(c => c.level === 'error').map(c => c.message).join(' ') || r.data.error : r.data.error); return }
-    onDone(`Đã xuất bản "${n.title}"${r.data.superseded ? ', bản trước chuyển sang "đã thay"' : ''}${r.data.readback_ok ? ' · đọc lại khớp mã băm.' : ' · CẢNH BÁO: đọc lại không khớp.'}`)
+    onDone(`Đã xuất bản "${n.title}" · ${VIS[vis]}${r.data.superseded ? ', bản trước chuyển sang "đã thay"' : ''}${r.data.readback_ok ? ' · đọc lại khớp mã băm.' : ' · CẢNH BÁO: đọc lại không khớp.'}`)
   }
   return <div className="narr-publish">
     <h3>Duyệt và xuất bản: {n.title}</h3>
-    <p className="muted">Phiên bản {n.version} · {VIS[n.visibility]} · mã băm <span className="mono">{n.body_sha256}</span></p>
+    <p className="muted">Phiên bản {n.version} · mã băm <span className="mono">{n.body_sha256}</span></p>
+    <fieldset className="narr-vis-pick">
+      <legend>Ai được đọc bài này?</legend>
+      <label className={vis === 'public' ? 'on' : ''}><input type="radio" name="narr-pub-vis" value="public" checked={vis === 'public'} disabled={targetMembers} onChange={() => setVis('public')} />
+        <b>Công khai</b><span className="muted">Mọi người đọc được, kể cả khách chưa đăng nhập. Xuất hiện trong API và MCP công khai.</span></label>
+      <label className={vis === 'members' ? 'on' : ''}><input type="radio" name="narr-pub-vis" value="members" checked={vis === 'members'} onChange={() => setVis('members')} />
+        <b>Chỉ thành viên</b><span className="muted">Chỉ thành viên đã đăng nhập và admin đọc được. Khách chưa đăng nhập không thấy bài.</span></label>
+      {targetMembers && <p className="muted">{target ? 'Đích đang chỉ dành cho thành viên nên bài đọc chỉ được ở phạm vi Chỉ thành viên.' : 'Không thấy đích đang xuất bản.'}</p>}
+    </fieldset>
     <p className="muted">Rà soát trước khi xuất bản (tài liệu 14 §7). Đây là ghi chú biên tập, không phải điểm hay Quality Gate.</p>
     <ul className="narr-checklist">{NARRATIVE_CHECKLIST.map(([k, q, d]) => <li key={k}><label>
       <input type="checkbox" checked={!!checks[k]} onChange={e => setChecks(c => ({ ...c, [k]: e.target.checked }))} /> <b>{q}</b> <span className="muted">{d}</span></label></li>)}</ul>
