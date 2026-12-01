@@ -320,7 +320,20 @@ function Admin() {
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true) })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => subscription.unsubscribe()
+    // Phiên đăng nhập có thể bị thu hồi ở nơi khác (đăng xuất ở tab/máy khác) trong khi token trên máy này chưa hết hạn.
+    // Khi một hàm admin trả 401 not_signed_in, xóa phiên trên máy này để hiện lại ô đăng nhập thay vì báo lỗi ở mọi bảng.
+    const realFetch = window.fetch
+    let clearing = false
+    window.fetch = async (...args) => {
+      const res = await realFetch(...args)
+      const url = String(args[0]?.url ?? args[0])
+      if (res.status === 401 && !clearing && url.startsWith(`${SUPABASE_URL}/functions/v1/`)) {
+        const body = await res.clone().json().catch(() => ({}))
+        if (body.error === 'not_signed_in') { clearing = true; supabase.auth.signOut({ scope: 'local' }).finally(() => { clearing = false }) }
+      }
+      return res
+    }
+    return () => { subscription.unsubscribe(); window.fetch = realFetch }
   }, [])
   if (!ready) return <main className="shell"><p className="muted">Đang tải…</p></main>
   if (!session) return <SignIn />
@@ -405,7 +418,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
       <div className="admin-navigation">
         <span className="account"><span className="online" />{session.user.email}</span>
         <a className="button secondary" href={libraryReturn().path}>{libraryReturn().label}</a>
-        <button className="button subtle" onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
+        <button className="button subtle" onClick={() => supabase.auth.signOut({ scope: 'local' })}>Đăng xuất</button>
       </div>
     </header>
     <div className="admin-layout">

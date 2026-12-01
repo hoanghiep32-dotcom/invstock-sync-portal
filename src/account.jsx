@@ -129,7 +129,7 @@ export function AccountButton() {
         {account && <p className={`rl-account-tier ${account.member ? 'ok' : ''}`}>{account.admin ? 'Admin · xem được mọi bài' : account.member ? 'Thành viên · xem được bài dành cho thành viên' : 'Người đọc · bài dành cho thành viên cần admin duyệt'}</p>}
         <p className="rl-muted">Danh sách theo dõi và bộ lọc đã lưu được đồng bộ theo tài khoản này trên mọi máy.</p>
         {error && <p className="rl-account-err">Chưa đồng bộ được ({error}). Dữ liệu vẫn lưu trong trình duyệt.</p>}
-        <button type="button" className="rl-link" onClick={() => { setOpen(false); supabase.auth.signOut() }}>Đăng xuất</button>
+        <button type="button" className="rl-link" onClick={() => { setOpen(false); supabase.auth.signOut({ scope: 'local' }) }}>Đăng xuất</button>
       </> : sent ? <>
         <p><b>Đã gửi link đăng nhập tới {sent}.</b></p>
         <p className="rl-muted">Mở email và bấm link để đăng nhập. Link chỉ dùng được một lần. Không thấy thư thì xem cả mục Spam.</p>
