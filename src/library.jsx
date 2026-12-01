@@ -918,7 +918,7 @@ function LibraryFeed({ feed, byTicker, watch }) {
         <a href={feedHref(x)}>
           <span className="rl-new-top"><b className="rl-new-ticker">{x.ticker}</b>{w && <span className="rl-new-star" title="Bạn đang theo dõi mã này">★</span>}<span className={`rl-badge sm tone-${k.tone}`}>{k.vi}</span><time dateTime={x.at}>{dateText(x.at)}</time></span>
           <span className="rl-new-title">{title}</span>
-          <span className="rl-new-sub">{x.kind === 'narrative_published' ? `${x.reading_minutes ? `${x.reading_minutes} phút đọc` : 'Bài đọc dài'}` : x.kind === 'version_published' ? (x.role === 'current' ? 'Bản hiện hành' : 'Đã có bản mới hơn') : x.kind === 'note_published' ? 'Chuyên đề nghiên cứu sâu' : ''}</span>
+          <span className="rl-new-sub">{x.kind === 'narrative_published' ? 'Bài đọc dài' : x.kind === 'version_published' ? (x.role === 'current' ? 'Bản hiện hành' : 'Đã có bản mới hơn') : x.kind === 'note_published' ? 'Chuyên đề nghiên cứu sâu' : ''}</span>
         </a>
       </li>
     })}</ol>
@@ -978,7 +978,7 @@ const readQueryKeys = search => ['tab', 'q', 'decision', 'gate', 'sector', 'theo
 const BookIcon = () => <svg className="rl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z" /></svg>
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-// Thẻ gọn cho trang chủ: một dòng tên công ty, ba số then chốt, bài đọc dạng "Bài đọc · 15′".
+// Thẻ gọn cho trang chủ: một dòng tên công ty, ba số then chốt, nhãn "Bài đọc" khi mã đã có bài đọc.
 function MiniCard({ item, narr }) {
   const sc = scoreOf(item)
   return <a className="rl-mini" href={researchHref(item)}>
@@ -991,7 +991,7 @@ function MiniCard({ item, narr }) {
       <div><dt>Rủi ro</dt><dd>{GATE[item.risk_gate]?.vi || '—'}</dd></div>
     </dl>
     <div className="rl-mini-foot">
-      {narr ? <span className="rl-mini-narr" title={narr.title}><BookIcon />Bài đọc{narr.reading_minutes ? ` · ${narr.reading_minutes}′` : ''}</span> : <span className="rl-muted">R{item.revision} · {dateText(item.cutoff)}</span>}
+      {narr ? <span className="rl-mini-narr" title={narr.title}><BookIcon />Bài đọc</span> : <span className="rl-muted">R{item.revision} · {dateText(item.cutoff)}</span>}
       <span className="rl-mini-go" aria-hidden="true">→</span>
     </div>
   </a>
@@ -2294,15 +2294,13 @@ function DecisionStrip({ item, data }) {
   </div>
 }
 
-function NarrativeMeta({ n, parsed, revision }) {
+function NarrativeMeta({ n, revision }) {
   return <div className="rl-nv-meta">
     <span>Viết cho <b>{n.target_type === 'record' ? `R${revision ?? '?'}` : 'chuyên đề'}</b>{n.cutoff ? <> · dữ liệu đến <b>{dateText(n.cutoff)}</b></> : null}</span>
     {n.edited_on && <span>Biên tập <b>{dateText(n.edited_on)}</b></span>}
     <span>Xuất bản <b>{dateText(n.published_at)}</b></span>
-    {parsed && <span>Khoảng <b>{parsed.reading_minutes} phút</b> đọc</span>}
     {n.version > 1 && <span>Bài đọc phiên bản {n.version}</span>}
     {n.visibility === 'members' && <span>Dành cho thành viên</span>}
-    <span className="rl-nv-hash" title={`Gắn với ${n.target_type === 'record' ? 'snapshot' : 'Note Version'} ${n.target_id}, SHA-256 ${n.target_sha256}`}>Gắn với bytes …{String(n.target_sha256 || '').slice(-8)}</span>
     <button type="button" className="rl-nv-print" onClick={() => window.print()} title="In bài hoặc lưu thành PDF">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>In / PDF</button>
   </div>
@@ -2447,7 +2445,7 @@ function NarrativeArticle({ n, parsed, revision, kicker, warn, compact = false, 
       <div className="rl-nv-kicker">{kicker}</div>
       {!compact && <h2 className="rl-nv-title">{n.title}</h2>}
       {n.subtitle && <p className="rl-nv-sub">{n.subtitle}</p>}
-      <NarrativeMeta n={n} parsed={parsed} revision={revision} />
+      <NarrativeMeta n={n} revision={revision} />
       {warn}
       {parsed?.lead && <aside className="rl-nv-lead"><b>Ghi chú biên tập.</b> <Term>{parsed.lead}</Term></aside>}
     </header>
@@ -2486,7 +2484,7 @@ function NarrativeNext({ item, noteNarrs, notes, arts }) {
     <div className="rl-nv-next-title">Đọc tiếp</div>
     <div className="rl-nv-next-grid">
       {noteNarrs.map(x => <a key={x.narrative_id} href={noteHref(item, x.note_version_id)}>
-        <small>Chuyên đề{title(x.note_version_id) ? ` · ${NOTE_TOPIC[title(x.note_version_id).topic] || ''}` : ''} · {x.reading_minutes} phút đọc</small>
+        <small>Chuyên đề{title(x.note_version_id) ? ` · ${NOTE_TOPIC[title(x.note_version_id).topic] || ''}` : ''}</small>
         <b>{x.title}</b>{x.subtitle && <span>{x.subtitle}</span>}</a>)}
       <a href={profileHref(item, 'du-lieu')}><small>Nâng cao</small><b>Dữ liệu & định giá</b><span>Định giá, điểm chất lượng, rủi ro, tài chính và nguồn theo từng mục của bản nghiên cứu.</span></a>
       <a href={profileHref(item, 'chuyen-de')}><small>Tất cả</small><b>Chuyên đề của {item.ticker}</b><span>Các nghiên cứu bổ sung được duyệt và xuất bản riêng.</span></a>
@@ -2528,7 +2526,7 @@ function NoteCard({ item, n, current, narr }) {
     <h3>{narr ? narr.title : n.title}</h3>
     {narr?.subtitle && <p className="rl-note-sub">{narr.subtitle}</p>}
     <div className="rl-note-meta">
-      {narr && <span className="rl-badge tone-teal">Có bài đọc · {narr.reading_minutes} phút</span>}
+      {narr && <span className="rl-badge tone-teal">Có bài đọc</span>}
       <Badge map={NOTE_OUTCOME} value={n.outcome} code={false} />
       {primary && <span>Mục chính: <b>{MODULES[primary.module_key] || primary.module_key}</b></span>}
       {other.length > 0 && <span>Liên quan: {other.map(l => MODULES[l.module_key] || l.module_key).join(', ')}</span>}
@@ -2651,7 +2649,7 @@ function NotePage({ ticker, exchange, id }) {
           </div>
           <div className="rl-note-notice">Chuyên đề là nghiên cứu bổ sung. Nó không tự thay đổi định giá, điểm hay quyết định của bản hiện hành.</div>
           {nm && <nav className="rl-nv-switch" aria-label="Cách đọc chuyên đề">
-            <button type="button" className={showDoc ? 'active' : ''} aria-pressed={showDoc} onClick={() => switchView('doc')}>Bài đọc<small>{nm.reading_minutes} phút</small></button>
+            <button type="button" className={showDoc ? 'active' : ''} aria-pressed={showDoc} onClick={() => switchView('doc')}>Bài đọc<small>văn bản liền mạch</small></button>
             <button type="button" className={!showDoc ? 'active' : ''} aria-pressed={!showDoc} onClick={() => switchView('data')}>Dữ liệu chuyên đề<small>câu hỏi, bằng chứng, nguồn</small></button>
           </nav>}
           {showDoc && narr.loading && <Skeleton rows={6} />}
