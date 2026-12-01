@@ -1021,7 +1021,6 @@ function Landing() {
     <main className="rl-main">
       <section className="rl-hello">
         <h1>Hiểu doanh nghiệp trước khi định giá.</h1>
-        <p>Nghiên cứu cổ phiếu có phiên bản, bài đọc dài và bài viết kinh tế, tài chính viết dễ hiểu.</p>
         <button type="button" className="rl-hello-find" onClick={openPalette}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>Tìm mã, công ty, thuật ngữ hoặc bài viết…<kbd>⌘K</kbd></button>
       </section>
       {!loading && !error && <NewsTicker feed={feed} byTicker={new Map(all.map(r => [r.ticker, r]))} />}

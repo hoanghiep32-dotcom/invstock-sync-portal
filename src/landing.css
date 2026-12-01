@@ -3,7 +3,7 @@
 
 /* Lời chào: một dòng tiêu đề, một dòng mô tả, ô tìm mở bảng lệnh. */
 .rl-hello{padding:6px 0 4px;max-width:760px}
-.rl-hello h1{font-size:var(--fs-2xl);font-weight:700;line-height:1.25;letter-spacing:-.01em;margin:0 0 6px}
+.rl-hello h1{font-size:var(--fs-2xl);font-weight:700;line-height:1.25;letter-spacing:-.01em;margin:0 0 14px}
 .rl-hello p{color:var(--text-2);font-size:var(--fs-base);margin:0 0 14px}
 .rl-hello-find{display:flex;align-items:center;gap:10px;width:100%;max-width:560px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);
   color:var(--muted);font:inherit;font-size:var(--fs-sm);cursor:pointer;text-align:left}
