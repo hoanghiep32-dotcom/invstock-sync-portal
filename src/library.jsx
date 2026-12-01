@@ -796,13 +796,13 @@ function PriceChart({ ticker, fv, maxBuy }) {
 function ResearchCard({ item, narr }) {
   const provisional = item.official_total == null && item.normalized_score != null
   return <a className="rl-card" href={researchHref(item)}>
-    <div className="rl-card-head">
-      <div>
+    <div className="rl-card-id">
+      <div className="rl-card-head">
         <div className="rl-card-ticker">{item.ticker}<span>{item.exchange}</span></div>
-        <h3 title={item.company || item.ticker}>{item.company || item.ticker}</h3>
-        <div className="rl-card-sector">{icbOf(item).label}</div>
+        <div className="rl-card-tr"><Badge map={DECISION} value={item.decision_status} code={false} /><StarButton item={item} /></div>
       </div>
-      <div className="rl-card-tr"><Badge map={DECISION} value={item.decision_status} code={false} /><StarButton item={item} /></div>
+      <h3>{item.company || item.ticker}</h3>
+      <div className="rl-card-sector">{icbOf(item).label}</div>
     </div>
     <ScoreMeter value={item.official_total ?? item.normalized_score} provisional={provisional} />
     <CardChange item={item} />
@@ -812,10 +812,10 @@ function ResearchCard({ item, narr }) {
       <div><dt title={KF.risk.what}>Mức rủi ro</dt><dd><Badge map={GATE} value={item.risk_gate} code={false} /></dd></div>
     </dl>
     <CardMarket item={item} />
-    {narr && <div className="rl-card-narr" title={narr.title}><BookIcon /><span className="rl-card-narr-k">Bài đọc{narr.reading_minutes ? ` · ${narr.reading_minutes}′` : ''}</span><em>{narr.title}</em></div>}
+    {narr && <div className="rl-card-narr"><BookIcon /><em>{narr.title}</em></div>}
     <div className="rl-card-foot">
-      <span>Dữ liệu đến {dateText(item.cutoff)} · R{item.revision}{item.visibility === 'members' ? ' · Thành viên' : ''} <FreshTag item={item} /></span>
-      <span className="rl-card-actions"><OpenTabButton item={item} /><span className="rl-card-cta">Đọc →</span></span>
+      <span className="rl-card-date">Dữ liệu đến {dateText(item.cutoff)}<span className="rl-card-rev"> · R{item.revision}</span>{item.visibility === 'members' ? ' · Thành viên' : ''}</span>
+      <span className="rl-card-actions"><FreshTag item={item} /><OpenTabButton item={item} /></span>
     </div>
   </a>
 }
