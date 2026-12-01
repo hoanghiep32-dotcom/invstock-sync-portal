@@ -7,7 +7,7 @@ import { ICB, icbOf, icbName, icbChildren } from './icb.js'
 import { AccountButton, queuePrefsSync, useAccount, PREFS_EVENT } from './account.jsx'
 import { NarrativeBody, narrativeSections, NarrativeRefs, narrativeRefs } from './narrative.jsx'
 import { parseNarrative } from '../supabase/functions/_shared/narrative.js'
-import ArticlesRoute, { useStockArticles, StockArticles, ArticlesShowcase, seededShuffle } from './articles.jsx'
+import ArticlesRoute, { useStockArticles, StockArticles, ArticlesShowcase, seededShuffle, noOrphan } from './articles.jsx'
 import './landing.css'
 
 // Thư viện công khai v2 – giao diện đọc.
@@ -801,7 +801,7 @@ function ResearchCard({ item, narr }) {
         <div className="rl-card-ticker">{item.ticker}<span>{item.exchange}</span></div>
         <div className="rl-card-tr"><Badge map={DECISION} value={item.decision_status} code={false} /><StarButton item={item} /></div>
       </div>
-      <h3>{item.company || item.ticker}</h3>
+      <h3>{noOrphan(item.company || item.ticker)}</h3>
       <div className="rl-card-sector">{icbOf(item).label}</div>
     </div>
     <ScoreMeter value={item.official_total ?? item.normalized_score} provisional={provisional} />
@@ -812,7 +812,7 @@ function ResearchCard({ item, narr }) {
       <div><dt title={KF.risk.what}>Mức rủi ro</dt><dd><Badge map={GATE} value={item.risk_gate} code={false} /></dd></div>
     </dl>
     <CardMarket item={item} />
-    {narr && <div className="rl-card-narr" title="Bài đọc dài"><em>{narr.title}</em></div>}
+    {narr && <div className="rl-card-narr" title="Bài đọc dài"><em>{noOrphan(narr.title)}</em></div>}
     <div className="rl-card-foot">
       <span className="rl-card-date">Dữ liệu đến {dateText(item.cutoff)}<span className="rl-card-rev"> · R{item.revision}</span>{item.visibility === 'members' ? ' · Thành viên' : ''}</span>
       <span className="rl-card-actions"><FreshTag item={item} /><OpenTabButton item={item} /></span>

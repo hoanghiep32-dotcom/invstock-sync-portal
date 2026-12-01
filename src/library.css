@@ -1247,3 +1247,6 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 /* Trang công khai chỉ dùng một font (Be Vietnam Pro): mã nội dòng, mã nguồn tham chiếu, phím tắt và mã băm không còn dùng font đơn cách. Admin (ô soạn thảo) vẫn giữ font đơn cách để soạn Markdown. */
 .rl code,.rl kbd,.rl pre,.rl-nv-body code,.rl-nv-body pre,.nv-ref-src b,.nv-refcheck code,.rl-meta code,.rl-search-hint kbd,.rl-find kbd,.rl-palette kbd{font-family:var(--font-ui)}
 .rl-nv-body code{font-size:.9em}
+
+/* Tiêu đề và tên thẻ toàn site: không để dòng cuối chỉ còn 1 từ (trình duyệt hỗ trợ text-wrap:pretty; JS noOrphan làm dự phòng). */
+.rl h1,.rl h2,.rl h3,.rl h4,.rl-card-narr em,.rl-mini-name{text-wrap:pretty}
