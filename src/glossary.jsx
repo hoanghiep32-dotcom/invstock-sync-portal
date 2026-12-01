@@ -291,6 +291,13 @@ function Drawer({ term: t, onClose, onOpen, byName }) {
 
 /* ---------- Trang tra cứu thuật ngữ ---------- */
 
+// Tên thuật ngữ dưới 4 từ nằm một hàng; từ 4 từ trở lên chia đôi thành 2 hàng.
+const termLines = term => {
+  const w = String(term || '').trim().split(/\s+/)
+  if (w.length < 4) return [w.join(' ')]
+  const h = Math.ceil(w.length / 2)
+  return [w.slice(0, h).join(' '), w.slice(h).join(' ')]
+}
 const GL_SORTS = {
   az: 'A → Z',
   industry: 'Theo nhóm ngành',
@@ -382,17 +389,7 @@ export function GlossaryPage({ slug, TopBar, Footer }) {
     <TopBar />
     <main className="rl-main">
       <section className="rl-intro">
-        <div className="rl-intro-head">
-          <h1>Thư viện thuật ngữ</h1>
-          {!loading && !error && <span className="rl-intro-meta">{terms.length} thuật ngữ · {counts.length} nhóm ngành</span>}
-        </div>
-        <p className="gl-lead">Giải thích các từ viết tắt và chỉ số chuyên ngành dùng trong bài nghiên cứu. Trong bài đọc, thuật ngữ có gạch chân chấm: rê chuột hoặc chạm vào để xem nhanh.</p>
-        <div className="rl-search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input ref={searchRef} type="search" value={f.q} onChange={e => set({ q: e.target.value })}
-            placeholder="Tìm thuật ngữ, ví dụ: NIM, nợ xấu, định giá…" aria-label="Tìm thuật ngữ" />
-          {f.q ? <button type="button" onClick={() => set({ q: '' })} aria-label="Xóa tìm kiếm">×</button> : <kbd>/</kbd>}
-        </div>
+        <div className="rl-intro-head"><h1>Thư viện thuật ngữ</h1></div>
       </section>
 
       <div className="rl-filters">
@@ -401,20 +398,30 @@ export function GlossaryPage({ slug, TopBar, Footer }) {
           {counts.map(([code, n]) => <button key={code} className={f.ind === code ? 'active' : ''} onClick={() => set({ ind: f.ind === code ? '' : code })}>
             {industryLabel(code)} <span className="gl-count">{n}</span></button>)}
         </div>
-        <div className="rl-filter-row">
-          <label className="rl-select"><span>Sắp xếp</span>
-            <select value={f.sort} onChange={e => set({ sort: e.target.value })} disabled={!!needle}>
-              {Object.entries(GL_SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select></label>
-          {!loading && !error && <span className="rl-result-line gl-result">
-            {hasFilter ? `${list.length} / ${terms.length} thuật ngữ` : `${terms.length} thuật ngữ`}
-            {hasFilter && <button className="rl-link" onClick={() => set({ q: '', ind: '' })}>Xóa bộ lọc</button>}
-          </span>}
+        <div className="gl-toolbar">
+          {!needle && f.sort === 'az' && list.length > 12 && <nav className="gl-letters" aria-label="Chữ cái">
+            {'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('').map(l => letters.has(l)
+              ? <a key={l} href={`#gl-letter-${l}`}>{l}</a> : <span key={l}>{l}</span>)}
+          </nav>}
+          <div className="gl-tools">
+            <div className="rl-search gl-search">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <input ref={searchRef} type="search" value={f.q} onChange={e => set({ q: e.target.value })}
+                placeholder="Tìm thuật ngữ…" aria-label="Tìm thuật ngữ" />
+              {f.q && <button type="button" onClick={() => set({ q: '' })} aria-label="Xóa tìm kiếm">×</button>}
+            </div>
+            <label className={`gl-sort${needle ? ' disabled' : ''}`} title={`Sắp xếp: ${GL_SORTS[f.sort]}`}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4m-3.5 3.5L17 4l3.5 3.5" /></svg>
+              <select value={f.sort} onChange={e => set({ sort: e.target.value })} disabled={!!needle} aria-label="Sắp xếp">
+                {Object.entries(GL_SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </label>
+          </div>
         </div>
-        {!needle && f.sort === 'az' && list.length > 12 && <nav className="gl-letters" aria-label="Chữ cái">
-          {'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('').map(l => letters.has(l)
-            ? <a key={l} href={`#gl-letter-${l}`}>{l}</a> : <span key={l}>{l}</span>)}
-        </nav>}
+        {!loading && !error && hasFilter && <div className="rl-result-line gl-result">
+          {list.length} / {terms.length} thuật ngữ
+          <button className="rl-link" onClick={() => set({ q: '', ind: '' })}>Xóa bộ lọc</button>
+        </div>}
       </div>
 
       {loading && <div className="rl-skeleton"><div /><div /><div /></div>}
@@ -428,13 +435,14 @@ export function GlossaryPage({ slug, TopBar, Footer }) {
             const more = t.body || t.formula || t.example || t.related?.length
             return <article key={t.slug} id={`gl-${t.slug}`} className={`gl-entry ${isOpen ? 'open' : ''} ${t.slug === slug ? 'target' : ''}`}>
               <button type="button" className="gl-entry-row" onClick={() => toggle(t.slug)} aria-expanded={isOpen}>
-                <span className="gl-entry-term">{t.term}</span>
+                <span className="gl-entry-head">
+                  <span className={`gl-entry-term${termLines(t.term).length > 1 ? ' two' : ''}`}>{termLines(t.term).map((l, i) => <span key={i}>{l}</span>)}</span>
+                  <span className="gl-ind">{industryLabel(t.industry)}</span>
+                </span>
                 <span className="gl-entry-main">
                   <span className="gl-entry-names">{[t.full_name !== t.term && t.full_name, t.vi_name !== t.term && t.vi_name].filter(Boolean).join(' · ')}</span>
                   <span className="gl-entry-def">{t.short_def}</span>
                 </span>
-                <span className="gl-ind">{industryLabel(t.industry)}</span>
-                <span className="gl-chev" aria-hidden="true">{more ? (isOpen ? '−' : '+') : ''}</span>
               </button>
               {isOpen && more && <div className="gl-entry-body"><TermDetail term={t} byName={byName} linkPage={false} /></div>}
             </article>
