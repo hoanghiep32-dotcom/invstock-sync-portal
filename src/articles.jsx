@@ -87,6 +87,45 @@ function RowCard({ a, cats }) {
   </article>
 }
 
+// Trang chủ (/): khối "Thư viện bài viết". Ô lớn xoay vòng giữa các bài nổi bật và mới nhất (8 giây một bài, dừng khi rê chuột
+// hoặc người đọc chọn giảm chuyển động); bốn ô nhỏ chọn ngẫu nhiên theo ngày từ các bài còn lại, nên mỗi ngày trang chủ một khác
+// mà trong cùng một ngày ai vào cũng thấy giống nhau.
+const daySeed = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate() }
+export function seededShuffle(list, seed = daySeed()) {
+  const a = [...list]; let x = seed >>> 0 || 1
+  const rnd = () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296 }
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+  return a
+}
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+export function ArticlesShowcase() {
+  const r = useArt({ action: 'list', limit: 30 }, [])
+  const cat = useCategories()
+  const all = r.data?.articles || []
+  // Ô lớn xoay vòng tối đa 4 bài nổi bật/mới nhất, nhưng luôn chừa đủ 4 bài cho cột bên.
+  const spot = useMemo(() => [...all.filter(a => a.featured), ...all.filter(a => !a.featured)].slice(0, Math.max(1, Math.min(4, all.length - 4))), [all])
+  const side = useMemo(() => seededShuffle(all.filter(a => !spot.includes(a))).slice(0, 4), [all, spot])
+  const [i, setI] = useState(0)
+  const [hold, setHold] = useState(false)
+  useEffect(() => {
+    if (hold || spot.length < 2 || reducedMotion()) return
+    const t = setInterval(() => setI(v => (v + 1) % spot.length), 8000)
+    return () => clearInterval(t)
+  }, [hold, spot.length])
+  if (r.loading && !all.length) return <div className="ar-show ar-show-ghost" aria-busy="true"><div /><div /></div>
+  if (r.error || !all.length) return <p className="rl-muted">{r.error ? 'Chưa tải được bài viết.' : 'Chưa có bài viết nào được xuất bản.'}</p>
+  const big = spot[i % spot.length]
+  return <div className="ar ar-show" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
+    <div className="ar-show-main">
+      <div className="ar-show-fade" key={big.slug}><TileCard a={big} cats={cat.byslug} big /></div>
+      {spot.length > 1 && <div className="ar-show-dots" role="tablist" aria-label="Bài nổi bật">{spot.map((a, k) =>
+        <button key={a.slug} type="button" role="tab" aria-selected={k === i % spot.length} aria-label={a.title} className={k === i % spot.length ? 'on' : ''} onClick={() => setI(k)} />)}</div>}
+    </div>
+    <div className="ar-show-side">{side.map(a => <TileCard key={a.slug} a={a} cats={cat.byslug} />)}</div>
+  </div>
+}
+
 // Hồ sơ cổ phiếu (/co-phieu/<mã>): các bài viết có gắn mã này. Chỉ đọc từ lib-articles, không đụng tới snapshot hay chuyên đề.
 export function useStockArticles(ticker) {
   const r = useArt(ticker ? { action: 'list', ticker, limit: 24 } : null, [ticker])

@@ -1,0 +1,104 @@
+/* Trang chủ (/): lời chào ngắn, thanh tin mới chạy ngang, 1 – Thư viện nghiên cứu (dải thẻ gọn), 2 – Thư viện bài viết.
+   Dùng chung token màu, chữ, sáng/tối của Library (library.css, tokens.css). */
+
+/* Lời chào: một dòng tiêu đề, một dòng mô tả, ô tìm mở bảng lệnh. */
+.rl-hello{padding:6px 0 4px;max-width:760px}
+.rl-hello h1{font-size:var(--fs-2xl);font-weight:700;line-height:1.25;letter-spacing:-.01em;margin:0 0 14px}
+.rl-hello p{color:var(--text-2);font-size:var(--fs-base);margin:0 0 14px}
+.rl-hello-find{display:flex;align-items:center;gap:10px;width:100%;max-width:560px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);
+  color:var(--muted);font:inherit;font-size:var(--fs-sm);cursor:pointer;text-align:left}
+.rl-hello-find:hover{border-color:var(--accent)}
+.rl-hello-find svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;flex:none}
+.rl-hello-find kbd{margin-left:auto;font:inherit;font-size:var(--fs-xs);border:1px solid var(--line);border-radius:5px;padding:0 6px}
+
+/* Thanh tin mới: một dòng mảnh, chạy liên tục từ phải sang trái, dừng khi rê chuột. */
+.rl-ticker{display:flex;align-items:stretch;margin:18px 0 4px;border:1px solid var(--line);border-radius:999px;background:var(--surface);overflow:hidden;height:36px;font-size:var(--fs-sm)}
+.rl-ticker-label{flex:none;display:flex;align-items:center;gap:7px;padding:0 14px;font-weight:700;color:var(--accent);border-right:1px solid var(--line);background:var(--accent-soft)}
+.rl-ticker-label i{width:7px;height:7px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 0 var(--brand);animation:rl-pulse 2s infinite}
+@keyframes rl-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand) 60%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.rl-ticker-view{flex:1;min-width:0;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}
+.rl-ticker-track{display:flex;width:max-content;height:100%;align-items:center;animation:rl-marquee calc(var(--n,6) * 7s) linear infinite}
+.rl-ticker:hover .rl-ticker-track,.rl-ticker:focus-within .rl-ticker-track{animation-play-state:paused}
+.rl-ticker-dup{display:contents}
+@keyframes rl-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.rl-ticker a{display:inline-flex;align-items:center;gap:7px;padding:0 18px;white-space:nowrap;text-decoration:none;color:var(--text-2)!important;border-right:1px solid var(--line);height:100%}
+.rl-ticker a:hover .rl-tick-title{color:var(--accent)}
+.rl-ticker a b{color:var(--text);font-weight:700}
+.rl-ticker a.fresh b::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--brand);margin-left:5px;vertical-align:middle}
+.rl-tick-kind{font-size:11px;font-weight:600;padding:0 6px;border-radius:4px;line-height:1.6}
+.rl-tick-title{max-width:44ch;overflow:hidden;text-overflow:ellipsis}
+.rl-ticker time{color:var(--muted);font-size:var(--fs-xs)}
+@media (prefers-reduced-motion: reduce){
+  .rl-ticker-track{animation:none}
+  .rl-ticker-dup{display:none}
+  .rl-ticker-view{overflow-x:auto;scrollbar-width:none}
+}
+
+/* Kệ (một phần của trang chủ) */
+.rl-shelf{margin:30px 0 8px}
+.rl-shelf-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-bottom:12px}
+.rl-shelf-head h2{display:flex;align-items:center;gap:10px;font-size:var(--fs-lg);font-weight:700;margin:0}
+.rl-shelf-head h2 a{color:var(--text)!important;text-decoration:none}
+.rl-shelf-head h2 a:hover{color:var(--accent)!important}
+.rl-shelf-sub{font-weight:500;color:var(--text-2)}
+@media (max-width:600px){.rl-shelf-sub{display:block;font-size:var(--fs-sm);margin-top:2px}}
+.rl-shelf-no{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:var(--brand-navy,#1d5a9e);color:#fff;font-size:var(--fs-xs);font-weight:700}
+.rl-shelf-meta{font-size:var(--fs-sm);color:var(--muted)}
+.rl-shelf-nav{display:flex;align-items:center;gap:6px}
+.rl-shelf-nav button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--text-2);font-size:18px;line-height:1;cursor:pointer}
+.rl-shelf-nav button:hover{border-color:var(--accent);color:var(--accent)}
+.rl-shelf-all{font-size:var(--fs-sm);font-weight:700;color:var(--accent)!important;text-decoration:none;margin-left:6px;white-space:nowrap}
+
+/* 1 – Dải thẻ gọn: trượt ngang, bám thẻ */
+.rl-rail{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 3 * 14px) / 4);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 1px 6px}
+.rl-rail::-webkit-scrollbar{display:none}
+@media (max-width:1000px){.rl-rail{grid-auto-columns:calc((100% - 2 * 14px) / 3)}}
+@media (max-width:760px){.rl-rail{grid-auto-columns:calc((100% - 14px) / 2)}}
+@media (max-width:520px){.rl-rail{grid-auto-columns:82%}}
+.rl-mini{scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);
+  text-decoration:none;color:var(--text)!important;transition:border-color .15s,transform .15s}
+.rl-mini:hover{border-color:var(--accent);transform:translateY(-1px)}
+.rl-mini-top{display:flex;align-items:baseline;gap:6px;min-width:0}
+.rl-mini-top b{font-size:var(--fs-lg);font-weight:700;letter-spacing:-.01em}
+.rl-mini-top>span:not(.rl-badge){font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.04em}
+.rl-mini-top .rl-badge{margin-left:auto;align-self:center}
+.rl-mini-name{font-size:var(--fs-sm);font-weight:600;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl-mini-sector{font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
+.rl-mini-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 0;padding-top:10px;border-top:1px solid var(--line)}
+.rl-mini-facts dt{font-size:11px;color:var(--muted);white-space:nowrap}
+.rl-mini-facts dd{margin:1px 0 0;font-size:var(--fs-sm);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl-mini-facts dd.neg{color:var(--red)}
+.rl-mini-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;font-size:var(--fs-xs);min-height:22px}
+.rl-mini-narr{display:inline-flex;align-items:center;gap:5px;color:var(--teal);font-weight:600;white-space:nowrap}
+.rl-mini-go{color:var(--accent);font-weight:700}
+.rl-ico{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;flex:none}
+
+/* 2 – Thư viện bài viết: ô lớn xoay vòng + bốn ô nhỏ, gọn hơn trang /bai-viet */
+.ar-show{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+.ar-show-main{position:relative;min-width:0}
+.ar-show-fade{height:100%;animation:ar-fade .5s ease}
+@keyframes ar-fade{from{opacity:.25}to{opacity:1}}
+.ar-show-main .ar-tile{height:100%}
+.ar-show-main .ar-tile.big .ar-tile-img{aspect-ratio:16/8.2}
+.ar-show-main .ar-tile.big h3{font-size:var(--fs-lg)}
+.ar-show-dots{position:absolute;top:12px;right:12px;display:flex;gap:6px;padding:5px 8px;border-radius:999px;background:#0b1c29a6}
+.ar-show-dots button{width:8px;height:8px;border-radius:50%;border:0;padding:0;background:#ffffff80;cursor:pointer}
+.ar-show-dots button.on{background:#fff;width:18px;border-radius:4px}
+.ar-show-side{display:grid;grid-template-columns:1fr 1fr;gap:14px;min-width:0}
+.ar-show-side .ar-tile-img{aspect-ratio:16/9}
+.ar-show-side .ar-tile h3{font-size:var(--fs-sm);line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ar-show-side .ar-tile-body{padding:10px 12px 12px}
+.ar-show-ghost{min-height:320px}
+.ar-show-ghost>div{border-radius:12px;background:var(--surface-2)}
+@media (max-width:860px){.ar-show{grid-template-columns:1fr}}
+@media (max-width:480px){.ar-show-side{grid-template-columns:1fr 1fr;gap:10px}.ar-show-side .ar-meta span{display:none}}
+
+/* Thẻ Full Research ở trang /thu-vien: tên công ty một dòng, dòng bài đọc gọn. */
+.rl-card h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl-card-narr{gap:6px}
+.rl-card-narr .rl-ico{color:var(--teal)}
+.rl-card-narr-k{color:var(--teal);font-weight:600;white-space:nowrap;flex:none}
+.rl-card-narr em::before{content:'·';margin-right:6px;color:var(--muted)}
+.rl-card-foot>span:first-child{min-width:0}
+.rl-card-cta{white-space:nowrap}
+.rl-card-actions{flex:none}

@@ -4,7 +4,7 @@ import { api, fnGet, originOf, esc } from './_seo.js'
 export default async function handler(req, res) {
   const origin = originOf(req)
   const [list, gl, arts] = await Promise.all([api({ action: 'list' }), api({ action: 'glossary' }, 600000), fnGet('lib-articles', { action: 'list', limit: 100 }, 600000)])
-  const urls = [{ loc: '/', mod: list?.research?.map(i => i.published_at).sort().pop() }, { loc: '/nganh' }, { loc: '/thuat-ngu' }]
+  const urls = [{ loc: '/', mod: list?.research?.map(i => i.published_at).sort().pop() }, { loc: '/thu-vien', mod: list?.research?.map(i => i.published_at).sort().pop() }, { loc: '/nganh' }, { loc: '/thuat-ngu' }]
   for (const i of list?.research || []) {
     if (i.visibility && i.visibility !== 'public') continue
     const href = `/co-phieu/${encodeURIComponent(i.ticker)}${(i.exchange || 'HOSE') === 'HOSE' ? '' : `?san=${i.exchange}`}`
