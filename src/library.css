@@ -1243,3 +1243,7 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
   .rl-candidate-row{grid-template-columns:36px minmax(0,1fr) 84px;row-gap:8px;column-gap:10px}
   .rl-candidate-row>.rl-candidate-num{grid-column:auto;text-align:left}
 }
+
+/* Trang công khai chỉ dùng một font (Be Vietnam Pro): mã nội dòng, mã nguồn tham chiếu, phím tắt và mã băm không còn dùng font đơn cách. Admin (ô soạn thảo) vẫn giữ font đơn cách để soạn Markdown. */
+.rl code,.rl kbd,.rl pre,.rl-nv-body code,.rl-nv-body pre,.nv-ref-src b,.nv-refcheck code,.rl-meta code,.rl-search-hint kbd,.rl-find kbd,.rl-palette kbd{font-family:var(--font-ui)}
+.rl-nv-body code{font-size:.9em}

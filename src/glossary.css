@@ -126,3 +126,6 @@
   .gl-page .rl-chips button{flex:none}
   .gl-letters a,.gl-letters span{flex:none}
 }
+
+/* Công thức thuật ngữ dùng cùng font với toàn trang. */
+.gl-formula code{font-family:var(--font-ui)}
