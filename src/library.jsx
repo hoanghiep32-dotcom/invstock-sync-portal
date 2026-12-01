@@ -7,7 +7,7 @@ import { ICB, icbOf, icbName, icbChildren } from './icb.js'
 import { AccountButton, queuePrefsSync, useAccount, PREFS_EVENT } from './account.jsx'
 import { NarrativeBody, narrativeSections, NarrativeRefs, narrativeRefs } from './narrative.jsx'
 import { parseNarrative } from '../supabase/functions/_shared/narrative.js'
-import ArticlesRoute from './articles.jsx'
+import ArticlesRoute, { useStockArticles, StockArticles } from './articles.jsx'
 
 // Thư viện công khai v2 – giao diện đọc.
 // Chỉ đọc bản đã xuất bản qua Edge Function public-research-library.
@@ -2063,6 +2063,7 @@ function ResearchPage({ ticker, exchange, tab }) {
   const report = useApi({ action: 'research', ticker, exchange }, [ticker, exchange])
   const history = useApi({ action: 'history', ticker, exchange }, [ticker, exchange])
   const notes = useApi({ action: 'notes', ticker, exchange }, [ticker, exchange])
+  const arts = useStockArticles(ticker)
   const crit = useApi({ action: 'criteria' }, [])
   const narrList = useApi({ _fn: 'narr', action: 'list', ticker, exchange }, [ticker, exchange])
   const [size, setSize] = useReaderSize()
@@ -2113,10 +2114,10 @@ function ResearchPage({ ticker, exchange, tab }) {
             kicker={`Báo cáo phân tích đầy đủ · Dữ liệu đến ${dateText(data.cutoff)}`}
             title={<>{data.company || ticker} <span className="rl-ticker-pill">{ticker} · {data.exchange}</span></>}
             sub={<SectorSub data={data} />} />
-          <ProfileTabs item={item} tab={tab} history={history.data} noteCount={notes.data?.notes?.length || 0} narrative={Boolean(mainNarr)} />
+          <ProfileTabs item={item} tab={tab} history={history.data} noteCount={(notes.data?.notes?.length || 0) + arts.total} narrative={Boolean(mainNarr)} />
           {narrPending && <Skeleton rows={5} />}
           {reading && <NarrativeView item={item} data={data} meta={mainNarr} narr={narr} parsed={parsed} sections={narrSections} active={active}
-            history={history.data} noteNarrs={narrs.filter(n => n.target_type === 'note_version')} notes={notes.data?.notes || []} />}
+            history={history.data} noteNarrs={narrs.filter(n => n.target_type === 'note_version')} notes={notes.data?.notes || []} arts={arts} />}
           {overview && tab === 'tong-quan' && narrList.data && <p className="rl-nv-none">Bản R{data.revision} chưa có bài đọc (Research Narrative) đã duyệt; dưới đây là dữ liệu nghiên cứu có cấu trúc.{olderNarr ? ` Bài đọc hiện có viết cho một bản trước nên không hiển thị như bản hiện hành.` : ''}</p>}
           {overview && <>
             <RecordStatus data={data} role="current" item={item} history={history.data} />
@@ -2128,7 +2129,7 @@ function ResearchPage({ ticker, exchange, tab }) {
               <ResearchArticle data={data} criteria={crit.data?.criteria} />
             </div></BlockProvider></NotesProvider>
           </>}
-          {tab === 'chuyen-de' && <TopicsTab item={item} notes={notes} current={data} narrs={narrs} />}
+          {tab === 'chuyen-de' && <TopicsTab item={item} notes={notes} current={data} narrs={narrs} arts={arts} />}
           {tab === 'phien-ban' && <VersionsTab item={item} history={history} currentId={data.record_id} />}
         </>}
       </main>
@@ -2329,7 +2330,7 @@ function NarrativeArticle({ n, parsed, revision, kicker, warn, compact = false, 
   </article></NarrativeRefs.Provider>
 }
 
-function NarrativeView({ item, data, meta, narr, parsed, sections, active, history, noteNarrs, notes }) {
+function NarrativeView({ item, data, meta, narr, parsed, sections, active, history, noteNarrs, notes, arts }) {
   const n = narr.data
   const target = (history?.items || []).find(i => i.record_id === meta.record_id)
   const revision = meta.record_id === data.record_id ? data.revision : target?.revision
@@ -2346,14 +2347,14 @@ function NarrativeView({ item, data, meta, narr, parsed, sections, active, histo
       <SectionNav sections={sections} active={active} />
       <NarrativeArticle n={n} parsed={parsed} revision={revision} refs={refs} cite={`${n.title}, ${item.ticker} R${revision ?? '?'}`} kicker={`Bài đọc · ${data.company || item.ticker}`}
         warn={older && <div className="rl-nv-warn">Bài đọc này viết cho R{revision ?? '?'}. Bản hiện hành là R{data.revision}; kết luận ở dòng trên theo R{data.revision}. Số liệu trong bài có thể đã thay đổi.</div>}>
-        <NarrativeNext item={item} noteNarrs={noteNarrs} notes={notes} />
+        <NarrativeNext item={item} noteNarrs={noteNarrs} notes={notes} arts={arts} />
       </NarrativeArticle>
     </div>}
   </>
 }
 
 // Cuối bài đọc: đi tiếp sang chuyên đề có bài đọc và sang phần số liệu.
-function NarrativeNext({ item, noteNarrs, notes }) {
+function NarrativeNext({ item, noteNarrs, notes, arts }) {
   const title = id => notes.find(x => x.note_version_id === id)
   return <nav className="rl-nv-next" aria-label="Đọc tiếp">
     <div className="rl-nv-next-title">Đọc tiếp</div>
@@ -2363,6 +2364,7 @@ function NarrativeNext({ item, noteNarrs, notes }) {
         <b>{x.title}</b>{x.subtitle && <span>{x.subtitle}</span>}</a>)}
       <a href={profileHref(item, 'du-lieu')}><small>Nâng cao</small><b>Dữ liệu & định giá</b><span>Định giá, điểm chất lượng, rủi ro, tài chính và nguồn theo từng mục của bản nghiên cứu.</span></a>
       <a href={profileHref(item, 'chuyen-de')}><small>Tất cả</small><b>Chuyên đề của {item.ticker}</b><span>Các nghiên cứu bổ sung được duyệt và xuất bản riêng.</span></a>
+      {arts?.total > 0 && <a href={profileHref(item, 'chuyen-de') + '#bai-viet'}><small>{arts.total} bài</small><b>Bài viết về {item.ticker}</b><span>{arts.articles.slice(0, 2).map(a => a.title).join(' · ')}</span></a>}
     </div>
   </nav>
 }
@@ -2375,18 +2377,20 @@ const NOTE_OUTCOME = {
   URGENT_REVIEW: { vi: 'Cần rà soát gấp', tone: 'red' }
 }
 
-function TopicsTab({ item, notes, current, narrs = [] }) {
+function TopicsTab({ item, notes, current, narrs = [], arts }) {
   const list = notes.data?.notes || []
+  const hasArts = arts?.total > 0
   return <section className="rl-ptab-body">
     {notes.loading && <Skeleton rows={2} />}
     {notes.error && <Empty tone="error">Chưa tải được chuyên đề ({notes.error}).</Empty>}
-    {!notes.loading && !notes.error && !list.length && <Empty>Chưa có bài chuyên đề nào cho {item.ticker}.<br />
+    {!notes.loading && !notes.error && !list.length && !hasArts && <Empty>Chưa có bài chuyên đề nào cho {item.ticker}.<br />
       <span className="rl-small">Chuyên đề (Deep Dive, sở hữu, chất lượng lợi nhuận…) được duyệt và xuất bản riêng, hiển thị tại đây và tại đúng mục của bài. Chuyên đề không tự thay đổi định giá, điểm hay quyết định của bản hiện hành.</span>
     </Empty>}
     {list.length > 0 && <>
       <p className="rl-muted rl-small">Chuyên đề được duyệt và xuất bản riêng. Chúng không tự thay đổi định giá, điểm hay quyết định của bản hiện hành{current ? ` (R${current.revision})` : ''}; khi được tích hợp sẽ có bản mới.</p>
       <div className="rl-note-list">{list.map(n => <NoteCard key={n.note_version_id} item={item} n={n} current={current} narr={narrs.find(x => x.note_version_id === n.note_version_id)} />)}</div>
     </>}
+    <StockArticles ticker={item.ticker} res={arts} />
   </section>
 }
 

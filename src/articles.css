@@ -152,3 +152,9 @@
 .ar-topic-kids{font-size:var(--fs-xs);color:var(--muted);margin-top:auto}
 @media (max-width:980px){.ar-explore-grid{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){.ar-explore-grid{grid-template-columns:1fr}}
+
+/* Hồ sơ cổ phiếu: Bài viết về <mã> (trong tab Chuyên đề) */
+.ar-stock{margin:28px 0 8px;padding-top:20px;border-top:1px solid var(--line)}
+.ar-stock h2{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:var(--fs-lg, 1.2rem)}
+.ar-stock h2 small{font-size:var(--fs-xs);font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 8px}
+.ar-stock>p{margin:0 0 14px}
