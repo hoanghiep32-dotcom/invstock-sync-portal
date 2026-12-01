@@ -105,3 +105,12 @@
 /* Số thứ tự kệ ở nền tối: dùng mint để không chìm vào nền navy */
 :root[data-theme=dark] .rl-shelf-no{background:var(--brand-mint,#52B7A5);color:#091722}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .rl-shelf-no{background:var(--brand-mint,#52B7A5);color:#091722}}
+
+/* Trang chủ không còn lời chào và khung tìm: tiêu đề ẩn cho trình đọc màn hình, dải tin mới lên đầu. */
+.rl-sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.rl-landing .rl-main > .rl-ticker:first-of-type{margin-top:6px}
+/* Nút ‹ › và liên kết "Mở …→" dồn về lề phải của dòng tiêu đề. */
+.rl-shelf-head .rl-push{margin-left:auto}
+/* Ba số trong thẻ: khoảng trống giữa các cột bằng nhau (cột rộng theo chữ, dàn đều hai mép). */
+.rl-mini-facts{display:flex;justify-content:space-between;gap:12px}
+.rl-mini-facts>div{min-width:0}
