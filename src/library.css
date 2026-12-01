@@ -1127,3 +1127,64 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 .rl-palette-foot{font-size:var(--fs-xs);align-items:center}
 .rl-palette kbd{font-family:inherit;font-size:11px;font-weight:600;line-height:1;padding:3px 6px}
 .rl-palette-item[aria-selected="true"]{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--brand-mint,#52B7A5)}
+
+/* ---------- Stock Tracker: tiêu đề gọn, bộ lọc cùng hàng tab, nút đổi kiểu hiển thị ---------- */
+.rl-intro-stack h1{margin:0}
+.rl-intro-stack .rl-intro-meta{margin:2px 0 0!important;display:block}
+.rl-intro-stack + .rl-ticker{margin-top:18px}
+/* Hàng tab: tab bên trái, bộ lọc + nút Ngành bên phải; mọi ô cùng cao 34px, bo tròn, chữ màu nhấn. */
+.rl-tabs{align-items:center;flex-wrap:wrap;column-gap:4px}
+.rl-tabs-tools{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:6px 0}
+.rl-tabs-tools .rl-tabs-link{margin-left:0}
+.rl-tabs-link,.rl-pill{box-sizing:border-box;height:34px;line-height:1;border:1px solid var(--line);border-radius:999px;background:transparent;
+  font-family:inherit;font-size:var(--fs-sm);font-weight:600;color:var(--accent)!important;transition:border-color .15s}
+.rl-tabs-link{padding:0 14px}
+.rl-pill{margin:0!important;display:inline-flex;align-items:center;gap:6px;padding:0 12px;cursor:pointer;white-space:nowrap}
+.rl-pill:hover,.rl-pill:focus-within{border-color:var(--accent)}
+.rl-pill>span{color:var(--accent)}
+.rl-pill select,.rl-pill input{appearance:none;-webkit-appearance:none;-moz-appearance:textfield;border:0!important;outline:none;box-shadow:none!important;
+  background:transparent!important;margin:0;padding:0!important;height:32px;font:inherit;font-weight:500;color:var(--accent)!important;cursor:pointer}
+.rl-pill select{padding-right:16px!important;max-width:170px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;background-position:right center!important;background-size:12px!important}
+.rl-pill select option{color:var(--text);background:var(--surface)}
+.rl-pill input{width:3.2ch;cursor:text;text-align:right}
+.rl-pill input::placeholder{color:var(--accent);opacity:.55}
+.rl-pill input::-webkit-outer-spin-button,.rl-pill input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.rl-pill em{font-style:normal;font-weight:500;margin-left:-4px}
+/* Hàng chip lọc + nút đổi kiểu hiển thị ở mép phải. */
+.rl-filter-bar{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.rl-filter-bar .rl-chips button{box-sizing:border-box;height:34px;padding:0 14px;line-height:1;display:inline-flex;align-items:center;gap:4px}
+.rl-filters .rl-view-toggle{margin-left:auto;box-sizing:border-box;height:34px;display:inline-flex;align-items:center;gap:2px;padding:3px;
+  border:1px solid var(--line);border-radius:999px;background:transparent;overflow:visible}
+.rl-filters .rl-view-toggle button{width:34px;height:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;
+  border:0;border-radius:999px;background:transparent;color:var(--muted);cursor:pointer;transition:color .15s,background .15s}
+.rl-filters .rl-view-toggle button:hover{color:var(--accent)}
+.rl-filters .rl-view-toggle button.active{background:var(--accent-soft);color:var(--accent)}
+.rl-filters .rl-view-toggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;display:block}
+.rl-filters .rl-saved{margin-top:0}
+.rl-filters + .rl-cards,.rl-filters + .rl-table-wrap,.rl-filters + div{margin-top:6px}
+@media (max-width:720px){
+  .rl-tabs-tools{width:100%;margin-left:0;justify-content:flex-start;padding:10px 0;gap:8px}
+  .rl-tabs-tools>*{flex:1 1 auto;justify-content:space-between}
+  .rl-tabs-tools .rl-tabs-link{justify-content:center;flex:0 0 auto}
+  .rl-filters .rl-view-toggle{display:none}
+}
+.rl-pill-val{display:inline-grid;align-items:center;position:relative}
+.rl-pill-val>*{grid-area:1/1}
+.rl-pill-sizer{visibility:hidden;white-space:nowrap;font-weight:500;padding-right:16px}
+.rl-pill .rl-pill-val select{width:100%!important;max-width:none;min-width:0}
+.rl-pill input[type=number]{flex:none}
+
+.rl-pill .rl-pill-val select{position:absolute;inset:0;width:100%!important;height:100%}
+.rl-tabs-tools{gap:6px}
+.rl-pill{padding:0 10px;gap:5px}
+.rl-tabs-link{padding:0 12px}
+.rl-tabs > button{padding-inline:12px}
+.rl-pill-sizer{padding-right:14px}
+.rl-pill select{background-size:10px!important}
+.rl-pill-sizer{padding-right:20px}
+.rl-pill input[type=number]{text-align:left;width:auto;min-width:1.3ch!important}
+.rl-cards>*{min-width:0}
+.rl-card-head>:first-child{min-width:0}.rl-card-tr{flex:none}
+.rl-tabs + .rl-cards,.rl-tabs + .rl-empty{margin-top:16px}
