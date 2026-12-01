@@ -175,12 +175,22 @@ function Sidebar({ cat, active }) {
   </aside>
 }
 
+// Thanh menu chuyên mục do admin sắp đặt (Admin > Bài viết > Thanh menu), không cần đổi CSDL:
+// chuyên mục có sort_order < MENU_HIDDEN nằm trên menu theo thứ tự sort_order; từ MENU_HIDDEN trở lên là ẩn.
+// Khi admin chưa từng sắp đặt (không chuyên mục nào ≥ MENU_HIDDEN), giữ cách cũ: chuyên mục gốc có bài.
+export const MENU_HIDDEN = 1000
+export const menuConfigured = cats => cats.some(c => (c.sort_order ?? 0) >= MENU_HIDDEN)
+export function menuCats(cats) {
+  const list = [...cats].sort((a, b) => (a.sort_order ?? 100) - (b.sort_order ?? 100) || a.name.localeCompare(b.name, 'vi'))
+  return menuConfigured(list) ? list.filter(c => (c.sort_order ?? 0) < MENU_HIDDEN) : list.filter(c => !c.parent_slug && (c.count == null || c.count > 0))
+}
+
 // Dải chuyên mục tối ngay dưới thanh trên cùng (giống menu chính của site cũ).
 function CatBar({ cat, active }) {
   return <nav className="ar-catbar" aria-label="Chuyên mục bài viết">
     <div className="ar-catbar-inner">
       <a href="/bai-viet" className={!active ? 'active' : ''}>Tất cả bài viết</a>
-      {cat.categories.filter(c => c.count > 0 && !c.parent_slug).map(c => <a key={c.slug} href={catHref(c.slug)} className={active === c.slug ? 'active' : ''}>{c.name}</a>)}
+      {menuCats(cat.categories).map(c => <a key={c.slug} href={catHref(c.slug)} className={active === c.slug ? 'active' : ''}>{c.name}</a>)}
     </div>
   </nav>
 }
@@ -300,7 +310,6 @@ export function ArticleView({ a, related = [], cats = {}, sections = [], preview
         <div className="ar-share">
           {!preview && <button type="button" onClick={copy}>{copied ? 'Đã sao chép link' : 'Sao chép link bài'}</button>}
           {!preview && <button type="button" onClick={() => window.print()}>In / lưu PDF</button>}
-          {a.original_url && <span className="rl-muted">Đăng lần đầu tại {new URL(a.original_url).hostname}{a.written_at ? `, ${dateVi(a.written_at)}` : ''}</span>}
         </div>
       </article>
     </div>
