@@ -11,7 +11,9 @@
 //   GET  ?action=admin_get&id=...             toàn văn bất kỳ bài nào (xem trước bản nháp)
 //   POST { action: "inspect", body_md, target? }            đọc đầu bài, dò đích, đối chiếu; không ghi gì
 //   POST { action: "upload", body_md, filename, target_type, target_id, target_sha256, visibility }  lưu bản nháp
-//   POST { action: "publish", narrative_id, approval_text, checklist?, review_note? }  approval_text kết thúc bằng 8 ký tự cuối body_sha256
+//   POST { action: "publish", narrative_id, approval_text, visibility?, checklist?, review_note? }  approval_text kết thúc bằng 8 ký tự cuối body_sha256;
+//        visibility ('public' | 'members') chốt phạm vi lúc xuất bản, không được rộng hơn đích
+//   POST { action: "set_visibility", narrative_id, expected_sha256, visibility, reason }  đổi phạm vi bài đang xuất bản (hai chiều, ghi nhật ký)
 //   POST { action: "withdraw", narrative_id, reason }
 //   POST { action: "delete_draft", narrative_id }
 import { cors, json, serviceClient, callerId, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
@@ -259,6 +261,14 @@ Deno.serve(async (req) => {
       if (approval.slice(-8).toLowerCase() !== n.body_sha256.slice(-8)) return json({ error: "approval_must_end_with_hash8", expected_suffix_len: 8 }, 400);
       const recomputed = await sha256Hex(new TextEncoder().encode(n.body_md));
       if (recomputed !== n.body_sha256) return json({ error: "stored_body_hash_mismatch" }, 409);
+      if (body.visibility !== undefined && !["public", "members"].includes(body.visibility)) return json({ error: "visibility_invalid" }, 400);
+      if (body.visibility && body.visibility !== n.visibility) {
+        if (n.status !== "draft") return json({ error: "narrative_not_draft" }, 409);
+        // Bản nháp chưa chốt nên đổi được phạm vi; RPC xuất bản ngay sau đó chốt lại.
+        const { error: ve } = await db.from("lib_narratives").update({ visibility: body.visibility }).eq("narrative_id", id).eq("status", "draft");
+        if (ve) throw ve;
+        n.visibility = body.visibility;
+      }
       const t = await loadTarget(db, n.target_type, n.target_id);
       const checks = consistency(parseNarrative(n.body_md), t, { type: n.target_type, id: n.target_id, sha256: n.target_sha256 }, n.visibility, n.body_md.length);
       if (!t?.published_visibility) checks.push({ key: "target_pub", level: "error", message: "Đích chưa xuất bản hoặc đã thu hồi." });
@@ -269,7 +279,7 @@ Deno.serve(async (req) => {
       if (res.error) throw new HttpError(409, res.error.message);
       const { data: back } = await db.from("lib_narratives").select("status,body_md,published_at").eq("narrative_id", id).single();
       const readback = back ? await sha256Hex(new TextEncoder().encode(back.body_md)) : "";
-      return json({ success: true, ...res.data, status: back?.status, published_at: back?.published_at, readback_ok: readback === n.body_sha256 });
+      return json({ success: true, ...res.data, status: back?.status, visibility: n.visibility, published_at: back?.published_at, readback_ok: readback === n.body_sha256 });
     }
 
     if (action === "withdraw") {
@@ -282,6 +292,22 @@ Deno.serve(async (req) => {
       if (error) throw error;
       if (!data) return json({ error: "not_withdrawable" }, 409);
       return json({ success: true, ...data });
+    }
+
+    if (action === "set_visibility") {
+      const id = String(body.narrative_id ?? "").toLowerCase();
+      const sha = String(body.expected_sha256 ?? "").toLowerCase();
+      const vis = String(body.visibility ?? "");
+      const reason = String(body.reason ?? "").trim();
+      if (!UUID.test(id)) return json({ error: "narrative_id_required" }, 400);
+      if (!SHA.test(sha)) return json({ error: "expected_sha256_required" }, 400);
+      if (!["public", "members"].includes(vis)) return json({ error: "visibility_invalid" }, 400);
+      if (reason.length < 5) return json({ error: "reason_required" }, 400);
+      const { data, error } = await db.rpc("lib_narrative_set_visibility", { p_narrative_id: id, p_expected_sha256: sha, p_visibility: vis, p_actor: uid, p_reason: reason });
+      if (error) return json({ error: error.message }, 409);
+      const { data: back } = await db.from("lib_narratives").select("narrative_id,status,visibility,body_md").eq("narrative_id", id).maybeSingle();
+      const readback = back ? await sha256Hex(new TextEncoder().encode(back.body_md)) : "";
+      return json({ success: back?.visibility === vis && readback === sha, ...data, readback_ok: readback === sha });
     }
 
     if (action === "delete_draft") {
