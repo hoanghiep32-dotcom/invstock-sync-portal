@@ -1047,20 +1047,15 @@ function Landing() {
   }, [all])
   const railRef = useRef(null)
   const { step, bind } = useAutoScroll(railRef, { enabled: ordered.length > 1 })
-  const narrCount = all.filter(r => narrByRecord.has(r.record_id)).length
   return <div className="rl rl-landing">
     <TopBar />
     <main className="rl-main">
-      <section className="rl-hello">
-        <h1>Hiểu doanh nghiệp trước khi định giá.</h1>
-        <button type="button" className="rl-hello-find" onClick={openPalette}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>Tìm mã, công ty, thuật ngữ hoặc bài viết…<kbd>⌘K</kbd></button>
-      </section>
+      <h1 className="rl-sr-only">InvStock Tracker</h1>
       {!loading && !error && <NewsTicker feed={feed} byTicker={new Map(all.map(r => [r.ticker, r]))} />}
 
       <section className="rl-shelf" aria-labelledby="shelf-research">
         <div className="rl-shelf-head">
           <h2 id="shelf-research"><span className="rl-shelf-no">1</span><a href={LIB}>Stock Tracker<span className="rl-shelf-sub"> – Hiểu doanh nghiệp qua các câu hỏi lớn</span></a></h2>
-          {!loading && !error && <span className="rl-shelf-meta">{all.length} doanh nghiệp{narrCount ? ` · ${narrCount} có bài đọc` : ''}</span>}
           <span className="rl-push rl-shelf-nav">
             {ordered.length > 1 && <><button type="button" onClick={() => step(-1)} aria-label="Thẻ trước">‹</button><button type="button" onClick={() => step(1)} aria-label="Thẻ sau">›</button></>}
             <a className="rl-shelf-all" href={LIB}>Mở Stock Tracker →</a>
