@@ -291,10 +291,10 @@ function Drawer({ term: t, onClose, onOpen, byName }) {
 
 /* ---------- Trang tra cứu thuật ngữ ---------- */
 
-// Tên thuật ngữ dưới 4 từ nằm một hàng; từ 4 từ trở lên chia đôi thành 2 hàng.
+// Tên thuật ngữ từ 4 từ trở xuống nằm một hàng; trên 4 từ chia đôi thành 2 hàng.
 const termLines = term => {
   const w = String(term || '').trim().split(/\s+/)
-  if (w.length < 4) return [w.join(' ')]
+  if (w.length <= 4) return [w.join(' ')]
   const h = Math.ceil(w.length / 2)
   return [w.slice(0, h).join(' '), w.slice(h).join(' ')]
 }

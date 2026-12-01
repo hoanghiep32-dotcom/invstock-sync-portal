@@ -157,3 +157,7 @@
   .gl-entry-row{grid-template-columns:1fr;gap:8px}
   .gl-entry-head{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}
 }
+/* Nhãn nhóm ngành dưới tên: bo góc vuông nhẹ, chữ thẳng mép trái với tên thuật ngữ (nền lùi ra bằng đúng phần đệm). */
+.gl-entry-row{grid-template-columns:200px minmax(0,1fr)}
+.gl-entry-head .gl-ind{border-radius:4px;padding:1px 6px;margin-left:-6px}
+@media (max-width:720px){.gl-entry-head .gl-ind{margin-left:0}}
