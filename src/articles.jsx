@@ -87,6 +87,22 @@ function RowCard({ a, cats }) {
   </article>
 }
 
+// Hồ sơ cổ phiếu (/co-phieu/<mã>): các bài viết có gắn mã này. Chỉ đọc từ lib-articles, không đụng tới snapshot hay chuyên đề.
+export function useStockArticles(ticker) {
+  const r = useArt(ticker ? { action: 'list', ticker, limit: 24 } : null, [ticker])
+  return { loading: r.loading, error: r.error, articles: r.data?.articles || [], total: r.data?.total || 0 }
+}
+
+export function StockArticles({ ticker, res }) {
+  const cat = useCategories()
+  if (!res?.articles?.length) return null
+  return <section className="ar-stock" aria-labelledby="ar-stock-h" id="bai-viet">
+    <h2 id="ar-stock-h">Bài viết về {ticker} <small>{res.total}</small></h2>
+    <p className="rl-muted rl-small">Bài phân tích, bình luận có gắn mã {ticker} trong mục <a href="/bai-viet">Bài viết</a>. Bài viết là góc nhìn của tác giả; chúng không thay đổi định giá, điểm hay quyết định của bản nghiên cứu hiện hành.</p>
+    <div className="ar-rows">{res.articles.map(a => <RowCard key={a.slug} a={a} cats={cat.byslug} />)}</div>
+  </section>
+}
+
 function TileCard({ a, cats, big = false }) {
   return <article className={`ar-tile${big ? ' big' : ''}`}>
     <a href={articleHref(a.slug)} className="ar-tile-img" tabIndex={-1} aria-hidden="true"><Cover a={a} /></a>
