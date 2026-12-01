@@ -45,6 +45,12 @@ function useArt(params, deps) {
 }
 
 export const articleHref = slug => `/bai-viet/${slug}`
+// Tránh dòng cuối của tiêu đề chỉ còn 1 từ: nối 2 từ cuối bằng dấu cách không ngắt (tiêu đề từ 3 từ trở lên).
+export const noOrphan = (text = '') => {
+  const t = String(text || '').trim()
+  const w = t.split(/\s+/)
+  return w.length < 3 ? t : t.replace(/\s+(\S+)$/, '\u00A0$1')
+}
 const catHref = slug => `/bai-viet/chuyen-muc/${slug}`
 const tagHref = tag => `/bai-viet/the/${encodeURIComponent(tag)}`
 const dateVi = v => v ? new Date(v).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
@@ -79,7 +85,7 @@ function RowCard({ a, cats }) {
     <a href={articleHref(a.slug)} className="ar-row-img" tabIndex={-1} aria-hidden="true"><Cover a={a} /></a>
     <div className="ar-row-body">
       <div className="ar-labels">{(a.categories || []).slice(0, 2).map(c => <CatLabel key={c} slug={c} cats={cats} small />)}</div>
-      <h3><a href={articleHref(a.slug)}>{a.title}</a></h3>
+      <h3><a href={articleHref(a.slug)}>{noOrphan(a.title)}</a></h3>
       {a.excerpt && <p className="ar-excerpt">{a.excerpt}</p>}
       <div className="ar-row-foot"><Meta a={a} /><a className="ar-more" href={articleHref(a.slug)}>Đọc tiếp →</a></div>
     </div>
@@ -146,7 +152,7 @@ function TileCard({ a, cats, big = false }) {
     <a href={articleHref(a.slug)} className="ar-tile-img" tabIndex={-1} aria-hidden="true"><Cover a={a} /></a>
     <div className="ar-tile-body">
       <div className="ar-labels">{(a.categories || []).slice(0, 1).map(c => <CatLabel key={c} slug={c} cats={cats} small />)}</div>
-      <h3><a href={articleHref(a.slug)}>{a.title}</a></h3>
+      <h3><a href={articleHref(a.slug)}>{noOrphan(a.title)}</a></h3>
       {big && a.excerpt && <p className="ar-excerpt">{a.excerpt}</p>}
       <Meta a={a} />
     </div>
@@ -324,7 +330,7 @@ export function ArticleView({ a, related = [], cats = {}, sections = [], preview
     <header className={`ar-pagehead${sections.length >= 3 ? ' with-toc' : ''}`}>
       <div className="ar-pagehead-inner">
         <div className="ar-labels">{(a.categories || []).map(c => <CatLabel key={c} slug={c} cats={cats} />)}</div>
-        <h1>{a.title}</h1>
+        <h1>{noOrphan(a.title)}</h1>
         {a.excerpt && !leadInBody && <p className="ar-lead">{a.excerpt}</p>}
         <div className="ar-byline"><b>{authorName(a.author)}</b><Meta a={a} /></div>
       </div>
