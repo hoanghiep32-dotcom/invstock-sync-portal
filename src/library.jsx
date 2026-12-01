@@ -550,6 +550,19 @@ function StarButton({ item }) {
 
 // Bộ lọc đã lưu: tên + chuỗi truy vấn, lưu trong trình duyệt.
 const SAVED_KEY = 'invstock_saved_filters_v1'
+// Ô lọc dạng viên thuốc: chiều rộng ô chọn theo đúng chữ đang chọn (chữ ẩn làm thước, select phủ lên trên).
+function PillSelect({ label, value, onChange, options }) {
+  const current = (options.find(([k]) => k === value) || options[0])?.[1] || ''
+  return <label className="rl-pill"><span>{label}</span>
+    <span className="rl-pill-val"><span className="rl-pill-sizer" aria-hidden="true">{current}</span>
+      <select value={value} onChange={e => onChange(e.target.value)} aria-label={label}>{options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></span></label>
+}
+// Ba kiểu hiển thị danh sách: icon cùng khung 20×20, nét 1.6 để cân nhau.
+const VIEW_MODES = [
+  ['cards', 'Dạng thẻ', <><rect x="3" y="3" width="5.5" height="5.5" rx="1.2" /><rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2" /><rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2" /><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2" /></>],
+  ['table', 'Dạng danh sách', <><path d="M3.5 5h13M3.5 10h13M3.5 15h13" /></>],
+  ['sector', 'Theo ngành', <><rect x="3" y="3" width="14" height="4" rx="1.2" /><path d="M6 11h11M6 15h11M3.5 11h.01M3.5 15h.01" /></>]
+]
 const FILTER_KEYS = ['q', 'decision', 'gate', 'sector', 'watch', 'narr', 'minScore', 'minMos']
 function filterSummary(f) {
   const parts = []
@@ -1076,7 +1089,6 @@ function Landing() {
 function LibraryHome() {
   const { data, loading, error } = useApi({ action: 'list' }, [])
   const [f, setF] = useState(readQuery)
-  const searchRef = useRef(null)
   const watch = useWatch()
   const feed = useFeed()
   const narrByRecord = useMemo(() => narrativeIndex(feed.items), [feed.items])
@@ -1084,15 +1096,6 @@ function LibraryHome() {
   useEffect(() => { writeQuery(f) }, [f])
   useEffect(() => { document.title = 'Stock Tracker · InvStock' }, [])
   useScrollMemory('thu-vien', !loading)
-  useEffect(() => {
-    const onKey = e => {
-      if (e.key === '/' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
-        e.preventDefault(); searchRef.current?.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
 
   const all = data?.research || []
   const screenings = data?.screenings || []
@@ -1123,19 +1126,9 @@ function LibraryHome() {
   return <div className="rl">
     <TopBar />
     <main className="rl-main">
-      <section className="rl-intro">
-        <div className="rl-intro-head">
-          <h1>Stock Tracker</h1>
-          {!loading && !error && <span className="rl-intro-meta">{all.length} Full Research · {screenings.length} Screening{lastUpdate ? ` · cập nhật ${dateText(lastUpdate)}` : ''}</span>}
-        </div>
-        <div className="rl-search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input ref={searchRef} type="search" value={f.q} onChange={e => set({ q: e.target.value })}
-            placeholder="Lọc theo mã, tên công ty hoặc ngành…" aria-label="Lọc danh sách" />
-          {f.q ? <button type="button" onClick={() => set({ q: '' })} aria-label="Xóa tìm kiếm">×</button> : <kbd>/</kbd>}
-        </div>
-        <p className="rl-search-hint"><button type="button" className="rl-link" onClick={openPalette}>Tìm cả trong nội dung bài, thuật ngữ và ngành</button><span className="rl-kbd-hint"> · phím tắt <kbd>Ctrl</kbd> <kbd>K</kbd></span></p>
-        <ContinueReading />
+      <section className="rl-intro rl-intro-stack">
+        <h1>Stock Tracker</h1>
+        {!loading && !error && <p className="rl-intro-meta">{all.length} Full Research · {screenings.length} Screening{lastUpdate ? ` · cập nhật ${dateText(lastUpdate)}` : ''}</p>}
       </section>
       {!loading && !error && <NewsTicker feed={feed} byTicker={new Map(all.map(r => [r.ticker, r]))} />}
 
@@ -1146,40 +1139,39 @@ function LibraryHome() {
         <button role="tab" aria-selected={f.tab === 'screening'} className={f.tab === 'screening' ? 'active' : ''} onClick={() => set({ tab: 'screening' })}>
           Screening <span>{screenings.length}</span>
         </button>
-        <a className="rl-tabs-link" href="/nganh">Ngành <span aria-hidden="true">→</span></a>
+        <div className="rl-tabs-tools">
+          {f.tab === 'research' && <>
+            {options.sectors.length > 0 && <PillSelect label="Ngành" value={f.sector} onChange={v => set({ sector: v })} options={[['', 'Tất cả'], ...options.sectors.map(s => [s, icbName(s)])]} />}
+            {options.gates.length > 0 && <PillSelect label="Mức rủi ro" value={f.gate} onChange={v => set({ gate: v })} options={[['', 'Tất cả'], ...options.gates.map(g => [g, GATE[g].vi])]} />}
+            <label className="rl-pill rl-pill-num"><span>Điểm từ</span>
+              <input type="number" inputMode="numeric" min="0" max="100" step="5" value={f.minScore} placeholder="0" style={{ width: `${Math.max(1, String(f.minScore).length) + 0.3}ch` }} onChange={e => set({ minScore: e.target.value.replace(/[^\d]/g, '').slice(0, 3) })} /></label>
+            <label className="rl-pill rl-pill-num"><span>Biên an toàn từ</span>
+              <input type="number" inputMode="numeric" min="-100" max="100" step="5" value={f.minMos} placeholder="–" style={{ width: `${Math.max(1, String(f.minMos).length) + 0.3}ch` }} onChange={e => set({ minMos: e.target.value.replace(/[^\d-]/g, '').slice(0, 4) })} /><em>%</em></label>
+            <PillSelect label="Sắp xếp" value={f.sort} onChange={v => set({ sort: v })} options={Object.entries(SORTS).map(([k, s]) => [k, s.label])} />
+          </>}
+          <a className="rl-tabs-link" href="/nganh">Ngành <span aria-hidden="true">→</span></a>
+        </div>
       </div>
 
       {f.tab === 'research' && <>
         <div className="rl-filters">
-          <div className="rl-chips" role="group" aria-label="Lọc theo kết luận">
-            <button className={!f.decision && !f.watch && !f.narr ? 'active' : ''} onClick={() => set({ decision: '', watch: false, narr: false })}>Tất cả</button>
-            <button className={f.watch ? 'active rl-chip-watch' : 'rl-chip-watch'} onClick={() => set({ watch: !f.watch })} title="Chỉ hiện mã bạn đã gắn sao">★ Đã gắn sao <span>{watchCount}</span></button>
-            {narrByRecord.size > 0 && <button className={f.narr ? 'active' : ''} onClick={() => set({ narr: !f.narr })} title="Chỉ hiện mã đã có bài đọc dài cho bản hiện hành">Có bài đọc <span>{all.filter(r => narrByRecord.has(r.record_id)).length}</span></button>}
-            {options.decisions.map(d => <button key={d} className={f.decision === d ? `active tone-${DECISION[d].tone}` : ''} onClick={() => set({ decision: f.decision === d ? '' : d })}>{DECISION[d].vi}</button>)}
-          </div>
-          <div className="rl-filter-row">
-            {options.sectors.length > 0 && <label className="rl-select"><span>Ngành</span>
-              <select value={f.sector} onChange={e => set({ sector: e.target.value })}><option value="">Tất cả</option>{options.sectors.map(s => <option key={s} value={s}>{icbName(s)}</option>)}</select></label>}
-            {options.gates.length > 0 && <label className="rl-select"><span>Mức rủi ro</span>
-              <select value={f.gate} onChange={e => set({ gate: e.target.value })}><option value="">Tất cả</option>{options.gates.map(g => <option key={g} value={g}>{GATE[g].vi}</option>)}</select></label>}
-            <label className="rl-select rl-num"><span>Điểm từ</span>
-              <input type="number" inputMode="numeric" min="0" max="100" step="5" value={f.minScore} placeholder="0" onChange={e => set({ minScore: e.target.value.replace(/[^\d]/g, '').slice(0, 3) })} /></label>
-            <label className="rl-select rl-num"><span>Biên an toàn từ</span>
-              <input type="number" inputMode="numeric" min="-100" max="100" step="5" value={f.minMos} placeholder="—" onChange={e => set({ minMos: e.target.value.replace(/[^\d-]/g, '').slice(0, 4) })} /><em>%</em></label>
-            <label className="rl-select"><span>Sắp xếp</span>
-              <select value={f.sort} onChange={e => set({ sort: e.target.value })}>{Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}</select></label>
+          <div className="rl-filter-bar">
+            <div className="rl-chips" role="group" aria-label="Lọc theo kết luận">
+              <button className={!f.decision && !f.watch && !f.narr ? 'active' : ''} onClick={() => set({ decision: '', watch: false, narr: false })}>Tất cả</button>
+              <button className={f.watch ? 'active rl-chip-watch' : 'rl-chip-watch'} onClick={() => set({ watch: !f.watch })} title="Chỉ hiện mã bạn đã gắn sao">★ Đã gắn sao <span>{watchCount}</span></button>
+              {narrByRecord.size > 0 && <button className={f.narr ? 'active' : ''} onClick={() => set({ narr: !f.narr })} title="Chỉ hiện mã đã có bài đọc dài cho bản hiện hành">Có bài đọc <span>{all.filter(r => narrByRecord.has(r.record_id)).length}</span></button>}
+              {options.decisions.map(d => <button key={d} className={f.decision === d ? `active tone-${DECISION[d].tone}` : ''} onClick={() => set({ decision: f.decision === d ? '' : d })}>{DECISION[d].vi}</button>)}
+            </div>
             <div className="rl-view-toggle" role="group" aria-label="Kiểu hiển thị">
-              <button className={f.view === 'cards' ? 'active' : ''} onClick={() => set({ view: 'cards' })} title="Dạng thẻ">▦</button>
-              <button className={f.view === 'table' ? 'active' : ''} onClick={() => set({ view: 'table' })} title="Dạng bảng">☰</button>
-              <button className={f.view === 'sector' ? 'active' : ''} onClick={() => set({ view: 'sector' })} title="Theo ngành">Ngành</button>
+              {VIEW_MODES.map(([k, label, icon]) => <button key={k} type="button" className={f.view === k ? 'active' : ''} onClick={() => set({ view: k })} title={label} aria-label={label} aria-pressed={f.view === k}>
+                <svg viewBox="0 0 20 20" aria-hidden="true">{icon}</svg></button>)}
             </div>
           </div>
           <SavedFilters f={f} set={set} />
         </div>
-        {!loading && !error && <div className="rl-result-line">
-          {hasFilters ? `${research.length} / ${all.length} báo cáo phù hợp` : `${all.length} báo cáo`}
-          {hasFilters && <button className="rl-link" onClick={() => set({ q: '', decision: '', gate: '', sector: '', watch: false, narr: false, minScore: '', minMos: '' })}>Xóa bộ lọc</button>}
-          <a className="rl-link rl-push" href="/nganh">Xem tất cả ngành →</a>
+        {!loading && !error && hasFilters && <div className="rl-result-line">
+          {`${research.length} / ${all.length} báo cáo phù hợp`}
+          <button className="rl-link" onClick={() => set({ q: '', decision: '', gate: '', sector: '', watch: false, narr: false, minScore: '', minMos: '' })}>Xóa bộ lọc</button>
         </div>}
         {loading && <div className="rl-cards">{[0, 1, 2].map(i => <div className="rl-card rl-card-ghost" key={i}><Skeleton rows={4} /></div>)}</div>}
         {error && <Empty tone="error">Không tải được thư viện ({error}). Hãy thử tải lại trang.</Empty>}
