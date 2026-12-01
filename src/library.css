@@ -1233,3 +1233,13 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 @media (max-width:720px){.rl-cards{grid-template-columns:1fr}}
 /* Tiêu đề bài đọc trên thẻ: không icon, màu nhấn và đậm hơn để nổi bật. */
 .rl-card .rl-card-narr em{color:var(--accent);font-weight:600}
+
+/* Screening: các cột Trạng thái / Điểm / MOS / Mức rủi ro cố định độ rộng để thẳng hàng giữa các dòng. */
+.rl-candidate-row{grid-template-columns:44px minmax(80px,1fr) 96px 64px 64px 96px;column-gap:16px}
+.rl-candidate-badge{display:flex;justify-content:center}
+.rl-candidate-num{text-align:center}
+.rl-candidate-num small{margin-bottom:2px}
+@media (max-width:720px){
+  .rl-candidate-row{grid-template-columns:36px minmax(0,1fr) 84px;row-gap:8px;column-gap:10px}
+  .rl-candidate-row>.rl-candidate-num{grid-column:auto;text-align:left}
+}

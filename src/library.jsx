@@ -3007,14 +3007,7 @@ function ScreeningPage({ lineageKey }) {
         {report.loading && <Skeleton rows={5} />}
         {report.error && <><a className="rl-back" href={`${LIB}?tab=screening`}>← Stock Tracker</a><Empty tone="error">Không mở được Screening ({report.error}).</Empty></>}
         {data && <>
-          <ReportHeader kicker={`Screening · R${data.revision} · Dữ liệu đến ${dateText(data.cutoff)}`} title={data.strategy || 'Screening'} sub={data.universe} />
-          <div className="rl-stat-row">
-            <div><span>Số ứng viên</span><b>{p.candidates?.length ?? 0}</b></div>
-            <div><span>Quy mô vũ trụ</span><b>{p.universe_count ?? '—'}</b></div>
-            <div><span>Thời điểm</span><b>{dateText(data.as_of)}</b></div>
-            <div><span>Công bố</span><b>{dateText(data.published_at)}</b></div>
-          </div>
-          {p.filters?.length > 0 && <div className="rl-filter-tags"><span>Bộ lọc:</span>{p.filters.map((x, i) => <code key={i}>{x}</code>)}</div>}
+          <ReportHeader kicker={`Screening · R${data.revision} · Dữ liệu đến ${dateText(data.cutoff)}`} title={data.strategy || 'Screening'} />
 
           <ReportSection id="ung-vien" title="Danh sách ứng viên">
             {(p.candidates?.length || 0) > 8 && <div className="rl-search sm"><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Lọc theo mã…" /></div>}
@@ -3025,10 +3018,10 @@ function ScreeningPage({ lineageKey }) {
                 <button className="rl-candidate-row" onClick={() => setOpen(open === key ? null : key)} aria-expanded={open === key}>
                   <span className="rl-candidate-rank">{c.rank ? `#${c.rank}` : '—'}</span>
                   <span className="rl-candidate-ticker"><b>{c.ticker}</b><small>{c.exchange}</small></span>
-                  <Badge map={DISPOSITION} value={c.disposition} code={false} />
+                  <span className="rl-candidate-badge"><Badge map={DISPOSITION} value={c.disposition} code={false} /></span>
                   <span className="rl-candidate-num"><small>Điểm</small>{score(total)}</span>
                   <span className="rl-candidate-num"><small>MOS</small>{pct(c.mos)}</span>
-                  <Badge map={GATE} value={c.risk_gate} code={false} />
+                  <span className="rl-candidate-badge"><Badge map={GATE} value={c.risk_gate} code={false} /></span>
                 </button>
                 {open === key && <div className="rl-candidate-body">
                   <p><Term>{c.rationale}</Term> <Refs ids={c.source_ids} /></p>
@@ -3039,9 +3032,7 @@ function ScreeningPage({ lineageKey }) {
             })}</div>
             {!cands.length && <Empty>Không có ứng viên.</Empty>}
           </ReportSection>
-          {p.coverage_limitations?.length > 0 && <ReportSection id="gioi-han" title="Giới hạn dữ liệu"><BulletList items={p.coverage_limitations} /></ReportSection>}
           <ReportSection id="nguon" title="Nguồn tham khảo"><SourcesBlock sources={p.sources} /></ReportSection>
-          <div className="rl-meta">R{data.revision} · SHA-256 <code>{data.sha256}</code></div>
         </>}
       </main>
       <Footer />
