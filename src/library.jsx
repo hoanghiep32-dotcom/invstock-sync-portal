@@ -812,7 +812,7 @@ function ResearchCard({ item, narr }) {
       <div><dt title={KF.risk.what}>Mức rủi ro</dt><dd><Badge map={GATE} value={item.risk_gate} code={false} /></dd></div>
     </dl>
     <CardMarket item={item} />
-    {narr && <div className="rl-card-narr"><BookIcon /><em>{narr.title}</em></div>}
+    {narr && <div className="rl-card-narr" title="Bài đọc dài"><em>{narr.title}</em></div>}
     <div className="rl-card-foot">
       <span className="rl-card-date">Dữ liệu đến {dateText(item.cutoff)}<span className="rl-card-rev"> · R{item.revision}</span>{item.visibility === 'members' ? ' · Thành viên' : ''}</span>
       <span className="rl-card-actions"><FreshTag item={item} /><OpenTabButton item={item} /></span>

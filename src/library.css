@@ -1231,3 +1231,5 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
   .rl-card .rl-card-actions .rl-badge,.rl-card .rl-card-actions .rl-open-tab{padding:0 7px}
 }
 @media (max-width:720px){.rl-cards{grid-template-columns:1fr}}
+/* Tiêu đề bài đọc trên thẻ: không icon, màu nhấn và đậm hơn để nổi bật. */
+.rl-card .rl-card-narr em{color:var(--accent);font-weight:600}
