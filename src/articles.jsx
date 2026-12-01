@@ -263,9 +263,15 @@ function Explore({ cat }) {
   </section>
 }
 
-function ArticlePage({ slug, cat }) {
+// Tạm ẩn tên site cũ: bài nhập từ WordPress mang tác giả "kinhtetaichinh.vn" thì hiện tên tác giả thật.
+export const DEFAULT_AUTHOR = 'Hoàng Hiệp'
+export const authorName = v => !v || /kinhtetaichinh|taichinhcanhan|\.vn$|\.com$|^admin$/i.test(String(v).trim()) ? DEFAULT_AUTHOR : v
+
+function ArticlePage({ slug, cat, openTab }) {
   const r = useArt({ action: 'get', slug }, [slug])
   const a = r.data?.article
+  // Bài đang đọc thành một tab trên hàng tab cố định, như hồ sơ doanh nghiệp.
+  useEffect(() => { if (a && openTab) openTab({ path: articleHref(a.slug), kind: 'article', title: a.title }) }, [a?.slug, a?.title]) // eslint-disable-line react-hooks/exhaustive-deps
   const sections = useMemo(() => a ? narrativeSections(a.body_md) : [], [a])
   useEffect(() => { if (a) document.title = `${a.title} · Bài viết · InvStock Tracker` }, [a])
   if (r.loading) return <div className="ar-article"><div className="rl-skeleton"><div /><div /><div /></div></div>
@@ -288,14 +294,14 @@ export function ArticleView({ a, related = [], cats = {}, sections = [], preview
   const plainStart = body.replace(/[*_`]/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 400)
   const leadInBody = Boolean(a.excerpt) && plainStart.startsWith(a.excerpt.replace(/…$/, '').trim().slice(0, 120))
   return <>
-    <header className="ar-pagehead">
+    <header className={`ar-pagehead${sections.length >= 3 ? ' with-toc' : ''}`}>
       <div className="ar-pagehead-inner">
-        <nav className="ar-crumbs"><a href="/">Thư viện</a><span>›</span><a href="/bai-viet">Bài viết</a>
+        <nav className="ar-crumbs"><a href="/">Trang chủ</a><span>›</span><a href="/bai-viet">Bài viết</a>
           {(a.categories || [])[0] && <><span>›</span><a href={catHref(a.categories[0])}>{cats[a.categories[0]]?.name || a.categories[0]}</a></>}</nav>
         <div className="ar-labels">{(a.categories || []).map(c => <CatLabel key={c} slug={c} cats={cats} />)}</div>
         <h1>{a.title}</h1>
         {a.excerpt && !leadInBody && <p className="ar-lead">{a.excerpt}</p>}
-        <div className="ar-byline">{a.author && <b>{a.author}</b>}<Meta a={a} />{a.words ? <span className="rl-muted">{a.words.toLocaleString('vi-VN')} chữ</span> : null}</div>
+        <div className="ar-byline"><b>{authorName(a.author)}</b><Meta a={a} />{a.words ? <span className="rl-muted">{a.words.toLocaleString('vi-VN')} chữ</span> : null}</div>
       </div>
     </header>
     <div className={`ar-article${sections.length >= 3 ? ' with-toc' : ''}`}>
@@ -320,15 +326,15 @@ export function ArticleView({ a, related = [], cats = {}, sections = [], preview
   </>
 }
 
-export default function ArticlesRoute({ path, search, TopBar, Footer }) {
+export default function ArticlesRoute({ path, search, TopBar, Footer, openTab }) {
   const cat = useCategories()
   const [kind, arg] = path[1] === 'chuyen-muc' ? ['cat', path[2]] : path[1] === 'the' ? ['tag', path[2] ? decodeURIComponent(path[2]) : ''] : path[1] === 'tim' ? ['search', ''] : path[1] ? ['post', path[1]] : ['home', '']
   useEffect(() => { if (kind !== 'post') document.title = 'Bài viết · InvStock Tracker' }, [kind])
   const q = new URLSearchParams(search).get('q') || ''
-  if (kind === 'post') return <Shell TopBar={TopBar} Footer={Footer} cat={cat}><ArticlePage slug={arg.toLowerCase()} cat={cat} /></Shell>
+  if (kind === 'post') return <Shell TopBar={TopBar} Footer={Footer} cat={cat}><ArticlePage slug={arg.toLowerCase()} cat={cat} openTab={openTab} /></Shell>
   const c = kind === 'cat' ? cat.byslug[arg] : null
   const head = kind === 'home' ? null : <header className="ar-pagehead slim"><div className="ar-pagehead-inner">
-    <nav className="ar-crumbs"><a href="/">Thư viện</a><span>›</span><a href="/bai-viet">Bài viết</a></nav>
+    <nav className="ar-crumbs"><a href="/">Trang chủ</a><span>›</span><a href="/bai-viet">Bài viết</a></nav>
     <h1>{kind === 'cat' ? (c?.name || arg) : kind === 'tag' ? `#${arg}` : `Tìm: “${q}”`}</h1>
     {c?.description && <p className="ar-lead">{c.description}</p>}
   </div></header>

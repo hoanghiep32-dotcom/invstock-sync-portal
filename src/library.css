@@ -450,6 +450,8 @@ a.rl-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow
 .rl-tab>a{padding-right:4px}
 .rl-tab b{font-weight:700;color:var(--text);white-space:nowrap}
 .rl-tab>a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);max-width:140px}
+.rl-tab>a span.rl-tab-art{color:var(--text);font-weight:600;max-width:190px}
+.rl-tab-doc{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;color:var(--teal,#26786C)}
 .rl-tab button{border:0;background:none;width:24px;height:24px;margin-right:5px;border-radius:6px;font-size:var(--fs-md);line-height:1;color:var(--muted);flex:none}
 .rl-tab button:hover{background:var(--line);color:var(--text)}
 .rl-tab.active{background:var(--bg);border-color:var(--line);color:var(--text)}
@@ -523,7 +525,8 @@ a.rl-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow
 @media (max-width:720px){
   .rl-tabstrip-inner{padding:0 10px;height:38px}
   .rl-tab{height:31px;font-size:var(--fs-xs)}
-  .rl-tab>a span{display:none}
+  .rl-tab>a span:not(.rl-tab-art){display:none}
+  .rl-tab>a span.rl-tab-art{max-width:120px}
   .rl-tab-home span{display:none}
   .rl-tab-home{padding:0 10px!important}
   .rl:has(.rl-tabstrip) .rl-toc{top:92px}
