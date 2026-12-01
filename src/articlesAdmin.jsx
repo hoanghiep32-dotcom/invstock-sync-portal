@@ -11,7 +11,8 @@ const FN = `${SUPABASE_URL}/functions/v1/lib-articles`
 const PUBLIC_BASE = `${SUPABASE_URL}/storage/v1/object/public/lib-articles`
 const STATUS = { draft: ['Nháp', 'warn'], published: ['Đang xuất bản', 'ok'], unpublished: ['Đã gỡ xuống', 'bad'] }
 const when = v => v ? new Date(v).toLocaleDateString('vi-VN') : '—'
-const PALETTE = ['#dc2626', '#ea580c', '#d97706', '#16a34a', '#0d9488', '#2563eb', '#7c3aed', '#db2777', '#475569', '#1d5a9e', '#b45309', '#0891b2']
+// Màu riêng cho nhãn chuyên mục là tùy chọn; để trống thì nhãn dùng mint nhạt của thương hiệu. Các màu gợi ý hợp với navy + mint.
+const PALETTE = ['#26786C', '#091722', '#2F6F8F', '#5B6B7A', '#6B4F8F', '#8A5A2B']
 
 const TEMPLATE = `---
 title: "Tiêu đề bài viết"
@@ -186,7 +187,7 @@ function Importer({ server, call, reload, say, onPreview }) {
     const rows = slugs.map((slug, i) => {
       const c = src.find(x => x.slug === slug) || { name: chosen.flatMap(p => p.categoryNames).find(n => slugify(n) === slug) || slug }
       return { slug, name: c.name, description: c.description || null, parent_slug: parentSlug(c.parent),
-        color: PALETTE[(server.categories.length + i) % PALETTE.length], sort_order: (server.categories.length + i + 1) * 10 }
+        color: null, sort_order: (server.categories.length + i + 1) * 10 }
     })
     const r = await call({ action: 'categories_save', categories: rows })
     if (!r.ok) { say('error', `Chưa tạo được chuyên mục: ${r.data.error} ${JSON.stringify(r.data.details || '')}`); return }
@@ -304,13 +305,15 @@ function Categories({ server, call, reload, say }) {
         <td><input value={c.name} onChange={e => set(i, 'name', e.target.value)} /></td>
         <td>{server.categories.some(x => x.slug === c.slug) ? <code>{c.slug}</code> : <input value={c.slug} placeholder={slugify(c.name)} onChange={e => set(i, 'slug', slugify(e.target.value))} />}</td>
         <td><select value={c.parent_slug || ''} onChange={e => set(i, 'parent_slug', e.target.value || null)}><option value="">—</option>{rows.filter(x => x.slug && x.slug !== c.slug).map(x => <option key={x.slug} value={x.slug}>{x.name}</option>)}</select></td>
-        <td><input type="color" value={c.color || '#dc2626'} onChange={e => set(i, 'color', e.target.value)} aria-label="Màu nhãn" /></td>
+        <td className="art-color"><input type="color" list="art-palette" value={c.color || '#26786C'} onChange={e => set(i, 'color', e.target.value)} aria-label="Màu nhãn" />
+          {c.color ? <button type="button" className="button subtle" onClick={() => set(i, 'color', null)} title="Dùng màu mặc định (mint)">Bỏ màu</button> : <small>mặc định</small>}
+          {i === 0 && <datalist id="art-palette">{PALETTE.map(x => <option key={x} value={x} />)}</datalist>}</td>
         <td><input type="number" value={c.sort_order ?? 100} style={{ width: 70 }} onChange={e => set(i, 'sort_order', Number(e.target.value))} /></td>
         <td><input value={c.description || ''} onChange={e => set(i, 'description', e.target.value)} /></td>
       </tr>)}</tbody>
     </table></div>
     <div className="file-row">
-      <button className="button subtle" type="button" onClick={() => setRows(r => [...r, { slug: '', name: '', parent_slug: null, color: PALETTE[r.length % PALETTE.length], sort_order: (r.length + 1) * 10, description: '' }])}>Thêm chuyên mục</button>
+      <button className="button subtle" type="button" onClick={() => setRows(r => [...r, { slug: '', name: '', parent_slug: null, color: null, sort_order: (r.length + 1) * 10, description: '' }])}>Thêm chuyên mục</button>
       <button className="button secondary" type="button" onClick={save}>Lưu chuyên mục</button>
     </div>
   </details>

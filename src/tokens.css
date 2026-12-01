@@ -1,19 +1,25 @@
 @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap');
 /* Bộ token chung của InvStock: dùng cho cả Thư viện (library.css) và trang admin (style.css, glossary.css).
-   Màu thương hiệu lấy từ logo (public/logo.svg): xanh navy và hổ phách. Đổi màu ở đây là đổi cho toàn trang. */
+   Màu thương hiệu theo InvStock_Brand_Kit (2026-12-01): Deep Navy #091722 và Mint #52B7A5. Đổi màu ở đây là đổi cho toàn trang.
+   Mint #52B7A5 chỉ đạt 2,4:1 trên nền trắng: dùng cho nút, viền, biểu đồ; chữ và link trên nền sáng dùng mint đậm #26786C. */
 :root{
   /* Chữ: một họ chữ (Be Vietnam Pro, thiết kế cho tiếng Việt) và 7 cỡ chữ cố định */
   --fs-xs:12.5px;--fs-sm:13.5px;--fs-base:15px;--fs-md:16.5px;--fs-lg:19px;--fs-xl:23px;--fs-2xl:28px;--fs-3xl:32px;
   --font-ui:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 
   /* Thương hiệu (theo logo) */
-  --brand-navy:#1d5a9e; --brand-navy-deep:#0f2f57; --brand-amber:#e8a325; --brand-paper:#f3f6f9;
+  --brand-navy:#091722; --brand-navy-2:#0F2130; --brand-navy-deep:#091722; --brand-mint:#52B7A5; --brand-mint-deep:#26786C; --brand-mint-soft:#E3F3EF;
+  --brand-mint-light:#7FD3C3; --brand-white:#F4F4F4; --brand-paper:#F4F6F8;
+  --brand-amber:var(--brand-mint); /* tên cũ, giữ để các chỗ đang dùng không vỡ */
+
+  /* Màu giá theo quy ước bảng giá Việt Nam: tăng xanh lá, giảm đỏ, tham chiếu vàng, trần tím, sàn xanh lơ */
+  --px-up:#157A45; --px-down:#C8372D; --px-ref:#A06A12; --px-ceil:#7B3FB5; --px-floor:#0E7C95;
 
   /* Bảng màu sáng dùng chung */
-  --c-bg:#e8eef4; --c-surface:#f3f6f9; --c-panel:#ffffff; --c-surface-2:#dfe6ee;
-  --c-line:#d0dae5; --c-line-2:#bccad8;
-  --c-heading:#14202e; --c-text:#1f2b3a; --c-text-2:#3f4e61; --c-muted:#627086;
-  --c-accent:var(--brand-navy); --c-accent-soft:#d9e6f4;
+  --c-bg:#EEF2F5; --c-surface:#F4F6F8; --c-panel:#ffffff; --c-surface-2:#E4EAEF;
+  --c-line:#D6DEE5; --c-line-2:#BFCBD5;
+  --c-heading:#091722; --c-text:#15222E; --c-text-2:#3A4A58; --c-muted:#5B6B7A;
+  --c-accent:var(--brand-mint-deep); --c-accent-soft:var(--brand-mint-soft);
 
   /* Hình khối */
   --radius-sm:6px; --radius:10px; --radius-lg:14px;

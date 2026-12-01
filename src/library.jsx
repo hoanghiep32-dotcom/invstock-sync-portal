@@ -363,12 +363,27 @@ function Gaps({ items, title = 'Còn thiếu' }) {
 
 /* ---------- Khung trang ---------- */
 
+// Logo InvStock (ruy băng chữ S + dấu tích, vẽ lại vector từ InvStock_Brand_Kit). Ở trang chủ, lần đầu mở trong phiên, logo tự vẽ một lần.
+const MARK_V = 'M752 853 L559 1023 L1024 1484 L1528 984'
+const MARK_S = 'M1342 882 L1024 564 L869 716 L1177 1023 L1024 1177 L828 982'
+function BrandMark() {
+  const [draw] = useState(() => {
+    try {
+      if (window.location.pathname !== '/' || sessionStorage.getItem('invstock_logo_drawn')) return false
+      sessionStorage.setItem('invstock_logo_drawn', '1'); return true
+    } catch { return false }
+  })
+  return <svg className={`rl-brand-mark${draw ? ' draw' : ''}`} viewBox="470 470 1130 1130" width="32" height="32" aria-hidden="true">
+    <g fill="none" strokeLinejoin="miter" strokeWidth="108"><path d={MARK_V} stroke="#52B7A5" pathLength="100" /><path d={MARK_S} stroke="#F4F4F4" pathLength="100" /></g>
+  </svg>
+}
+
 function TopBar({ children, progress }) {
   return <header className="rl-topbar">
     <div className="rl-topbar-inner">
       <a className="rl-brand" href="/" aria-label="Về thư viện">
-        <img className="rl-brand-mark" src="/logo.svg" alt="" width="32" height="32" />
-        <span className="rl-brand-text"><strong>INVSTOCK TRACKER</strong><small>INVESTMENT RESEARCH</small></span>
+        <BrandMark />
+        <span className="rl-brand-text"><strong>InvStock</strong><em>Tracker</em></span>
       </a>
       <div className="rl-topbar-mid">{children}</div>
       <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href="/bai-viet">Bài viết</a><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a><ThemeToggle /><AccountButton /></nav>

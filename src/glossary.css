@@ -10,9 +10,9 @@
   font-family:var(--font-ui);color:var(--g-text)
 }
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme=light]) .gl-tip,:root:not([data-theme=light]) .gl-drawer-wrap{--g-bg:#161c25; --g-surface:#1c2430; --g-line:#334054; --g-text:#e6ebf2; --g-text-2:#b8c2d0; --g-muted:#8792a3; --g-accent:#7fb2ee; --g-accent-soft:#1b2b40; --g-code:#0f141b}
+  :root:not([data-theme=light]) .gl-tip,:root:not([data-theme=light]) .gl-drawer-wrap{--g-bg:#0F2130; --g-surface:#142A3B; --g-line:#2A4257; --g-text:#E3EAF0; --g-text-2:#B9C7D3; --g-muted:#9FB1C0; --g-accent:#7FD3C3; --g-accent-soft:#123A37; --g-code:#091722}
 }
-:root[data-theme=dark] .gl-tip,:root[data-theme=dark] .gl-drawer-wrap{--g-bg:#161c25; --g-surface:#1c2430; --g-line:#334054; --g-text:#e6ebf2; --g-text-2:#b8c2d0; --g-muted:#8792a3; --g-accent:#7fb2ee; --g-accent-soft:#1b2b40; --g-code:#0f141b}
+:root[data-theme=dark] .gl-tip,:root[data-theme=dark] .gl-drawer-wrap{--g-bg:#0F2130; --g-surface:#142A3B; --g-line:#2A4257; --g-text:#E3EAF0; --g-text-2:#B9C7D3; --g-muted:#9FB1C0; --g-accent:#7FD3C3; --g-accent-soft:#123A37; --g-code:#091722}
 
 .gl-tip{position:fixed;z-index:1000;width:min(340px,calc(100vw - 24px));background:var(--g-surface);border:1px solid var(--g-line);border-radius:12px;padding:12px 14px 10px;box-shadow:0 12px 32px #1b24332e,0 2px 6px #1b243314;font-size:var(--fs-sm);line-height:1.55;animation:gl-in .12s ease-out}
 @keyframes gl-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
@@ -26,8 +26,8 @@
 .gl-ind{flex:none;font-size:var(--fs-xs);font-weight:600;padding:1px 8px;border-radius:999px;background:var(--accent-soft,var(--g-accent-soft));color:var(--accent,var(--g-accent));white-space:nowrap}
 
 /* Khung giải thích đầy đủ bên phải */
-.gl-drawer-wrap{position:fixed;inset:0;z-index:999;background:#0f141b33;display:flex;justify-content:flex-end;animation:gl-fade .15s}
-@keyframes gl-fade{from{background:#0f141b00}}
+.gl-drawer-wrap{position:fixed;inset:0;z-index:999;background:#09172233;display:flex;justify-content:flex-end;animation:gl-fade .15s}
+@keyframes gl-fade{from{background:#09172200}}
 .gl-drawer{width:min(440px,100vw);height:100%;overflow-y:auto;background:var(--g-bg);border-left:1px solid var(--g-line);padding:18px 22px 28px;box-shadow:-12px 0 32px #1b24331f;outline:none;animation:gl-slide .18s ease-out;font-size:var(--fs-base);line-height:1.65}
 @keyframes gl-slide{from{transform:translateX(24px);opacity:.4}}
 .gl-drawer-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
