@@ -330,7 +330,7 @@ export function ArticleView({ a, related = [], cats = {}, sections = [], preview
       </div>
     </header>
     <div className={`ar-article${sections.length >= 3 ? ' with-toc' : ''}`}>
-      {sections.length >= 3 && <nav className="ar-toc" aria-label="Mục lục"><b>Trong bài</b>{sections.map(s => <a key={s.id} href={`#${s.id}`} className={`l${s.level}`}>{s.title}</a>)}</nav>}
+      {sections.length >= 3 && <nav className="ar-toc" aria-label="Mục lục"><b>Nội dung chính</b>{sections.map(s => <a key={s.id} href={`#${s.id}`} className={`l${s.level}`}>{s.title}</a>)}</nav>}
       <article className="ar-body">
         {a.cover_image && <figure className="ar-hero-img"><img src={a.cover_image} alt={a.cover_alt || ''} />{a.cover_alt && <figcaption>{a.cover_alt}</figcaption>}</figure>}
         <NarrativeBody text={body} />

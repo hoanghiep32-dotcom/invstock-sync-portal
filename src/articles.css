@@ -167,3 +167,15 @@
 .ar-pagehead .ar-labels{gap:8px;margin-bottom:12px}
 .ar-pagehead .ar-label{border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:999px;padding:3px 12px}
 .ar-pagehead .ar-label[style]{border-color:var(--lab)}
+
+/* Mục lục bài viết: "Nội dung chính" trong khung viền; tiêu đề và các mục sát lề trái khung (không thụt, không vạch dọc). */
+.ar-toc{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:14px 16px;gap:0}
+.ar-toc b{margin-bottom:8px}
+.ar-toc a,.ar-toc a.l2{border-left:0;padding:6px 0}
+.ar-toc a+a{border-top:1px solid var(--line)}
+.ar-toc a.l2{padding-left:0}
+.ar-toc a:hover{color:var(--accent)!important}
+/* Khung mục lục bắt đầu đúng lề trái trang (thẳng logo và dải tiêu đề), cột thân bài giữ nguyên vị trí. */
+@media (min-width:981px){
+  .ar-toc{margin-left:-20px;width:240px;box-sizing:border-box}
+}
