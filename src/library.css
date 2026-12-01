@@ -1103,3 +1103,27 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 @keyframes rl-shimmer-mint{from{background-position:100% 0}to{background-position:0 0}}
 .rl button:focus-visible,.rl a:focus-visible,.rl select:focus-visible,.rl input:focus-visible,.rl summary:focus-visible{outline-color:var(--brand-mint)}
 @media (prefers-reduced-motion:reduce){.rl-card:hover{transform:none}.rl-skeleton div{animation:none}}
+
+/* ===== Thanh trên cùng: Stock Tracker · Bài viết · Thuật ngữ · Admin · [tìm] · [sáng/tối] (2026-12-01) ===== */
+.rl-topbar-nav{gap:18px}
+.rl-topbar-nav .rl-icon-btn{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;margin:0;border:1px solid var(--line-2);border-radius:9px;background:var(--surface);color:var(--text-2);cursor:pointer;flex:none}
+.rl-topbar-nav .rl-icon-btn+.rl-icon-btn{margin-left:-10px}
+.rl-topbar-nav .rl-icon-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rl-topbar-nav .rl-icon-btn:hover{border-color:var(--brand-mint);color:#fff}
+@media (max-width:720px){.rl-topbar-nav{gap:8px}.rl-topbar-nav .rl-icon-btn+.rl-icon-btn{margin-left:0}}
+/* Lối sang trang Ngành đặt cạnh hai tab Full Research / Screening */
+.rl-tabs-link{margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:var(--fs-sm);font-weight:600;color:var(--accent)!important;text-decoration:none}
+.rl-tabs-link:hover{border-color:var(--accent)}
+
+/* ===== Khung tìm kiếm (⌘K): một cỡ chữ, viền màu chủ đạo ===== */
+.rl-palette{border:2px solid var(--brand-mint,#52B7A5);box-shadow:0 0 0 4px color-mix(in srgb,var(--brand-mint,#52B7A5) 18%,transparent),0 24px 60px #0b122040;font-family:inherit}
+.rl-palette-input input{font-size:var(--fs-base)!important;font-family:inherit}
+.rl-palette-gtitle{font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.rl-palette-item{font-size:var(--fs-sm);align-items:center;padding:9px 16px}
+.rl-palette-item b{font-size:var(--fs-sm);font-weight:700}
+.rl-palette-item span{font-size:var(--fs-sm)}
+.rl-palette-item em{font-size:var(--fs-xs)}
+.rl-palette-note{font-size:var(--fs-sm)}
+.rl-palette-foot{font-size:var(--fs-xs);align-items:center}
+.rl-palette kbd{font-family:inherit;font-size:11px;font-weight:600;line-height:1;padding:3px 6px}
+.rl-palette-item[aria-selected="true"]{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--brand-mint,#52B7A5)}

@@ -102,3 +102,6 @@
 .rl-card-foot>span:first-child{min-width:0}
 .rl-card-cta{white-space:nowrap}
 .rl-card-actions{flex:none}
+/* Số thứ tự kệ ở nền tối: dùng mint để không chìm vào nền navy */
+:root[data-theme=dark] .rl-shelf-no{background:var(--brand-mint,#52B7A5);color:#091722}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .rl-shelf-no{background:var(--brand-mint,#52B7A5);color:#091722}}

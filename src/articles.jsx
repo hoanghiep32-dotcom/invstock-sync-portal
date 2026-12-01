@@ -281,12 +281,31 @@ function ArticlePage({ slug, cat, openTab }) {
 }
 
 // Dùng chung cho người đọc và xem trước trong admin.
-// Bài nhập từ WordPress đôi khi còn sót đoạn CSS của plugin khối (vd "background-color:undefined; … }") thành chữ.
-// Đoạn nào có từ 4 khai báo kiểu "thuộc-tính: giá-trị;" trở lên và có dấu hiệu CSS (px, undefined, ngoặc nhọn)
-// thì không hiển thị (dữ liệu gốc giữ nguyên).
-const CSS_DECL = /(?:^|[\s;{}])[a-z]+(?:-[a-z]+)*\s*:\s*[^;{}\n]{0,80};/g
+// Bài nhập từ WordPress còn sót mã CSS của plugin khối Spice Blocks (vd "background-color:undefined;",
+// "#spice-block-gallery-… {", "}") rải theo từng dòng, có khi nằm trong trích dẫn "> ". Các dòng đó không hiển thị;
+// dữ liệu gốc giữ nguyên. Quy tắc đã đối chiếu với toàn bộ bài trên Library ngày 01/12/2026: chỉ bắt dòng mã,
+// không bắt dòng chữ thường (giá trị CSS phải là ký tự ASCII, tên thuộc tính viết thường có gạch nối).
+const CSS_DECL_G = /(?:^|[\s;{}])[a-z]+(?:-[a-z]+)*\s*:\s*[ -~]{0,80}?;/g
+export function isCssLine(raw) {
+  const l = raw.replace(/^\s*(?:>\s*)*/, '').replace(/^\/\/\s*/, '').trim()
+  if (!l) return false
+  return /^[{}]+$/.test(l) || l === 'undefined' || /^@media\b.*\{$/.test(l) || /^\/\\?\*.*\*\\?\/$/.test(l)
+    || /^(?:body\s+)?[#.][A-Za-z_\\-][^ ]*.*\{\s*$/.test(l)
+    || (/^(?:body\s+)?[#.][A-Za-z_\\-]/.test(l) && /spice|wp-block|\\_/.test(l))
+    || /^\}?\s*[a-z]+(?:-[a-z]+)*\s*:\s*[ -~]*;\s*\}?$/.test(l)
+    || /^[a-z]+(?:-[a-z]+)*\s*:\s*[ -~]*(?:px|undefined|null|auto|%|#[0-9a-f]{3,6})\s*;?$/i.test(l)
+    || (l.match(CSS_DECL_G) || []).length >= 3
+}
 export function stripCssJunk(md = '') {
-  return md.split(/\n{2,}/).filter(p => (p.match(CSS_DECL) || []).length < 4 || !/\d+px|undefined|[{}]/.test(p) || /^\s*(```|\|)/.test(p)).join('\n\n')
+  let fence = false
+  const out = []
+  for (const line of md.split('\n')) {
+    if (/^\s*```/.test(line)) fence = !fence
+    if (!fence && isCssLine(line)) continue
+    out.push(line)
+  }
+  // Trích dẫn chỉ còn dấu ">" và các dòng trống dồn lại sau khi bỏ mã.
+  return out.join('\n').replace(/^(?:\s*>\s*\n)+(?=\s*\n|$)/gm, '').replace(/\n{3,}/g, '\n\n')
 }
 
 export function ArticleView({ a, related = [], cats = {}, sections = [], preview = false }) {
