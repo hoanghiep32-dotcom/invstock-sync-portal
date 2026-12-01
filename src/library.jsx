@@ -380,8 +380,24 @@ function BrandMark() {
   </svg>
 }
 
+// Chiều cao thật của thanh trên cùng (kể cả hàng tab) ghi vào --rl-head để mục lục dính và điểm nhảy tới mục
+// luôn nằm ngay dưới thanh, không bị che mất phần trên.
+function useHeadHeight(ref) {
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const set = () => document.documentElement.style.setProperty('--rl-head', `${Math.round(el.getBoundingClientRect().height)}px`)
+    set()
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(set) : null
+    ro?.observe(el)
+    return () => ro?.disconnect()
+  }, [ref])
+}
+
 function TopBar({ children, progress }) {
-  return <header className="rl-topbar">
+  const ref = useRef(null)
+  useHeadHeight(ref)
+  return <header className="rl-topbar" ref={ref}>
     <div className="rl-topbar-inner">
       <a className="rl-brand" href="/" aria-label="Trang chủ InvStock Tracker">
         <BrandMark />
