@@ -1,30 +1,31 @@
 /* Bài viết (/bai-viet) – bố cục tạp chí theo site cũ kinhtetaichinh.vn (dải chuyên mục tối, nhãn đỏ, thẻ ảnh trái,
    đầu trang bài có dải màu), dùng font và bảng màu sáng/tối của Library. Đổi màu tạp chí ở 4 biến --ar-* dưới đây. */
 .ar{
-  --ar-band:#1e293b;        /* dải chuyên mục, chân trang (như site cũ) */
-  --ar-band-text:#e2e8f0;
-  --ar-label:#dc2626;       /* nhãn chuyên mục mặc định (đỏ như site cũ); chuyên mục có màu riêng thì dùng màu đó */
-  --ar-head:color-mix(in srgb,var(--brand-amber) 16%,var(--surface)); /* đầu trang bài: hổ phách nhạt, gần màu cam #dd9933 của site cũ */
+  --ar-band:var(--brand-navy-2);   /* dải chuyên mục: navy nối liền thanh trên */
+  --ar-band-text:#C9D6E0;
+  --ar-label:var(--accent);         /* nhãn chuyên mục mặc định: mint nhạt, chữ mint đậm; chuyên mục có màu riêng thì dùng màu đó */
+  --ar-head:color-mix(in srgb,var(--brand-mint) 10%,var(--surface)); /* đầu trang bài: mint rất nhạt */
 }
-@media (prefers-color-scheme: dark){ :root:not([data-theme=light]) .ar{--ar-band:#0b1220;--ar-head:color-mix(in srgb,var(--brand-amber) 12%,var(--surface))} }
-:root[data-theme=dark] .ar{--ar-band:#0b1220;--ar-head:color-mix(in srgb,var(--brand-amber) 12%,var(--surface))}
+@media (prefers-color-scheme: dark){ :root:not([data-theme=light]) .ar{--ar-band:#0B1C29;--ar-head:color-mix(in srgb,var(--brand-mint) 8%,var(--surface))} }
+:root[data-theme=dark] .ar{--ar-band:#0B1C29;--ar-head:color-mix(in srgb,var(--brand-mint) 8%,var(--surface))}
 
 .ar-catbar{background:var(--ar-band);position:relative;z-index:5}
 .ar-catbar-inner{max-width:1200px;margin:0 auto;padding:0 20px;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
 .ar-catbar-inner::-webkit-scrollbar{display:none}
 .ar-catbar a{color:var(--ar-band-text)!important;text-decoration:none;font-size:var(--fs-sm);font-weight:600;padding:11px 14px;white-space:nowrap;border-bottom:3px solid transparent}
 .ar-catbar a:hover{background:#ffffff12}
-.ar-catbar a.active{border-bottom-color:var(--brand-amber);color:#fff!important}
+.ar-catbar a.active{border-bottom-color:var(--brand-mint);color:#fff!important}
 
 .ar-main{max-width:1200px;margin:0 auto;padding:24px 20px 48px}
 .ar-h2{font-size:var(--fs-lg);font-weight:800;margin:0 0 14px!important;padding-left:10px;border-left:4px solid var(--ar-label)}
 
 /* Nhãn chuyên mục */
 .ar-labels{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-.ar-label{--lab:var(--ar-label);display:inline-block;background:var(--lab);color:#fff!important;text-decoration:none;font-size:var(--fs-xs);font-weight:700;
+.ar-label{--lab:var(--ar-label);display:inline-block;background:var(--accent-soft);color:var(--accent)!important;text-decoration:none;font-size:var(--fs-xs);font-weight:700;
   padding:3px 9px;border-radius:4px;letter-spacing:.02em;line-height:1.4}
 .ar-label.small{font-size:11.5px;padding:2px 7px}
-.ar-label:hover{filter:brightness(1.1)}
+.ar-label[style]{background:var(--lab);color:#fff!important}
+.ar-label:hover{filter:brightness(1.08)}
 
 .ar-cover{display:block;width:100%;height:100%;object-fit:cover;background:var(--surface-2)}
 .ar-cover-empty{display:grid;place-items:center;background:linear-gradient(135deg,var(--accent-soft),var(--surface-2))}
@@ -64,7 +65,7 @@
 .ar-widget h4{margin:0 0 10px;font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.08em;color:var(--text);padding-bottom:8px;border-bottom:2px solid var(--line)}
 .ar-search div{display:flex;gap:6px}
 .ar-search input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line-2)!important;border-radius:8px;background:var(--bg)!important;color:var(--text)!important;font:inherit;font-size:var(--fs-sm)}
-.ar-search button{border:0;background:var(--brand-navy);color:#fff!important;border-radius:8px;padding:0 14px;font-weight:700;font-size:var(--fs-sm)}
+.ar-search button{border:0;background:var(--brand-mint-deep);color:#fff!important;border-radius:8px;padding:0 14px;font-weight:700;font-size:var(--fs-sm)}
 .ar-catlist{list-style:none;margin:0;padding:0}
 .ar-catlist li{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line);font-size:var(--fs-sm)}
 .ar-catlist li:last-child{border-bottom:0}

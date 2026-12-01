@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="InvStock">
-  <title>InvStock</title>
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1d5a9e"/>
-      <stop offset="1" stop-color="#0f2f57"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="14" fill="url(#g)"/>
-  <!-- Sách mở: thư viện nghiên cứu -->
-  <path d="M7 49c7.8-3.6 15.8-3.6 23.6 1.4V21.4C23 16.6 15 16.6 7 20.2z" fill="#f3f6f9"/>
-  <path d="M57 49c-7.8-3.6-15.8-3.6-23.6 1.4V21.4C41 16.6 49 16.6 57 20.2z" fill="#d9e6f4"/>
-  <!-- Đường giá đi lên -->
-  <path d="M12.5 40.5 22 32l7.5 5.5 14-14.5" fill="none" stroke="#e8a325" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M37 20.5h9v9" fill="none" stroke="#e8a325" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="470 470 1130 1130"><title>InvStock Tracker</title><g fill="none" stroke-linejoin="miter" stroke-width="108"><path d="M752 853 L559 1023 L1024 1484 L1528 984" stroke="#52B7A5"/><path d="M1342 882 L1024 564 L869 716 L1177 1023 L1024 1177 L828 982" stroke="#F4F4F4"/></g></svg>

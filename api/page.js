@@ -136,7 +136,7 @@ export default async function handler(req, res) {
     <meta property="og:site_name" content="${SITE}" /><meta property="og:locale" content="vi_VN" />
     <meta property="og:type" content="${m.type}" /><meta property="og:title" content="${esc(m.title)}" />
     <meta property="og:description" content="${esc(m.desc)}" /><meta property="og:url" content="${esc(canonical)}" />
-    ${m.image ? `<meta property="og:image" content="${esc(m.image)}" /><meta name="twitter:card" content="summary_large_image" />` : '<meta name="twitter:card" content="summary" />'}${ld}`
+    <meta property="og:image" content="${esc(m.image || `${origin}/og-default.png`)}" /><meta name="twitter:card" content="summary_large_image" />${ld}`
   const out = html.replace(/\s*<meta (name="description"|property="og:[a-z_]+")[^>]*>/g, '').replace(/<title>[\s\S]*?<\/title>/, head)
     .replace('<div id="root"></div>', `<div id="root"><div style="max-width:860px;margin:0 auto;padding:24px;font-family:system-ui,sans-serif;line-height:1.6">${m.body || ''}</div></div>`)
   res.setHeader('Content-Type', 'text/html; charset=utf-8')
