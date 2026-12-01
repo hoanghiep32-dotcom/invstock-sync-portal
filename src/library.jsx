@@ -7,7 +7,8 @@ import { ICB, icbOf, icbName, icbChildren } from './icb.js'
 import { AccountButton, queuePrefsSync, useAccount, PREFS_EVENT } from './account.jsx'
 import { NarrativeBody, narrativeSections, NarrativeRefs, narrativeRefs } from './narrative.jsx'
 import { parseNarrative } from '../supabase/functions/_shared/narrative.js'
-import ArticlesRoute, { useStockArticles, StockArticles } from './articles.jsx'
+import ArticlesRoute, { useStockArticles, StockArticles, ArticlesShowcase, seededShuffle } from './articles.jsx'
+import './landing.css'
 
 // Thư viện công khai v2 – giao diện đọc.
 // Chỉ đọc bản đã xuất bản qua Edge Function public-research-library.
@@ -187,6 +188,7 @@ function useScrollMemory(key, ready) {
 
 /* ---------- Tab bài đang mở (lưu trong trình duyệt) ---------- */
 
+const LIB = '/thu-vien' // trang thư viện đầy đủ (lọc, thẻ, bảng); trang chủ / là trang giới thiệu hai phần
 const TABS_KEY = 'invstock_tabs_v1'
 const TABS_EVENT = 'rl:tabs'
 const MAX_TABS = 8
@@ -207,7 +209,7 @@ function readTabs() {
   const v = storage.get(TABS_KEY, null) || {}
   return {
     tabs: Array.isArray(v.tabs) ? v.tabs.filter(t => t && typeof t.path === 'string' && t.path.startsWith('/')).map(t => ({ ...t, path: withoutProfileTab(modernPath(t.path)) })) : [],
-    home: typeof v.home === 'string' && v.home.startsWith('/') ? v.home : '/',
+    home: typeof v.home === 'string' && v.home.startsWith('/') && v.home !== '/' ? v.home : LIB,
     last: typeof v.last === 'string' && v.last.startsWith('/') ? modernPath(v.last) : '/'
   }
 }
@@ -381,12 +383,12 @@ function BrandMark() {
 function TopBar({ children, progress }) {
   return <header className="rl-topbar">
     <div className="rl-topbar-inner">
-      <a className="rl-brand" href="/" aria-label="Về thư viện">
+      <a className="rl-brand" href="/" aria-label="Trang chủ InvStock Tracker">
         <BrandMark />
         <span className="rl-brand-text"><strong>InvStock</strong><em>Tracker</em></span>
       </a>
       <div className="rl-topbar-mid">{children}</div>
-      <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href="/bai-viet">Bài viết</a><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a><ThemeToggle /><AccountButton /></nav>
+      <nav className="rl-topbar-nav"><button type="button" className="rl-find" onClick={openPalette} title="Tìm toàn thư viện (Ctrl/⌘ K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Tìm</span><kbd>⌘K</kbd></button><a href={LIB}>Thư viện</a><a href="/bai-viet">Bài viết</a><a href="/nganh">Ngành</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a><ThemeToggle /><AccountButton /></nav>
     </div>
     <TabStrip />
     {progress !== undefined && <div className="rl-progress" style={{ transform: `scaleX(${progress})` }} />}
@@ -481,7 +483,7 @@ function writeQuery(state) {
   if (state.sort !== 'recent') q.set('sort', state.sort)
   if (state.view !== 'cards') q.set('view', state.view)
   const s = q.toString()
-  const path = s ? `/?${s}` : '/'
+  const path = s ? `${LIB}?${s}` : LIB
   if (path !== currentPath()) window.history.replaceState(null, '', path)
   patchTabs({ home: path, last: path })
 }
@@ -765,7 +767,7 @@ function ResearchCard({ item, narr }) {
     <div className="rl-card-head">
       <div>
         <div className="rl-card-ticker">{item.ticker}<span>{item.exchange}</span></div>
-        <h3>{item.company || item.ticker}</h3>
+        <h3 title={item.company || item.ticker}>{item.company || item.ticker}</h3>
         <div className="rl-card-sector">{icbOf(item).label}</div>
       </div>
       <div className="rl-card-tr"><Badge map={DECISION} value={item.decision_status} code={false} /><StarButton item={item} /></div>
@@ -778,7 +780,7 @@ function ResearchCard({ item, narr }) {
       <div><dt title={KF.risk.what}>Mức rủi ro</dt><dd><Badge map={GATE} value={item.risk_gate} code={false} /></dd></div>
     </dl>
     <CardMarket item={item} />
-    {narr && <div className="rl-card-narr" title={narr.title}><span className="rl-badge sm tone-teal">Bài đọc</span><span>{narr.reading_minutes ? `${narr.reading_minutes} phút` : ''}</span><em>{narr.title}</em></div>}
+    {narr && <div className="rl-card-narr" title={narr.title}><BookIcon /><span className="rl-card-narr-k">Bài đọc{narr.reading_minutes ? ` · ${narr.reading_minutes}′` : ''}</span><em>{narr.title}</em></div>}
     <div className="rl-card-foot">
       <span>Dữ liệu đến {dateText(item.cutoff)} · R{item.revision}{item.visibility === 'members' ? ' · Thành viên' : ''} <FreshTag item={item} /></span>
       <span className="rl-card-actions"><OpenTabButton item={item} /><span className="rl-card-cta">Đọc →</span></span>
@@ -938,7 +940,122 @@ function SectorView({ items }) {
   </section>)}</div>
 }
 
-function Home() {
+/* ---------- Trang chủ (/) : Thư viện nghiên cứu + Thư viện bài viết ---------- */
+
+const readQueryKeys = search => ['tab', 'q', 'decision', 'gate', 'sector', 'theo-doi', 'bai-doc', 'diem', 'mos', 'sort', 'view'].some(k => new URLSearchParams(search).has(k))
+const BookIcon = () => <svg className="rl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z" /></svg>
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+// Thẻ gọn cho trang chủ: một dòng tên công ty, ba số then chốt, bài đọc dạng "Bài đọc · 15′".
+function MiniCard({ item, narr }) {
+  const sc = scoreOf(item)
+  return <a className="rl-mini" href={researchHref(item)}>
+    <div className="rl-mini-top"><b>{item.ticker}</b><span>{item.exchange}</span><Badge map={DECISION} value={item.decision_status} code={false} className="sm" /></div>
+    <div className="rl-mini-name" title={item.company}>{item.company || item.ticker}</div>
+    <div className="rl-mini-sector">{icbOf(item).label}</div>
+    <dl className="rl-mini-facts">
+      <div><dt>Điểm</dt><dd>{isNum(sc) ? score(sc) : '—'}</dd></div>
+      <div><dt>Biên an toàn</dt><dd className={isNum(item.mos) && item.mos < 0 ? 'neg' : ''}>{pct(item.mos)}</dd></div>
+      <div><dt>Rủi ro</dt><dd>{GATE[item.risk_gate]?.vi || '—'}</dd></div>
+    </dl>
+    <div className="rl-mini-foot">
+      {narr ? <span className="rl-mini-narr" title={narr.title}><BookIcon />Bài đọc{narr.reading_minutes ? ` · ${narr.reading_minutes}′` : ''}</span> : <span className="rl-muted">R{item.revision} · {dateText(item.cutoff)}</span>}
+      <span className="rl-mini-go" aria-hidden="true">→</span>
+    </div>
+  </a>
+}
+
+// Dải thẻ trượt ngang: tự sang thẻ kế mỗi 5 giây, hết thì quay về đầu; dừng khi rê chuột, chạm hoặc focus; có nút ‹ ›.
+function useAutoScroll(ref, { every = 5000, enabled = true } = {}) {
+  const [hold, setHold] = useState(false)
+  const step = dir => {
+    const el = ref.current; if (!el) return
+    const card = el.firstElementChild; const w = card ? card.getBoundingClientRect().width + 14 : el.clientWidth
+    const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4
+    if (dir > 0 && end) el.scrollTo({ left: 0, behavior: 'smooth' })
+    else if (dir < 0 && el.scrollLeft <= 4) el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' })
+    else el.scrollBy({ left: dir * w, behavior: 'smooth' })
+  }
+  useEffect(() => {
+    if (!enabled || hold || prefersReducedMotion()) return
+    const t = setInterval(() => { const el = ref.current; if (el && el.scrollWidth > el.clientWidth + 4) step(1) }, every)
+    return () => clearInterval(t)
+  }, [enabled, hold, every]) // eslint-disable-line react-hooks/exhaustive-deps
+  const bind = { onMouseEnter: () => setHold(true), onMouseLeave: () => setHold(false), onTouchStart: () => setHold(true), onFocus: () => setHold(true), onBlur: () => setHold(false) }
+  return { step, bind }
+}
+
+// Thanh tin mới: một dòng mảnh chạy liên tục (dừng khi rê chuột), thay cho ô "Mới trên thư viện" lớn ở đầu trang.
+function NewsTicker({ feed, byTicker }) {
+  const items = (feed.items || []).filter(x => FEED_KIND[x.kind]).slice(0, 12)
+  if (!items.length) return null
+  const row = items.map((x, i) => {
+    const k = FEED_KIND[x.kind], r = byTicker.get(x.ticker)
+    const title = x.kind === 'version_published' ? `${r?.company || x.ticker} · R${x.revision}` : x.title
+    return <a key={i} href={feedHref(x)} className={PREV_VISIT && x.at > PREV_VISIT ? 'fresh' : undefined}>
+      <b>{x.ticker}</b><span className={`rl-tick-kind tone-${k.tone}`}>{k.vi}</span><span className="rl-tick-title">{title}</span><time dateTime={x.at}>{dateText(x.at)}</time></a>
+  })
+  return <div className="rl-ticker" aria-label="Mới trên thư viện">
+    <span className="rl-ticker-label"><i aria-hidden="true" />Mới</span>
+    <div className="rl-ticker-view"><div className="rl-ticker-track" style={{ '--n': items.length }}>{row}<span aria-hidden="true" className="rl-ticker-dup">{row}</span></div></div>
+  </div>
+}
+
+function Landing() {
+  const { data, loading, error } = useApi({ action: 'list' }, [])
+  const feed = useFeed()
+  const narrByRecord = useMemo(() => narrativeIndex(feed.items), [feed.items])
+  useEffect(() => { document.title = 'InvStock Tracker · Thư viện nghiên cứu cổ phiếu và bài viết' }, [])
+  useScrollMemory('home', !loading)
+  const all = data?.research || []
+  // Thứ tự: mã công bố hoặc cập nhật trong 7 ngày đứng đầu (mới nhất trước), các mã còn lại xáo ngẫu nhiên theo ngày.
+  const ordered = useMemo(() => {
+    const recent = x => x.published_at && Date.now() - new Date(x.published_at).getTime() <= 7 * DAY
+    return [...all.filter(recent).sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))), ...seededShuffle(all.filter(x => !recent(x)))]
+  }, [all])
+  const railRef = useRef(null)
+  const { step, bind } = useAutoScroll(railRef, { enabled: ordered.length > 1 })
+  const narrCount = all.filter(r => narrByRecord.has(r.record_id)).length
+  return <div className="rl rl-landing">
+    <TopBar />
+    <main className="rl-main">
+      <section className="rl-hello">
+        <h1>Hiểu doanh nghiệp trước khi định giá.</h1>
+        <p>Nghiên cứu cổ phiếu có phiên bản, bài đọc dài và bài viết kinh tế, tài chính viết dễ hiểu.</p>
+        <button type="button" className="rl-hello-find" onClick={openPalette}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>Tìm mã, công ty, thuật ngữ hoặc bài viết…<kbd>⌘K</kbd></button>
+      </section>
+      {!loading && !error && <NewsTicker feed={feed} byTicker={new Map(all.map(r => [r.ticker, r]))} />}
+
+      <section className="rl-shelf" aria-labelledby="shelf-research">
+        <div className="rl-shelf-head">
+          <h2 id="shelf-research"><span className="rl-shelf-no">1</span><a href={LIB}>Thư viện nghiên cứu</a></h2>
+          {!loading && !error && <span className="rl-shelf-meta">{all.length} doanh nghiệp{narrCount ? ` · ${narrCount} có bài đọc` : ''}</span>}
+          <span className="rl-push rl-shelf-nav">
+            {ordered.length > 1 && <><button type="button" onClick={() => step(-1)} aria-label="Thẻ trước">‹</button><button type="button" onClick={() => step(1)} aria-label="Thẻ sau">›</button></>}
+            <a className="rl-shelf-all" href={LIB}>Mở thư viện →</a>
+          </span>
+        </div>
+        {loading && <div className="rl-rail">{[0, 1, 2, 3].map(i => <div className="rl-mini rl-card-ghost" key={i}><Skeleton rows={3} /></div>)}</div>}
+        {error && <Empty tone="error">Không tải được thư viện ({error}).</Empty>}
+        {!loading && !error && (ordered.length
+          ? <div className="rl-rail" ref={railRef} {...bind}>{ordered.map(item => <MiniCard key={item.lineage_key} item={item} narr={narrByRecord.get(item.record_id)} />)}</div>
+          : <Empty>Chưa có Full Research nào được xuất bản.</Empty>)}
+      </section>
+
+      <section className="rl-shelf" aria-labelledby="shelf-articles">
+        <div className="rl-shelf-head">
+          <h2 id="shelf-articles"><span className="rl-shelf-no">2</span><a href="/bai-viet">Thư viện bài viết</a></h2>
+          <span className="rl-push rl-shelf-nav"><a className="rl-shelf-all" href="/bai-viet">Tất cả bài viết →</a></span>
+        </div>
+        <ArticlesShowcase />
+      </section>
+      <ContinueReading />
+    </main>
+    <Footer />
+  </div>
+}
+
+function LibraryHome() {
   const { data, loading, error } = useApi({ action: 'list' }, [])
   const [f, setF] = useState(readQuery)
   const searchRef = useRef(null)
@@ -948,7 +1065,7 @@ function Home() {
   const set = patch => setF(prev => ({ ...prev, ...patch }))
   useEffect(() => { writeQuery(f) }, [f])
   useEffect(() => { document.title = 'Thư viện nghiên cứu · InvStock' }, [])
-  useScrollMemory('home', !loading)
+  useScrollMemory('thu-vien', !loading)
   useEffect(() => {
     const onKey = e => {
       if (e.key === '/' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
@@ -1002,7 +1119,7 @@ function Home() {
         <p className="rl-search-hint"><button type="button" className="rl-link" onClick={openPalette}>Tìm cả trong nội dung bài, thuật ngữ và ngành</button><span className="rl-kbd-hint"> · phím tắt <kbd>Ctrl</kbd> <kbd>K</kbd></span></p>
         <ContinueReading />
       </section>
-      {!loading && !error && <LibraryFeed feed={feed} byTicker={new Map(all.map(r => [r.ticker, r]))} watch={watch} />}
+      {!loading && !error && <NewsTicker feed={feed} byTicker={new Map(all.map(r => [r.ticker, r]))} />}
 
       <div className="rl-tabs" role="tablist">
         <button role="tab" aria-selected={f.tab === 'research'} className={f.tab === 'research' ? 'active' : ''} onClick={() => set({ tab: 'research' })}>
@@ -1017,7 +1134,7 @@ function Home() {
         <div className="rl-filters">
           <div className="rl-chips" role="group" aria-label="Lọc theo kết luận">
             <button className={!f.decision && !f.watch && !f.narr ? 'active' : ''} onClick={() => set({ decision: '', watch: false, narr: false })}>Tất cả</button>
-            <button className={f.watch ? 'active rl-chip-watch' : 'rl-chip-watch'} onClick={() => set({ watch: !f.watch })} title="Chỉ hiện mã bạn đã gắn sao">★ Theo dõi <span>{watchCount}</span></button>
+            <button className={f.watch ? 'active rl-chip-watch' : 'rl-chip-watch'} onClick={() => set({ watch: !f.watch })} title="Chỉ hiện mã bạn đã gắn sao">★ Đã gắn sao <span>{watchCount}</span></button>
             {narrByRecord.size > 0 && <button className={f.narr ? 'active' : ''} onClick={() => set({ narr: !f.narr })} title="Chỉ hiện mã đã có bài đọc dài cho bản hiện hành">Có bài đọc <span>{all.filter(r => narrByRecord.has(r.record_id)).length}</span></button>}
             {options.decisions.map(d => <button key={d} className={f.decision === d ? `active tone-${DECISION[d].tone}` : ''} onClick={() => set({ decision: f.decision === d ? '' : d })}>{DECISION[d].vi}</button>)}
           </div>
@@ -1059,6 +1176,7 @@ function Home() {
           ? <div className="rl-cards">{screeningList.map(item => <ScreeningCard item={item} key={item.lineage_key} />)}</div>
           : <Empty>{screenings.length ? 'Không có Screening nào khớp với tìm kiếm.' : 'Chưa có Screening nào được xuất bản.'}</Empty>)}
       </>}
+      {!loading && !error && <LibraryFeed feed={feed} byTicker={new Map(all.map(r => [r.ticker, r]))} watch={watch} />}
     </main>
     <Footer />
   </div>
@@ -1079,7 +1197,7 @@ function SectorPage({ code }) {
   return <div className="rl">
     <TopBar />
     <main className="rl-main">
-      <nav className="rl-crumbs"><a href="/">Thư viện</a><span>›</span>{code ? <><a href="/nganh">Ngành</a>{node?.parent && <><span>›</span><a href={sectorHref(node.parent)}>{icbName(node.parent)}</a></>}</> : <span>Ngành</span>}</nav>
+      <nav className="rl-crumbs"><a href={LIB}>Thư viện</a><span>›</span>{code ? <><a href="/nganh">Ngành</a>{node?.parent && <><span>›</span><a href={sectorHref(node.parent)}>{icbName(node.parent)}</a></>}</> : <span>Ngành</span>}</nav>
       {!code && <>
         <section className="rl-intro"><div className="rl-intro-head"><h1>Ngành</h1><span className="rl-intro-meta">Phân ngành theo chuẩn ICB</span></div></section>
         {loading && <Skeleton rows={4} />}
@@ -1678,7 +1796,7 @@ function SectorSub({ data, star = true }) {
 
 function ReportHeader({ kicker, title, sub, chips, back }) {
   return <section className="rl-report-head">
-    {back || <a className="rl-back" href="/">← Thư viện</a>}
+    {back || <a className="rl-back" href={LIB}>← Thư viện</a>}
     {kicker && <div className="rl-kicker">{kicker}</div>}
     <h1>{title}</h1>
     {sub && <div className="rl-report-sub">{sub}</div>}
@@ -2106,7 +2224,7 @@ function ResearchPage({ ticker, exchange, tab }) {
       </TopBar>
       <main className="rl-main">
         {report.loading && <><Skeleton rows={2} /><Skeleton rows={5} /></>}
-        {report.error && <><a className="rl-back" href="/">← Thư viện</a>
+        {report.error && <><a className="rl-back" href={LIB}>← Thư viện</a>
           <Empty tone="error">Không mở được bản hiện hành của {ticker} ({report.error}). Báo cáo có thể chưa được xuất bản, đã thu hồi, hoặc chỉ dành cho thành viên.</Empty>
           {hasHistory && <><ProfileTabs item={item} tab="phien-ban" history={history.data} /><VersionsTab item={item} history={history} currentId={null} /></>}</>}
         {data && <>
@@ -3299,7 +3417,8 @@ function LibraryRoutes() {
   const url = new URL(loc, window.location.origin)
   const path = url.pathname.split('/').filter(Boolean)
   // Địa chỉ cũ /research/... được đổi sang /co-phieu/... (thay thế trong lịch sử, giữ #mục).
-  const legacy = path[0] === 'research' ? modernPath(url.pathname + url.search) : ''
+  const legacy = path[0] === 'research' ? modernPath(url.pathname + url.search)
+    : !path.length && url.search && readQueryKeys(url.search) ? LIB + url.search : ''
   const stock = path[0] === 'co-phieu' && path[1] ? path : null
   const exchange = (url.searchParams.get('san') || 'HOSE').toUpperCase()
   const ticker = stock ? decodeURIComponent(stock[1]).toUpperCase() : ''
@@ -3322,7 +3441,8 @@ function LibraryRoutes() {
   if (path[0] === 'nganh') return <SectorPage key={url.pathname} code={path[1] && /^\d{2}(\d{2})?$/.test(path[1]) ? path[1] : ''} />
   if (path[0] === 'bai-viet') return <ArticlesRoute key={url.pathname + url.search} path={path} search={url.search} TopBar={TopBar} Footer={Footer} />
   if (path[0] === 'thuat-ngu') return <GlossaryPage key={url.pathname} slug={path[1] ? decodeURIComponent(path[1]) : ''} TopBar={TopBar} Footer={Footer} />
-  return <Home key={loc} />
+  if (path[0] === 'thu-vien') return <LibraryHome key={loc} />
+  return <Landing key={loc} />
 }
 
 // GlossaryProvider bọc toàn bộ thư viện: thuật ngữ trong mọi bài đọc đều có tooltip.

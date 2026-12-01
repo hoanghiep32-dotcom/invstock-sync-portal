@@ -67,7 +67,7 @@ export default function ArticlesAdminPanel({ session }) {
   const say = (tone, text) => setMsg({ tone, text })
 
   return <section className="panel art-admin">
-    <h2>Bài viết</h2>
+    <div className="art-head"><h2>Bài viết</h2><a className="button primary" href="#viet-bai">+ Viết bài mới</a></div>
     <p className="muted">Bài viết hiện ở <a href="/bai-viet" target="_blank" rel="noreferrer">/bai-viet</a>, theo chuyên mục và thẻ, có ảnh. Khác Bài đọc: bài viết không gắn với snapshot nào, sửa được (mỗi lần lưu có lịch sử).
       Nhập bằng cách chọn <b>cả thư mục</b>: một bài (<code>bai-viet.md</code> + <code>anh/</code>), thư mục <code>03-bai-viet</code>, hoặc nguyên bản lưu trữ WordPress.</p>
     {server.error && <div className="error">Lỗi: {server.error}{/404|not.?found|Failed to fetch/i.test(server.error) ? ' (hàm lib-articles hoặc bảng lib_articles chưa triển khai: chạy migration 20261130_art_01_lib_articles.sql và deploy hàm)' : ''}</div>}
@@ -350,6 +350,7 @@ function Published({ server, call, reload, say, headers, onPreview }) {
         <td>{(a.categories || []).map(c => <span key={c} className="pill">{cats[c]?.name || c}</span>)}</td>
         <td><span className={`pill ${STATUS[a.status]?.[1] || ''}`}>{STATUS[a.status]?.[0] || a.status}</span>{a.published_at && <small>{when(a.published_at)}</small>}</td>
         <td className="art-actions">
+          <a className="button secondary" href={`#viet-bai/${a.slug}`}>Sửa</a>
           <button className="button subtle" type="button" onClick={() => open(a)}>Xem</button>
           {a.status === 'published' && <a className="button subtle" href={`/bai-viet/${a.slug}`} target="_blank" rel="noreferrer">Mở</a>}
           {a.status !== 'published' && <button className="button secondary" type="button" onClick={() => act({ action: 'publish', slug: a.slug }, `Đã xuất bản “${a.title}”.`)}>Xuất bản</button>}
