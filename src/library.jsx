@@ -1027,7 +1027,7 @@ function Landing() {
 
       <section className="rl-shelf" aria-labelledby="shelf-research">
         <div className="rl-shelf-head">
-          <h2 id="shelf-research"><span className="rl-shelf-no">1</span><a href={LIB}>Thư viện nghiên cứu</a></h2>
+          <h2 id="shelf-research"><span className="rl-shelf-no">1</span><a href={LIB}>Thư viện nghiên cứu<span className="rl-shelf-sub"> – Hiểu doanh nghiệp qua các câu hỏi lớn</span></a></h2>
           {!loading && !error && <span className="rl-shelf-meta">{all.length} doanh nghiệp{narrCount ? ` · ${narrCount} có bài đọc` : ''}</span>}
           <span className="rl-push rl-shelf-nav">
             {ordered.length > 1 && <><button type="button" onClick={() => step(-1)} aria-label="Thẻ trước">‹</button><button type="button" onClick={() => step(1)} aria-label="Thẻ sau">›</button></>}
