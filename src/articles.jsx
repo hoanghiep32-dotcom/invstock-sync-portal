@@ -281,14 +281,23 @@ function ArticlePage({ slug, cat, openTab }) {
 }
 
 // Dùng chung cho người đọc và xem trước trong admin.
+// Bài nhập từ WordPress đôi khi còn sót đoạn CSS của plugin khối (vd "background-color:undefined; … }") thành chữ.
+// Đoạn nào có từ 4 khai báo kiểu "thuộc-tính: giá-trị;" trở lên và có dấu hiệu CSS (px, undefined, ngoặc nhọn)
+// thì không hiển thị (dữ liệu gốc giữ nguyên).
+const CSS_DECL = /(?:^|[\s;{}])[a-z]+(?:-[a-z]+)*\s*:\s*[^;{}\n]{0,80};/g
+export function stripCssJunk(md = '') {
+  return md.split(/\n{2,}/).filter(p => (p.match(CSS_DECL) || []).length < 4 || !/\d+px|undefined|[{}]/.test(p) || /^\s*(```|\|)/.test(p)).join('\n\n')
+}
+
 export function ArticleView({ a, related = [], cats = {}, sections = [], preview = false }) {
   const [copied, setCopied] = useState(false)
   const copy = () => { navigator.clipboard?.writeText(window.location.origin + articleHref(a.slug)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600) }) }
   // Ảnh đại diện đã hiện ở đầu bài thì bỏ ảnh trùng ở dòng đầu thân bài.
   const body = useMemo(() => {
-    if (!a.cover_image) return a.body_md
-    const first = a.body_md.trimStart().split('\n')[0]
-    return first.includes(a.cover_image) ? a.body_md.trimStart().split('\n').slice(1).join('\n') : a.body_md
+    const md = stripCssJunk(a.body_md)
+    if (!a.cover_image) return md
+    const first = md.trimStart().split('\n')[0]
+    return first.includes(a.cover_image) ? md.trimStart().split('\n').slice(1).join('\n') : md
   }, [a])
   // Trích đoạn tự lấy từ đoạn đầu thì không nhắc lại ở đầu bài.
   const plainStart = body.replace(/[*_`]/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 400)
