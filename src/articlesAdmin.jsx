@@ -2,7 +2,7 @@
 // Định dạng thư mục chính là bản lưu trữ WordPress (2026-11-30); bài mới soạn theo đúng mẫu đó.
 import React, { useEffect, useMemo, useState } from 'react'
 import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
-import { ArticleView } from './articles.jsx'
+import { ArticleView, MENU_HIDDEN, menuCats, menuConfigured } from './articles.jsx'
 import { narrativeSections } from './narrative.jsx'
 import { collectFolders, rewriteLinks, prepareImage, blobToBase64, sha256Text, slugify, safeName } from './articleImport.js'
 import './articles.css'
@@ -187,7 +187,7 @@ function Importer({ server, call, reload, say, onPreview }) {
     const rows = slugs.map((slug, i) => {
       const c = src.find(x => x.slug === slug) || { name: chosen.flatMap(p => p.categoryNames).find(n => slugify(n) === slug) || slug }
       return { slug, name: c.name, description: c.description || null, parent_slug: parentSlug(c.parent),
-        color: null, sort_order: (server.categories.length + i + 1) * 10 }
+        color: null, sort_order: (menuConfigured(server.categories) ? MENU_HIDDEN : 0) + (server.categories.length + i + 1) * 10 }
     })
     const r = await call({ action: 'categories_save', categories: rows })
     if (!r.ok) { say('error', `Chưa tạo được chuyên mục: ${r.data.error} ${JSON.stringify(r.data.details || '')}`); return }
@@ -289,32 +289,80 @@ function Importer({ server, call, reload, say, onPreview }) {
 
 function Categories({ server, call, reload, say }) {
   const [rows, setRows] = useState([])
+  const [menu, setMenu] = useState([])   // slug theo thứ tự hiển thị trên thanh menu /bai-viet
   const [open, setOpen] = useState(false)
-  useEffect(() => { setRows(server.categories.map(c => ({ ...c }))) }, [server.categories])
-  const set = (i, k, v) => setRows(r => r.map((x, j) => j === i ? { ...x, [k]: v } : x))
+  const [dirty, setDirty] = useState(false)
+  const counts = useMemo(() => {
+    const m = new Map()
+    for (const a of server.articles) if (a.status === 'published') for (const c of a.categories || []) m.set(c, (m.get(c) || 0) + 1)
+    return m
+  }, [server.articles])
+  useEffect(() => {
+    setRows(server.categories.map(c => ({ ...c })))
+    setMenu(menuCats(server.categories.map(c => ({ ...c, count: counts.get(c.slug) || 0 }))).map(c => c.slug))
+    setDirty(false)
+  }, [server.categories, counts])
+  const set = (i, k, v) => { setDirty(true); setRows(r => r.map((x, j) => j === i ? { ...x, [k]: v } : x)) }
+  const byslug = Object.fromEntries(rows.filter(x => x.slug).map(x => [x.slug, x]))
+  const moveMenu = (k, d) => { setDirty(true); setMenu(m => { const n = [...m]; const j = k + d; if (j < 0 || j >= n.length) return m; [n[k], n[j]] = [n[j], n[k]]; return n }) }
+  const offMenu = rows.filter(x => x.slug && !menu.includes(x.slug))
   const save = async () => {
-    const r = await call({ action: 'categories_save', categories: rows.filter(x => x.name.trim()).map(x => ({ ...x, slug: x.slug || slugify(x.name) })) })
+    const named = rows.filter(x => x.name.trim()).map(x => ({ ...x, slug: x.slug || slugify(x.name) }))
+    // Thứ tự lưu vào sort_order: mục trên menu 10, 20, 30…; mục ẩn từ MENU_HIDDEN trở lên, giữ thứ tự tên.
+    const hidden = named.filter(x => !menu.includes(x.slug)).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+    const out = named.map(x => ({ ...x, sort_order: menu.includes(x.slug) ? (menu.indexOf(x.slug) + 1) * 10 : MENU_HIDDEN + (hidden.indexOf(x) + 1) * 10 }))
+    const r = await call({ action: 'categories_save', categories: out })
     if (!r.ok) { say('error', `Chưa lưu chuyên mục: ${r.data.error}`); return }
-    say('notice', 'Đã lưu chuyên mục.'); reload()
+    say('notice', 'Đã lưu chuyên mục và thanh menu.'); reload()
   }
   return <details className="art-cats" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
     <summary><h3 style={{ display: 'inline' }}>4. Chuyên mục ({server.categories.length})</h3></summary>
-    <div className="art-table-wrap"><table className="art-table">
-      <thead><tr><th>Tên</th><th>Đường dẫn</th><th>Thuộc</th><th>Màu nhãn</th><th>Thứ tự</th><th>Mô tả</th></tr></thead>
+
+    <section className="art-menu">
+      <h4>Thanh menu trên trang Bài viết</h4>
+      <p className="hint">Các mục dưới đây hiện trên thanh tối ngay sau "Tất cả bài viết", đúng theo thứ tự này. Dùng ↑ ↓ để đổi chỗ, ✕ để bỏ khỏi menu.{!menuConfigured(server.categories) && ' (Hiện đang tự lấy các chuyên mục gốc có bài; lưu một lần để dùng thứ tự của bạn.)'}</p>
+      <div className="art-menu-preview" aria-hidden="true"><span className="on">Tất cả bài viết</span>{menu.map(sl => <span key={sl}>{byslug[sl]?.name || sl}</span>)}</div>
+      <ol className="art-menu-list">{menu.map((sl, k) => <li key={sl}>
+        <span className="art-menu-no">{k + 1}</span>
+        <b>{byslug[sl]?.name || sl}</b>
+        <small>{counts.get(sl) || 0} bài{byslug[sl]?.parent_slug ? ` · thuộc ${byslug[byslug[sl].parent_slug]?.name || byslug[sl].parent_slug}` : ''}</small>
+        <span className="art-menu-act">
+          <button type="button" className="button subtle" onClick={() => moveMenu(k, -1)} disabled={k === 0} aria-label="Lên">↑</button>
+          <button type="button" className="button subtle" onClick={() => moveMenu(k, 1)} disabled={k === menu.length - 1} aria-label="Xuống">↓</button>
+          <button type="button" className="button subtle" onClick={() => { setDirty(true); setMenu(m => m.filter(x => x !== sl)) }} aria-label="Bỏ khỏi menu">✕</button>
+        </span>
+      </li>)}</ol>
+      {offMenu.length > 0 && <label className="art-menu-add">Thêm vào menu
+        <select value="" onChange={e => { if (e.target.value) { setDirty(true); setMenu(m => [...m, e.target.value]) } }}>
+          <option value="">Chọn chuyên mục…</option>
+          {offMenu.map(x => <option key={x.slug} value={x.slug}>{x.name} ({counts.get(x.slug) || 0} bài)</option>)}
+        </select></label>}
+    </section>
+
+    <h4>Danh sách chuyên mục</h4>
+    <div className="art-table-wrap"><table className="art-table art-cat-table">
+      <thead><tr><th>Tên</th><th>Đường dẫn</th><th>Thuộc</th><th>Màu nhãn</th><th>Mô tả</th></tr></thead>
       <tbody>{rows.map((c, i) => <tr key={i}>
         <td><input value={c.name} onChange={e => set(i, 'name', e.target.value)} /></td>
         <td>{server.categories.some(x => x.slug === c.slug) ? <code>{c.slug}</code> : <input value={c.slug} placeholder={slugify(c.name)} onChange={e => set(i, 'slug', slugify(e.target.value))} />}</td>
         <td><select value={c.parent_slug || ''} onChange={e => set(i, 'parent_slug', e.target.value || null)}><option value="">—</option>{rows.filter(x => x.slug && x.slug !== c.slug).map(x => <option key={x.slug} value={x.slug}>{x.name}</option>)}</select></td>
-        <td className="art-color"><input type="color" list="art-palette" value={c.color || '#26786C'} onChange={e => set(i, 'color', e.target.value)} aria-label="Màu nhãn" />
-          {c.color ? <button type="button" className="button subtle" onClick={() => set(i, 'color', null)} title="Dùng màu mặc định (mint)">Bỏ màu</button> : <small>mặc định</small>}
-          {i === 0 && <datalist id="art-palette">{PALETTE.map(x => <option key={x} value={x} />)}</datalist>}</td>
-        <td><input type="number" value={c.sort_order ?? 100} style={{ width: 70 }} onChange={e => set(i, 'sort_order', Number(e.target.value))} /></td>
+        <td className="art-color">
+          <span className="art-swatches" role="radiogroup" aria-label={`Màu nhãn của ${c.name || 'chuyên mục'}`}>
+            <button type="button" role="radio" aria-checked={!c.color} className={`art-sw none${!c.color ? ' on' : ''}`} title="Màu mặc định" onClick={() => set(i, 'color', null)} />
+            {PALETTE.map(x => <button key={x} type="button" role="radio" aria-checked={c.color?.toLowerCase() === x.toLowerCase()} className={`art-sw${c.color?.toLowerCase() === x.toLowerCase() ? ' on' : ''}`} style={{ background: x }} title={x} onClick={() => set(i, 'color', x)} />)}
+            <label className={`art-sw custom${c.color && !PALETTE.some(x => x.toLowerCase() === c.color.toLowerCase()) ? ' on' : ''}`} title="Màu khác…" style={c.color && !PALETTE.some(x => x.toLowerCase() === c.color.toLowerCase()) ? { background: c.color } : undefined}>
+              <input type="color" value={c.color || '#26786C'} onChange={e => set(i, 'color', e.target.value)} aria-label="Chọn màu khác" />
+            </label>
+          </span>
+          <span className="art-lab-preview" style={{ '--lab': c.color || '#26786C' }}>{c.name || 'Nhãn'}</span>
+        </td>
         <td><input value={c.description || ''} onChange={e => set(i, 'description', e.target.value)} /></td>
       </tr>)}</tbody>
     </table></div>
-    <div className="file-row">
-      <button className="button subtle" type="button" onClick={() => setRows(r => [...r, { slug: '', name: '', parent_slug: null, color: null, sort_order: (r.length + 1) * 10, description: '' }])}>Thêm chuyên mục</button>
-      <button className="button secondary" type="button" onClick={save}>Lưu chuyên mục</button>
+    <div className="file-row art-cat-save">
+      <button className="button subtle" type="button" onClick={() => { setDirty(true); setRows(r => [...r, { slug: '', name: '', parent_slug: null, color: null, sort_order: MENU_HIDDEN + (r.length + 1) * 10, description: '' }]) }}>Thêm chuyên mục</button>
+      <button className="button secondary" type="button" onClick={save}>Lưu chuyên mục và menu</button>
+      {dirty && <span className="art-unsaved">Có thay đổi chưa lưu</span>}
     </div>
   </details>
 }

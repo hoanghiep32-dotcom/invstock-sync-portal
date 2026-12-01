@@ -873,7 +873,7 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 .rl-nv-layout .rl-toc-list a{font-size:var(--fs-sm);line-height:1.4}
 .rl-nv-layout .rl-toc-list a.rl-toc-major{font-weight:700;color:var(--text);margin-top:8px}
 .rl-nv-layout .rl-toc-list a.rl-toc-major.active{color:var(--accent)}
-.rl-nv{--nv-size:calc(var(--fs-md) * var(--reader-scale));min-width:0;max-width:68ch;font-family:inherit;font-size:var(--nv-size);line-height:1.75;color:var(--text)}
+.rl-nv{--nv-size:calc(var(--fs-md) * var(--reader-scale));min-width:0;max-width:none;font-family:inherit;font-size:var(--nv-size);line-height:1.75;color:var(--text)}
 .rl-nv-head{font-family:inherit;margin:0 0 28px;padding-bottom:20px;border-bottom:1px solid var(--line)}
 .rl-nv-kicker{font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--teal);margin-bottom:8px}
 .rl .rl-nv-title{font-family:inherit;font-size:calc(var(--fs-2xl) * var(--reader-scale));line-height:1.25;font-weight:700;letter-spacing:-.015em;margin:0 0 8px}
@@ -978,8 +978,9 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 /* Thanh tiến độ đọc mang màu hổ phách của logo */
 .rl-progress{background:linear-gradient(90deg,var(--accent),var(--brand,#52B7A5));height:3px}
 /* Cột chữ rộng cho màn hình lớn */
-:root[data-measure=wide] .rl-nv{max-width:84ch}
-:root[data-measure=wide] .rl-nv-layout{grid-template-columns:200px minmax(0,1fr)}
+/* Mặc định cột chữ trải hết phần bên phải mục lục (khớp lề phải của khung phía trên);
+   nút ⟷ chuyển sang cột hẹp 68ch cho ai thích dòng ngắn. */
+:root[data-measure=narrow] .rl-nv{max-width:68ch}
 @media (max-width:960px){.rl-size-measure{display:none}}
 
 /* Bản in / Lưu PDF: chỉ giữ bài, chữ đen trên nền trắng, kèm logo và đường dẫn ở đầu trang */

@@ -1301,10 +1301,10 @@ function SectionNav({ sections, active }) {
 }
 
 // Độ rộng cột chữ của bài đọc: hẹp (dễ theo dòng) hoặc rộng (màn hình lớn). Đặt trên <html> để mọi trang đọc dùng chung.
-const MEASURE_KEY = 'invstock_reader_measure'
-const applyMeasure = m => { document.documentElement.dataset.measure = m === 'wide' ? 'wide' : 'normal' }
+const MEASURE_KEY = 'invstock_reader_measure_v2'
+const applyMeasure = m => { document.documentElement.dataset.measure = m === 'narrow' ? 'narrow' : 'wide' }
 function useMeasure() {
-  const [m, setM] = useState(() => storage.get(MEASURE_KEY, 'normal') === 'wide' ? 'wide' : 'normal')
+  const [m, setM] = useState(() => storage.get(MEASURE_KEY, 'wide') === 'narrow' ? 'narrow' : 'wide')
   useEffect(() => { applyMeasure(m); storage.set(MEASURE_KEY, m) }, [m])
   return [m, setM]
 }
@@ -1317,7 +1317,7 @@ function SizeControl({ size, setSize }) {
   return <div className="rl-size" role="group" aria-label="Cỡ chữ và độ rộng">
     <button onClick={() => setSize(steps[Math.max(0, i - 1)])} disabled={i <= 0} title="Chữ nhỏ hơn">A−</button>
     <button onClick={() => setSize(steps[Math.min(steps.length - 1, i + 1)])} disabled={i >= steps.length - 1} title="Chữ lớn hơn">A+</button>
-    <button className="rl-size-measure" onClick={() => setM(wide ? 'normal' : 'wide')} aria-pressed={wide} title={wide ? 'Thu hẹp cột chữ' : 'Mở rộng cột chữ'}>
+    <button className="rl-size-measure" onClick={() => setM(wide ? 'narrow' : 'wide')} aria-pressed={wide} title={wide ? 'Thu hẹp cột chữ' : 'Mở rộng cột chữ'}>
       <svg viewBox="0 0 24 24" aria-hidden="true">{wide ? <path d="M9 5v14M15 5v14M3 12h4M21 12h-4M5 10l-2 2 2 2M19 10l2 2-2 2" /> : <path d="M9 5v14M15 5v14M2 12h5M22 12h-5M5 10l2 2-2 2M19 10l-2 2 2 2" />}</svg>
     </button>
   </div>
