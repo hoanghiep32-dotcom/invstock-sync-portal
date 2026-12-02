@@ -21,6 +21,8 @@ import { Hash } from './adminUi.jsx'
 import TickerProfile from './adminTicker.jsx'
 import CompareCurrent from './adminCompare.jsx'
 import { currentByTicker, tickerHref } from './adminFresh.js'
+import { toast, Toaster } from './adminToast.jsx'
+import LogPanel from './adminLog.jsx'
 
 // InvStock Sync Portal – chuẩn v2.0.0
 // Quy trình (file 08): PREVIEW -> duyệt đúng SHA-256 -> SYNC -> VERIFY. Xuất bản là bước riêng của admin.
@@ -248,7 +250,7 @@ function RecordsPanel({ session, refreshKey, filter = '' }) {
     setMsg(''); setError('')
     const r = await callFn('lib-publish', body, session)
     if (!r.ok) { const e = r.data.error || `Lỗi ${r.status}`; setError(ERR_VI[e] || e); if (e === 'current_changed') load(); return }
-    setMsg(done(r.data.result)); load()
+    setMsg(''); toast(done(r.data.result)); load()
   }
 
   const lineageOf = row => row.record_type === 'research' ? `research:${row.ticker}:${row.exchange}` : null
@@ -367,6 +369,7 @@ function Admin() {
 const ADMIN_TABS = [
   { id: 'tong-quan', label: 'Hôm nay', group: 'Hằng ngày', icon: 'M5 12l4 4L19 6' },
   { id: 'co-phieu', label: 'Tổng quan cổ phiếu', group: 'Hằng ngày', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
+  { id: 'nhat-ky', label: 'Nhật ký', group: 'Hằng ngày', icon: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z' },
   // Hồ sơ một mã (#ma/HPG): trang con của Tổng quan cổ phiếu, mở bằng cách bấm vào mã ở bất cứ đâu.
   { id: 'ma', label: 'Hồ sơ mã', group: 'Hằng ngày', parent: 'co-phieu', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
   { id: 'nhap', label: 'Nhập dữ liệu', group: 'Quy trình xuất bản', step: 1, icon: 'M12 4v11M7 10l5 5 5-5M5 20h14' },
@@ -467,6 +470,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab !== 'ma' && <h2 className="admin-content-title">{current?.label}{current?.step ? <span className="muted"> · bước {current.step} của quy trình xuất bản</span> : null}</h2>}
     {tab === 'tong-quan' && <TodayPanel session={session} lists={lists} setFilter={setFilter} />}
     {tab === 'co-phieu' && <AdminOverview session={session} lists={lists} onOpen={t => { setFilter(t); go('xuat-ban') }} />}
+    {tab === 'nhat-ky' && <LogPanel session={session} lists={lists} />}
     {tab === 'ma' && <TickerProfile session={session} lists={lists} setFilter={setFilter} />}
     {tab === 'nhap' && <SyncPanel session={session} pub={lists.pub} onSynced={() => setRefreshKey(k => k + 1)} onNext={t => { setFilter(t); go('xuat-ban') }} />}
     {(tab === 'xuat-ban' || tab === 'khoi-chuyen-de') && <div className="filter-bar">
@@ -487,6 +491,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {ACCOUNTS_ENABLED && tab === 'nguoi-doc' && <ReadersAdminPanel session={session} />}
     </div>
     </div>
+    <Toaster />
     <AdminPalette open={palette} onClose={() => setPalette(false)} tickers={tickers} go={go} setFilter={setFilter} />
     <footer>InvStock Tracker · Admin</footer>
   </main>

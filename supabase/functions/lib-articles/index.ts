@@ -8,6 +8,7 @@
 //
 // Quản trị (cần admin trong invstock.research_reviewers):
 //   GET  ?action=admin_list                         mọi bài (mọi trạng thái, không trả nội dung) + chuyên mục
+//   GET  ?action=reads[&days=30]                  lượt đọc theo ngày, theo bài và theo mã (S1)
 //   GET  ?action=admin_get&slug=...                 toàn văn bất kỳ bài nào
 //   GET  ?action=admin_revision&id=...              toàn văn một lần lưu (để so sánh, khôi phục)
 //   GET  ?action=media_list                         thư viện ảnh: mọi ảnh gốc + bản nhỏ + bài đang dùng
@@ -198,6 +199,17 @@ Deno.serve(async (req) => {
         if (a.error) throw a.error;
         if (c.error) throw c.error;
         return json({ success: true, articles: a.data ?? [], categories: c.data ?? [], series: s.error ? [] : s.data ?? [] }, 200, { "Cache-Control": "no-store" });
+      }
+      // S1: lượt đọc tự đếm (bảng lib_read_counts, không cookie, không IP). ?action=reads[&days=30]
+      if (action === "reads") {
+        const days = Math.min(400, Math.max(1, Number(new URL(req.url).searchParams.get("days")) || 30));
+        const since = new Date(Date.now() + 7 * 3600e3 - (days - 1) * 86400e3).toISOString().slice(0, 10);
+        const r = await db.from("lib_read_counts").select("day,kind,key,n").gte("day", since).order("day").limit(20000);
+        if (r.error) {
+          if (/lib_read_counts|does not exist|schema cache/i.test(r.error.message)) return json({ success: true, ready: false, days, since, rows: [] }, 200, { "Cache-Control": "no-store" });
+          throw r.error;
+        }
+        return json({ success: true, ready: true, days, since, rows: r.data ?? [] }, 200, { "Cache-Control": "no-store" });
       }
       if (action === "admin_get") {
         const slug = (q.get("slug") ?? "").trim().toLowerCase();

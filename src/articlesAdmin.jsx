@@ -1,6 +1,7 @@
 // Admin · Bài viết: nhập nguyên thư mục bài (bai-viet.md + anh/), xem trước như người đọc, tải ảnh, lưu nháp, xuất bản.
 // Định dạng thư mục chính là bản lưu trữ WordPress (2026-11-30); bài mới soạn theo đúng mẫu đó.
 import React, { useEffect, useMemo, useState } from 'react'
+import { toast, toastLater } from './adminToast.jsx'
 import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { ArticleView, MENU_HIDDEN, menuCats, menuConfigured } from './articles.jsx'
 import { narrativeSections } from './narrative.jsx'
@@ -75,7 +76,7 @@ export default function ArticlesAdminPanel({ session }) {
       <a className="button subtle" href="/bai-viet" target="_blank" rel="noreferrer">Mở trang Bài viết ↗</a>
     </div>
     {server.error && <div className="error">Lỗi: {server.error}{/404|not.?found|Failed to fetch/i.test(server.error) ? ' (hàm lib-articles hoặc bảng lib_articles chưa triển khai: chạy migration 20261130_art_01_lib_articles.sql và deploy hàm)' : ''}</div>}
-    {msg && <div className={msg.tone === 'error' ? 'error' : 'notice'}>{msg.text}</div>}
+    {msg?.text && <div className={msg.tone === 'error' ? 'error' : 'notice'}>{msg.text}</div>}
     {importing && <div className="art-import-box">
       <p className="muted">Nhập bằng cách chọn <b>cả thư mục</b>: một bài (<code>bai-viet.md</code> + <code>anh/</code>), thư mục <code>03-bai-viet</code>, hoặc nguyên bản lưu trữ WordPress.</p>
       <Importer server={server} call={call} reload={load} say={say} onPreview={setPreview} />
@@ -383,11 +384,19 @@ function Published({ server, call, reload, say, headers, onPreview }) {
   const [sel, setSel] = useState([])
   const [bulkBusy, setBulkBusy] = useState(false)
   const cats = Object.fromEntries(server.categories.map(c => [c.slug, c]))
-  const shown = server.articles.filter(a => (tab === 'all' || a.status === tab) && (!filter.trim() || `${a.title} ${a.slug} ${(a.categories || []).map(c => cats[c]?.name || c).join(' ')}`.toLowerCase().includes(filter.trim().toLowerCase())))
-  const act = async (body, done) => {
+  const [hidden, setHidden] = useState(new Set())
+  const shown = server.articles.filter(a => !hidden.has(a.slug)).filter(a => (tab === 'all' || a.status === tab) && (!filter.trim() || `${a.title} ${a.slug} ${(a.categories || []).map(c => cats[c]?.name || c).join(' ')}`.toLowerCase().includes(filter.trim().toLowerCase())))
+  const act = async (body, done, undo) => {
     const r = await call(body)
     if (!r.ok) { say('error', `Chưa thực hiện: ${r.data.error}`); return }
-    say('notice', done); reload()
+    say('notice', ''); toast(done, undo ? { undo: async () => { const u = await call(undo); reload(); if (!u.ok) throw new Error(u.data.error || 'lỗi') } } : {}); reload()
+  }
+  // Xóa nháp: ẩn ngay, 10 giây sau mới xóa trên máy chủ; Hoàn tác trong lúc đó là giữ lại.
+  const removeDraft = a => {
+    setHidden(h => new Set(h).add(a.slug))
+    const unhide = () => setHidden(h => { const x = new Set(h); x.delete(a.slug); return x })
+    toastLater(`Đã xóa bản nháp “${a.title}”.`, async () => { const r = await call({ action: 'delete', slug: a.slug }); if (!r.ok) throw new Error(r.data.error || 'lỗi') },
+      { onUndo: unhide, onDone: () => { unhide(); reload() }, onError: unhide })
   }
   const open = async a => {
     const res = await fetch(`${FN}?action=admin_get&slug=${a.slug}`, { headers })
@@ -445,9 +454,9 @@ function Published({ server, call, reload, say, headers, onPreview }) {
             <summary aria-label="Thao tác khác" title="Thao tác khác">⋯</summary>
             <div className="art-more-menu">
               {a.status === 'published' && <a href={`/bai-viet/${a.slug}`} target="_blank" rel="noreferrer">Mở trang bài ↗</a>}
-              <button type="button" onClick={() => act({ action: 'set_featured', slug: a.slug, featured: !a.featured }, a.featured ? 'Đã bỏ nổi bật.' : 'Đã đặt nổi bật (lên đầu trang Bài viết).')}>{a.featured ? 'Bỏ nổi bật' : 'Đặt nổi bật'}</button>
+              <button type="button" onClick={() => act({ action: 'set_featured', slug: a.slug, featured: !a.featured }, a.featured ? 'Đã bỏ nổi bật.' : 'Đã đặt nổi bật (lên đầu trang Bài viết).', { action: 'set_featured', slug: a.slug, featured: a.featured })}>{a.featured ? 'Bỏ nổi bật' : 'Đặt nổi bật'}</button>
               {a.status === 'published' && <button type="button" onClick={() => { const reason = window.prompt('Lý do gỡ bài xuống (người đọc sẽ không thấy bài):'); if (reason) act({ action: 'unpublish', slug: a.slug, reason }, `Đã gỡ “${a.title}”.`) }}>Gỡ xuống</button>}
-              {!a.first_published_at && <button type="button" className="danger" onClick={() => { if (window.confirm(`Xóa bản nháp “${a.title}” và ảnh của nó?`)) act({ action: 'delete', slug: a.slug }, 'Đã xóa bản nháp.') }}>Xóa bản nháp</button>}
+              {!a.first_published_at && <button type="button" className="danger" onClick={() => removeDraft(a)}>Xóa bản nháp</button>}
             </div>
           </details>
         </td>

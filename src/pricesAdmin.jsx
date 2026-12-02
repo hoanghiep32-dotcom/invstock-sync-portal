@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { StatCards } from './adminUi.jsx'
+import { SecuritiesPanel, CsvImport } from './pricesManage.jsx'
 
 const FN = `${SUPABASE_URL}/functions/v1/market-prices`
 const when = v => v ? new Date(v).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '—'
@@ -75,9 +76,10 @@ export default function PricesAdminPanel({ session }) {
   const cross = state.checks.filter(c => c.check_type === 'cross_source_close')
   const idx = state.checks.filter(c => c.check_type === 'index_cross_source_close')
   const other = state.checks.filter(c => !['cross_source_close', 'index_cross_source_close', 'proprietary_cross_source'].includes(c.check_type))
-  const tickers = state.runs.find(r => r.metadata?.tickers?.length)?.metadata.tickers || []
+  const autoRuns = state.runs.filter(r => r.provider_key !== 'manual_csv')
+  const tickers = autoRuns.find(r => r.metadata?.tickers?.length)?.metadata.tickers || []
   const prop = state.checks.filter(c => c.check_type === 'proprietary_cross_source')
-  const lastRun = state.runs[0]
+  const lastRun = autoRuns[0]
   const crossOff = cross.filter(c => !c.passed)
   const crossOk = cross.length - crossOff.length
   const idxOk = idx.filter(c => c.passed).length
@@ -122,11 +124,13 @@ export default function PricesAdminPanel({ session }) {
       </>}
       {!!other.length && <details className="adm-details"><summary>Ghi chú của lần chạy ({other.length})</summary><ul className="muted">{other.map((c, i) => <li key={i}>{c.ticker} · {c.check_type === 'corporate_action_adjustment' ? `có sự kiện quyền sau ${c.trade_date}` : c.check_type === 'source_available' ? 'không lấy được từ nguồn nào' : c.check_type}</li>)}</ul></details>}
       {!!tickers.length && <ProprietaryTable headers={headers} tickers={tickers} />}
+      <SecuritiesPanel headers={headers} onChanged={load} />
+      <CsvImport headers={headers} onDone={load} />
       <h3>Các lần chạy</h3>
       {!state.runs.length ? <p className="muted">Chưa chạy lần nào.</p> : <details className="adm-details"><summary>Xem chi tiết {state.runs.length} lần chạy gần nhất</summary><div className="table-wrap"><table className="readers-table">
         <thead><tr><th>Bắt đầu</th><th>Kích hoạt</th><th>Kết quả</th><th className="num">Dòng giá</th><th>Ghi chú</th></tr></thead>
         <tbody>{state.runs.map(r => <tr key={r.id}>
-          <td>{when(r.started_at)}</td><td>{r.metadata?.trigger === 'cron' ? 'Tự động' : 'Admin'} · {r.metadata?.days} phiên</td>
+          <td>{when(r.started_at)}</td><td>{r.metadata?.trigger === 'cron' ? `Tự động · ${r.metadata?.days} phiên` : r.metadata?.trigger === 'manual_csv' ? `Nhập tay CSV · ${r.metadata?.rows} dòng` : `Admin · ${r.metadata?.days} phiên`}</td>
           <td><span className={`pill ${STATUS[r.status]?.[1] || ''}`}>{STATUS[r.status]?.[0] || r.status}</span></td>
           <td className="num">{r.records_inserted}</td>
           <td className="muted">{r.metadata?.missing?.length ? `Thiếu ${r.metadata.missing.join(', ')}. ` : ''}{r.error_summary ? r.error_summary.slice(0, 160) : ''}</td>

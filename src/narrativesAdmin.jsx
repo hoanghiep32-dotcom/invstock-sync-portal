@@ -7,7 +7,12 @@ import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { NarrativePreview } from './library.jsx'
 import { RowMenu, FilePick, Hash } from './adminUi.jsx'
 import { narrativeStale, tickerHref } from './adminFresh.js'
+import { toast, toastLater } from './adminToast.jsx'
 import { NARRATIVE_CHECKLIST } from '../supabase/functions/_shared/narrative.js'
+import { CALLOUTS } from './narrative.jsx'
+import { TableDialog, tableAt, looksTabular, parseTsv, fromRows } from './tableEditor.jsx'
+import { useAssist, loadTickers } from './articleEditorAssist.jsx'
+import { useGlossaryTerms } from './glossary.jsx'
 
 const FN = `${SUPABASE_URL}/functions/v1/lib-narratives`
 const when = v => v ? new Date(v).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '—'
@@ -84,7 +89,7 @@ export default function NarrativesAdminPanel({ session, lists }) {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
-  const resetWork = () => { setFile(null); setInspect(null); setTargetId(''); setVisibility(''); setPreview(null) }
+  const resetWork = () => { clearNarrDraft(file); setFile(null); setInspect(null); setTargetId(''); setVisibility(''); setPreview(null) }
   const cancelWork = () => { if (dirty && !window.confirm('Bỏ các chỗ đã sửa chưa lưu?')) return; resetWork(); setMsg(null) }
   // Mở một bài đã có để sửa: nội dung điền sẵn, giữ nguyên đích và phạm vi; lưu ra thành phiên bản mới.
   const editExisting = async n => {
@@ -131,14 +136,18 @@ export default function NarrativesAdminPanel({ session, lists }) {
     const reason = window.prompt('Lý do thu hồi bài đọc (người đọc sẽ không còn thấy bài này):')
     if (!reason) return
     const r = await call({ action: 'withdraw', narrative_id: n.narrative_id, reason })
-    setMsg(r.ok ? { tone: 'ok', text: 'Đã thu hồi.' } : { tone: 'error', text: `Chưa thu hồi: ${r.data.error}` })
+    if (r.ok) { setMsg(null); toast(`Đã thu hồi bài đọc ${n.ticker} v${n.version}.`) } else setMsg({ tone: 'error', text: `Chưa thu hồi: ${r.data.error}` })
     load()
   }
-  const removeDraft = async n => {
-    if (!window.confirm(`Xóa bản nháp "${n.title}" (phiên bản ${n.version})?`)) return
-    const r = await call({ action: 'delete_draft', narrative_id: n.narrative_id })
-    setMsg(r.ok ? { tone: 'ok', text: 'Đã xóa bản nháp.' } : { tone: 'error', text: `Chưa xóa: ${r.data.error}` })
-    load()
+  // Xóa nháp: ẩn ngay, 10 giây sau mới xóa thật trên máy chủ; bấm Hoàn tác trong lúc đó là giữ lại.
+  const [hidden, setHidden] = useState(new Set())
+  const removeDraft = n => {
+    setHidden(h => new Set(h).add(n.narrative_id))
+    const unhide = () => setHidden(h => { const x = new Set(h); x.delete(n.narrative_id); return x })
+    toastLater(`Đã xóa bản nháp ${n.ticker} v${n.version}.`, async () => {
+      const r = await call({ action: 'delete_draft', narrative_id: n.narrative_id })
+      if (!r.ok) throw new Error(r.data.error || 'lỗi')
+    }, { onUndo: unhide, onDone: () => { unhide(); load() }, onError: unhide })
   }
   const targetOf = n => list.targets.find(t => t.id === n.target_id)
   // Đổi phạm vi bài đang xuất bản: Công khai ↔ Chỉ thành viên. Nội dung và mã băm giữ nguyên; lý do được ghi nhật ký.
@@ -147,8 +156,16 @@ export default function NarrativesAdminPanel({ session, lists }) {
     if (!reason) return
     const r = await call({ action: 'set_visibility', narrative_id: n.narrative_id, expected_sha256: n.body_sha256, visibility: vis, reason })
     const e = String(r.data.error || '')
-    setMsg(r.ok ? { tone: 'ok', text: r.data.status === 'unchanged' ? `Bài đọc đã ở phạm vi ${VIS[vis]} từ trước.` : `Đã chuyển sang ${VIS[vis]} · đọc lại khớp mã băm.` }
-      : { tone: 'error', text: `Chưa đổi phạm vi: ${e === 'reason_required' ? 'cần lý do ít nhất 5 ký tự' : e.startsWith('target_not_public') ? 'đích (snapshot/chuyên đề) chưa công khai, cần công khai đích trước' : /lib_narrative_set_visibility|function .* does not exist/i.test(e) ? 'chưa chạy migration 20261201_narr_03' : e}` })
+    if (r.ok) {
+      setMsg(null)
+      const back = n.visibility
+      if (r.data.status === 'unchanged') toast(`Bài đọc đã ở phạm vi ${VIS[vis]} từ trước.`)
+      else toast(`Đã chuyển ${n.ticker} v${n.version} sang ${VIS[vis]} · đọc lại khớp mã băm.`, { undo: async () => {
+        const u = await call({ action: 'set_visibility', narrative_id: n.narrative_id, expected_sha256: n.body_sha256, visibility: back, reason: `Hoàn tác: ${reason}`.slice(0, 500) })
+        load()
+        if (!u.ok) throw new Error(u.data.error || 'lỗi')
+      } })
+    } else setMsg({ tone: 'error', text: `Chưa đổi phạm vi: ${e === 'reason_required' ? 'cần lý do ít nhất 5 ký tự' : e.startsWith('target_not_public') ? 'đích (snapshot/chuyên đề) chưa công khai, cần công khai đích trước' : /lib_narrative_set_visibility|function .* does not exist/i.test(e) ? 'chưa chạy migration 20261201_narr_03' : e}` })
     load()
   }
   const [show, setShow] = useState('main')
@@ -159,13 +176,13 @@ export default function NarrativesAdminPanel({ session, lists }) {
     const m = new Map()
     const rank = { draft: 0, published: 1, superseded: 2, withdrawn: 3 }
     const keep = n => show === 'main' || (show === 'old' ? n.status === 'superseded' || n.status === 'withdrawn' : n.status === show)
-    for (const n of list.narratives) { if (!keep(n)) continue; if (!m.has(n.ticker)) m.set(n.ticker, []); m.get(n.ticker).push(n) }
+    for (const n of list.narratives) { if (!keep(n) || hidden.has(n.narrative_id)) continue; if (!m.has(n.ticker)) m.set(n.ticker, []); m.get(n.ticker).push(n) }
     return [...m.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([ticker, xs]) => {
       const all = xs.sort((a, b) => rank[a.status] - rank[b.status] || b.version - a.version || String(b.uploaded_at).localeCompare(String(a.uploaded_at)))
       const main = all.filter(n => n.status === 'draft' || n.status === 'published')
       return { ticker, all, main: main.length ? main : all.slice(0, 1), old: main.length ? all.filter(n => !main.includes(n)) : all.slice(1) }
     })
-  }, [list.narratives, show])
+  }, [list.narratives, show, hidden])
   const targetLabel = n => list.targets.find(t => t.id === n.target_id)?.label || `${n.target_type === 'record' ? 'Snapshot' : 'Chuyên đề'} ${n.target_id.slice(0, 8)}`
 
   return <section className="panel">
@@ -221,7 +238,8 @@ export default function NarrativesAdminPanel({ session, lists }) {
       <p className="muted">Sửa thẳng nội dung Markdown; bên phải là bài như người đọc sẽ thấy. Phần đối chiếu bên dưới tự kiểm tra lại sau khi bạn ngừng gõ.</p>
       <NarrativeEditor text={file.text} original={file.original} onChange={onEdit}
         meta={{ target_type: target?.type, target_id: target?.id, target_sha256: target?.sha256, visibility }}
-        originalLabel={file.source ? `phiên bản ${file.source.version}` : 'file gốc'} />
+        originalLabel={file.source ? `phiên bản ${file.source.version}` : 'file gốc'}
+        draftKey={narrDraftKey(file)} headers={headers} key={narrDraftKey(file)} />
       <h3>4. Đối chiếu</h3>
       <ul className="narr-checks">{inspect.checks.map((c, i) => <li key={i}><span className={`pill ${LEVEL[c.level][1]}`}>{LEVEL[c.level][0]}</span> {c.message}</li>)}</ul>
       <div className="narr-row">
@@ -322,14 +340,31 @@ function PublishForm({ n, target, call, onClose, onDone }) {
   </div>
 }
 
-// Khung sửa bài đọc: soạn Markdown bên trái, xem trước như người đọc bên phải; "So sánh" cho thấy các dòng đã đổi so với bản gốc.
-function NarrativeEditor({ text, original, onChange, meta, originalLabel }) {
+// Khung sửa bài đọc (N3): cùng thanh công cụ với trình soạn bài viết (trừ ảnh, vì bài đọc không có kho ảnh riêng):
+// hộp ghi chú, bảng/biểu đồ sửa theo ô, chú thích nguồn, gợi ý @mã, [[thuật ngữ]], lệnh "/", dán bảng từ Excel.
+// Bản đang soạn được giữ tạm trong trình duyệt; lỡ đóng tab thì lần mở lại hỏi có khôi phục không.
+export const narrDraftKey = f => f ? `invstock_narr_draft:${f.source ? f.source.narrative_id : `file:${f.name}`}` : ''
+const draftGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null') } catch { return null } }
+const draftPut = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k) } catch { /* bỏ qua */ } }
+export const clearNarrDraft = f => { const k = narrDraftKey(f); if (k) draftPut(k, null) }
+
+function NarrativeEditor({ text, original, onChange, meta, originalLabel, draftKey, headers }) {
   const [mode, setMode] = useState('split') // write | split | preview | diff
   const shown = useDeferredValue(text)
   const ref = useRef(null)
   const words = useMemo(() => shown.split(/\s+/).filter(Boolean).length, [shown])
   const changed = text !== original
   const diff = useMemo(() => mode === 'diff' ? lineDiff(original, shown) : null, [mode, original, shown])
+  const [tableEdit, setTableEdit] = useState(null)
+  const [note, setNote] = useState('')
+  // Bản soạn dở trong trình duyệt.
+  const [saved, setSaved] = useState(() => { const d = draftGet(draftKey); return d && d.text !== original && d.text !== text ? d : null })
+  useEffect(() => {
+    if (!draftKey || saved) return
+    const t = setTimeout(() => draftPut(draftKey, changed ? { text, at: Date.now() } : null), 600)
+    return () => clearTimeout(t)
+  }, [draftKey, text, changed, saved])
+
   const wrap = (before, after, sample) => {
     const el = ref.current; if (!el) return
     const { selectionStart: a, selectionEnd: b } = el
@@ -343,7 +378,67 @@ function NarrativeEditor({ text, original, onChange, meta, originalLabel }) {
     onChange(text.slice(0, a) + p + text.slice(a))
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(el.selectionStart + p.length, el.selectionStart + p.length) })
   }
+  const block = (open, placeholder) => wrap(`\n${open}\n`, '\n:::\n', placeholder)
+  const footnote = () => {
+    const el = ref.current, pos = el ? el.selectionEnd : text.length
+    const nums = [...text.matchAll(/\[\^(\d+)\]/g)].map(m => +m[1])
+    const n = (nums.length ? Math.max(...nums) : 0) + 1
+    onChange(`${text.slice(0, pos)}[^${n}]${text.slice(pos).replace(/\s*$/, '')}\n\n[^${n}]: Nguồn: \n`)
+    setNote(`Đã thêm chú thích [^${n}]. Gõ nguồn ở dòng "[^${n}]: …" cuối bài.`)
+  }
+  const openTable = (asChart = false) => {
+    const el = ref.current, pos = el ? el.selectionStart : text.length
+    const hit = tableAt(text, pos)
+    const blank = { type: 'cot', title: '', unit: '' }
+    setTableEdit(hit ? { ...hit, chart: hit.chart || (asChart ? blank : null) } : { at: pos, chart: asChart ? blank : null })
+  }
+  const putBlock = (te, md) => {
+    const v = ref.current ? ref.current.value : text
+    if (te.start != null) { onChange(v.slice(0, te.start) + md + v.slice(te.end)); return }
+    const pre = v.slice(0, te.at), post = v.slice(te.at)
+    const lead = !pre.trim() ? '' : pre.endsWith('\n\n') ? '' : pre.endsWith('\n') ? '\n' : '\n\n'
+    const trail = post.startsWith('\n\n') ? '' : post.startsWith('\n') ? '\n' : '\n\n'
+    onChange(pre + lead + md + trail + post)
+  }
+
+  // Gợi ý khi gõ: @mã, [[thuật ngữ]], "/" ở đầu dòng.
+  const glossary = useGlossaryTerms()
+  const [tickers, setTickers] = useState([])
+  const [articles, setArticles] = useState([])
+  useEffect(() => { let on = true; loadTickers().then(t => on && setTickers(t)); return () => { on = false } }, [])
+  useEffect(() => {
+    if (!headers) return
+    let on = true
+    fetch(`${SUPABASE_URL}/functions/v1/lib-articles?action=admin_list`, { headers }).then(r => r.json()).then(d => on && setArticles(d.articles || [])).catch(() => {})
+    return () => { on = false }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const sources = useMemo(() => ({
+    tickers,
+    terms: (glossary.terms || []).map(t => ({ term: t.term, slug: t.slug, short: t.short_def, aliases: t.aliases })),
+    articles: articles.map(x => ({ slug: x.slug, title: x.title, status: x.status }))
+  }), [tickers, glossary.terms, articles])
+  const commands = useMemo(() => [
+    { key: 'h2', label: 'Tiêu đề mục', hint: '## Tiêu đề', keywords: 'heading h2', text: '## ' },
+    { key: 'h3', label: 'Tiêu đề nhỏ', hint: '### Tiêu đề', keywords: 'heading h3', text: '### ' },
+    ...Object.entries(CALLOUTS).map(([k, l]) => ({ key: `c-${k}`, label: `Hộp ${l.toLowerCase()}`, hint: 'hộp ghi chú màu', keywords: `ghi chu callout ${k}`, text: `:::ghi-chu ${k}\nNội dung ghi chú\n:::\n`, select: [`:::ghi-chu ${k}\n`.length, `:::ghi-chu ${k}\nNội dung ghi chú`.length] })),
+    { key: 'noi-bat', label: 'Trích dẫn nổi bật', hint: 'chữ to giữa bài', keywords: 'pull quote', text: ':::noi-bat\nCâu trích dẫn nổi bật\n\n— Tên người nói\n:::\n', select: [11, 31] },
+    { key: 'thu-gon', label: 'Mục thu gọn', hint: 'người đọc bấm để mở', keywords: 'toggle an', text: ':::thu-gon Tiêu đề mục thu gọn\nNội dung chi tiết\n:::\n', select: [11, 31] },
+    { key: 'bang', label: 'Bảng', hint: 'sửa theo ô, dán từ Excel', keywords: 'table excel', run: () => openTable() },
+    { key: 'bieu-do', label: 'Biểu đồ', hint: 'cột, đường… từ bảng số', keywords: 'chart bieu do do thi', run: () => openTable(true) },
+    { key: 'list', label: 'Danh sách', hint: '- mục', keywords: 'list gach dau dong', text: '- ' },
+    { key: 'quote', label: 'Trích dẫn', hint: '> đoạn trích', keywords: 'quote', text: '> ' },
+    { key: 'nguon', label: 'Chú thích nguồn [1]', hint: 'gom cuối bài', keywords: 'footnote nguon', run: footnote },
+    { key: 'link-bai', label: 'Link tới bài viết', hint: 'chọn bài', keywords: 'link lien ket bai' },
+    { key: 'ma', label: 'Mã cổ phiếu', hint: 'gõ @ rồi mã', keywords: 'ticker co phieu', text: '@' },
+    { key: 'thuat-ngu', label: 'Thuật ngữ', hint: 'gõ [[ rồi tên', keywords: 'term glossary', text: '[[' },
+    { key: 'hr', label: 'Đường kẻ ngang', hint: '---', keywords: 'divider', text: '---\n' }
+  ], []) // eslint-disable-line react-hooks/exhaustive-deps
+  const assist = useAssist({ ref, value: text, setValue: onChange, sources, commands })
+
   return <div className={`ed narr-ed ed-mode-${mode === 'diff' ? 'preview' : mode}`}>
+    {saved && <div className="notice narr-draft">Có bản đang soạn dở lưu trong trình duyệt lúc {when(saved.at)}.
+      <button type="button" className="button secondary" onClick={() => { onChange(saved.text); setSaved(null) }}>Khôi phục</button>
+      <button type="button" className="button subtle" onClick={() => { draftPut(draftKey, null); setSaved(null) }}>Bỏ bản đó</button></div>}
     <div className="ed-bar">
       {changed ? <span className="ed-dirty">Đã sửa, chưa lưu</span> : <span className="muted">Chưa sửa gì</span>}
       {changed && <button type="button" className="button subtle" onClick={() => { if (window.confirm(`Bỏ hết chỗ đã sửa, quay về ${originalLabel}?`)) onChange(original) }}>Hoàn tác tất cả</button>}
@@ -359,17 +454,45 @@ function NarrativeEditor({ text, original, onChange, meta, originalLabel }) {
           <button type="button" title="Tiêu đề nhỏ" onClick={() => prefix('### ')}>H3</button>
           <button type="button" title="In đậm" onClick={() => wrap('**', '**', 'chữ đậm')}><b>B</b></button>
           <button type="button" title="In nghiêng" onClick={() => wrap('*', '*', 'chữ nghiêng')}><i>I</i></button>
+          <button type="button" title="Liên kết ra ngoài" onClick={() => wrap('[', '](https://)', 'chữ liên kết')}>Link</button>
+          <button type="button" title="Liên kết tới bài viết trên site" onClick={assist.openArticle}>Link bài</button>
           <button type="button" title="Trích dẫn" onClick={() => prefix('> ')}>❝</button>
           <button type="button" title="Danh sách" onClick={() => prefix('- ')}>• List</button>
+          <button type="button" title="Chèn bảng, hoặc sửa bảng đang có con trỏ trong đó (sửa theo ô, dán từ Excel)" onClick={() => openTable()}>Bảng</button>
+          <button type="button" title="Biểu đồ vẽ từ bảng số; con trỏ trong một bảng thì biến bảng đó thành biểu đồ" onClick={() => openTable(true)}>Biểu đồ</button>
+          <span className="ed-sep" />
+          <select className="ed-callout" value="" aria-label="Chèn hộp ghi chú" onChange={e => { if (e.target.value) block(`:::ghi-chu ${e.target.value}`, 'Nội dung ghi chú'); e.target.value = '' }}>
+            <option value="">Hộp ghi chú…</option>
+            {Object.entries(CALLOUTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+          <button type="button" title="Trích dẫn nổi bật chữ to giữa bài" onClick={() => block(':::noi-bat', 'Câu trích dẫn nổi bật\n\n— Tên người nói')}>Nổi bật</button>
+          <button type="button" title="Mục thu gọn, người đọc bấm để mở" onClick={() => block(':::thu-gon Tiêu đề mục thu gọn', 'Nội dung chi tiết')}>Thu gọn</button>
+          <button type="button" title="Chú thích nguồn đánh số [1], gom ở cuối bài" onClick={footnote}>Nguồn [1]</button>
           <span className="muted ed-count">{words.toLocaleString('vi-VN')} chữ</span>
         </div>
-        <textarea ref={ref} className="ed-body" value={text} onChange={e => onChange(e.target.value)} spellCheck={false} aria-label="Nội dung Markdown" />
+        <div className="eda-wrap">
+          <textarea ref={ref} className="ed-body" value={text} spellCheck={false} aria-label="Nội dung Markdown"
+            onChange={e => { onChange(e.target.value); assist.refresh() }}
+            onKeyDown={e => { assist.onKeyDown(e) }}
+            onKeyUp={e => { if (!['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(e.key) || !document.querySelector('.eda-pop')) assist.refresh() }}
+            onClick={() => assist.refresh()} onScroll={() => assist.close()} onBlur={() => setTimeout(assist.close, 150)}
+            onPaste={e => {
+              const t = e.clipboardData.getData('text/plain')
+              if (looksTabular(t)) { e.preventDefault(); setTableEdit({ at: e.currentTarget.selectionStart, table: fromRows(parseTsv(t)), chart: null, isNew: true }); setNote('Đã nhận bảng dán từ bảng tính. Kiểm tra rồi bấm "Chèn vào bài".') }
+            }} />
+          {assist.popup}
+          {assist.articleBox}
+        </div>
+        <p className="ed-hint muted">{note || <>Gõ <kbd>/</kbd> ở đầu dòng để chèn khối · <kbd>@</kbd> mã cổ phiếu · <kbd>[[</kbd> thuật ngữ · bản đang soạn được giữ tạm trong trình duyệt</>}</p>
       </div>
       <div className="ed-preview" aria-label="Xem trước như người đọc">
         <div className="ed-preview-flag">Xem trước như người đọc</div>
         <NarrativePreview md={shown} meta={meta} />
       </div>
     </div>}
+    {tableEdit && <TableDialog key={`${tableEdit.start ?? tableEdit.at}-${Boolean(tableEdit.chart)}`} initial={tableEdit} onClose={() => setTableEdit(null)}
+      onSave={md => { putBlock(tableEdit, md); setTableEdit(null) }}
+      onDelete={tableEdit.start != null ? () => { putBlock(tableEdit, ''); setTableEdit(null) } : null} />}
   </div>
 }
 

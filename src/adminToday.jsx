@@ -5,6 +5,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { buildTodo } from './adminTodo.jsx'
 import { useNarratives } from './adminOverview.jsx'
 import { StatCards } from './adminUi.jsx'
+import { useReads, ReadsPanel } from './adminReads.jsx'
 import { useAal } from './adminMfa.jsx'
 import { currentByTicker, freshFlags, narrativeStale, useLatestPrices } from './adminFresh.js'
 
@@ -13,7 +14,7 @@ const vnDate = (d = new Date()) => d.toLocaleDateString('vi-VN', { timeZone: 'As
 const vnShort = v => new Date(v).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
 const isoDay = v => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '—'
 
-function useGet(session, url, pick) {
+export function useGet(session, url, pick) {
   const [s, set] = useState({ loading: true, error: '', data: null })
   useEffect(() => {
     let on = true
@@ -26,7 +27,7 @@ function useGet(session, url, pick) {
   return s
 }
 
-function useGlossary(session) {
+export function useGlossary(session) {
   const [s, set] = useState({ loading: true, terms: [] })
   useEffect(() => {
     let on = true
@@ -72,7 +73,8 @@ export function buildToday({ pub, ops, narratives, articles, prices, terms, mfaO
   if (drafts.length) add('look', `${drafts.length} bài viết chưa đăng${drafts.length <= 3 ? `: ${drafts.map(a => a.title).join('; ')}` : ''}`, 'Xem', 'bai-viet')
 
   // Giá
-  const runs = prices?.runs || []
+  // Lần nhập giá tay (CSV) không phải lần lấy giá tự động: bỏ ra khi xét lịch và kết quả đối chiếu.
+  const runs = (prices?.runs || []).filter(r => r.provider_key !== 'manual_csv')
   const last = runs[0]
   if (last && (last.status === 'failed' || last.status === 'partial')) add('todo', `Lần lấy giá ${vnShort(last.started_at)} ${last.status === 'failed' ? 'bị lỗi' : 'thiếu một phần'}${last.metadata?.missing?.length ? ` (thiếu ${last.metadata.missing.join(', ')})` : ''}`, 'Xem', 'gia')
   const cross = (prices?.checks || []).filter(c => c.check_type === 'cross_source_close')
@@ -110,6 +112,7 @@ export default function TodayPanel({ session, lists, setFilter }) {
   const gl = useGlossary(session)
   const aal = useAal(session)
   const latest = useLatestPrices()
+  const reads = useReads(session)
   const loading = lists.loading || narr.loading || arts.loading || prices.loading || gl.loading
   const rows = buildToday({ pub: lists.pub, ops: lists.ops, narratives: narr.narratives, articles: arts.data, prices: prices.data, terms: gl.terms, mfaOff: aal?.next === 'aal1', latest: latest.prices })
     .sort((a, b) => ORDER.indexOf(a.tone) - ORDER.indexOf(b.tone))
@@ -141,5 +144,6 @@ export default function TodayPanel({ session, lists, setFilter }) {
           <button type="button" className="link-btn" onClick={() => { setFilter(r.ticker || ''); window.location.hash = r.go }}>{r.act} →</button>
         </li>)}</ul>}
     </div>
+    <ReadsPanel reads={reads} articles={arts.data} />
   </section>
 }

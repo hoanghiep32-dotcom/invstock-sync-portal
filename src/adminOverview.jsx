@@ -6,7 +6,6 @@ import { buildTodo, fold } from './adminTodo.jsx'
 import { RowMenu } from './adminUi.jsx'
 import { FRESH, freshFlags, useLatestPrices, tickerHref } from './adminFresh.js'
 
-const DAY = 86400000
 const VIS = { public: 'công khai', members: 'thành viên' }
 export const KIND = {
   upload: ['Tải lên', 'k-upload'],
@@ -17,10 +16,7 @@ export const KIND = {
 }
 export const OBJ = { record: 'Bản research', note: 'Chuyên đề', op: 'Tác vụ', narr: 'Bài đọc' }
 const dt = v => v ? new Date(v) : null
-const dateVi = d => d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
-const timeVi = d => d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 const shortDate = v => v ? new Date(v).toLocaleDateString('vi-VN') : '—'
-const h8 = s => s ? s.slice(-8) : ''
 
 export function useNarratives(session) {
   const [s, set] = useState({ loading: true, error: '', narratives: [] })
@@ -107,7 +103,6 @@ const SORTS = {
   pending: ['Nhiều việc chờ nhất', (a, b) => b.pending - a.pending || a.ticker.localeCompare(b.ticker)],
   revisions: ['Nhiều bản nhất', (a, b) => b.revisions - a.revisions || a.ticker.localeCompare(b.ticker)]
 }
-const PERIODS = { 7: '7 ngày', 30: '30 ngày', 90: '90 ngày', 365: '12 tháng', 0: 'Toàn bộ' }
 
 export default function AdminOverview({ session, lists, onOpen }) {
   const narr = useNarratives(session)
@@ -118,23 +113,8 @@ export default function AdminOverview({ session, lists, onOpen }) {
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('all')
   const [sort, setSort] = useState('recent')
-  const [ticker, setTicker] = useState('')
-  const [kind, setKind] = useState('')
-  const [obj, setObj] = useState('')
-  const [period, setPeriod] = useState('30')
-  const [limit, setLimit] = useState(80)
 
   const shown = stocks.filter(s => (!q.trim() || fold(s.ticker).includes(fold(q.trim()))) && STATUS_FILTERS[status][1](s)).sort(SORTS[sort][1])
-  const since = Number(period) ? Date.now() - Number(period) * DAY : 0
-  const evShown = events.filter(e => (!ticker || e.ticker === ticker) && (!kind || e.kind === kind) && (!obj || e.obj === obj) && e.at.getTime() >= since)
-  const days = []
-  for (const e of evShown.slice(0, limit)) {
-    const k = e.at.toDateString()
-    if (!days.length || days[days.length - 1].key !== k) days.push({ key: k, at: e.at, items: [] })
-    days[days.length - 1].items.push(e)
-  }
-  const pick = t => { setTicker(t === ticker ? '' : t); setLimit(80); document.getElementById('ov-history')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
-
   const totals = {
     stocks: stocks.length,
     current: stocks.filter(s => s.current).length,
@@ -168,7 +148,7 @@ export default function AdminOverview({ session, lists, onOpen }) {
       </div>
       <div className="ov-table-wrap"><table className="ov-table">
         <thead><tr><th>Mã</th><th>Bản hiện hành</th><th>Độ mới</th><th>Số bản</th><th>Chuyên đề</th><th>Bài đọc</th><th>Việc chờ</th><th>Hoạt động gần nhất</th><th /></tr></thead>
-        <tbody>{shown.map(s => <tr key={s.ticker} className={ticker === s.ticker ? 'active' : ''}>
+        <tbody>{shown.map(s => <tr key={s.ticker}>
           <th scope="row"><a className="ov-ticker" href={tickerHref(s.ticker)} title="Mở hồ sơ mã">{s.ticker}</a><small>{s.exchange}</small></th>
           <td>{s.current ? <>R{s.current.revision} · {VIS[s.current.visibility]}<small>đánh giá {shortDate(s.current.as_of)}</small></> : <span className="muted-inline">Chưa xuất bản</span>}</td>
           <td className="ov-fresh">{!s.current ? <span className="muted-inline">—</span> : s.flags.length ? s.flags.map(f => <span key={f.key} className="ov-pill warn" title={f.text}>{f.short}</span>) : <span className="muted-inline">Còn mới</span>}</td>
@@ -180,38 +160,13 @@ export default function AdminOverview({ session, lists, onOpen }) {
           <td className="ov-actions"><RowMenu label={`Thao tác cho ${s.ticker}`} items={[
             { label: 'Mở hồ sơ mã', href: tickerHref(s.ticker) },
             { label: 'Mở ở Xuất bản', onClick: () => onOpen(s.ticker) },
-            { label: 'Xem lịch sử của mã', onClick: () => pick(s.ticker) },
+            { label: 'Xem nhật ký của mã', href: `#nhat-ky/${s.ticker}` },
             { label: 'Xem trang công khai ↗', href: `/co-phieu/${s.ticker}${s.exchange && s.exchange !== 'HOSE' ? `?san=${s.exchange}` : ''}`, external: true }]} /></td>
         </tr>)}
         {!loading && !shown.length && <tr><td colSpan={9} className="muted-inline">Không có mã nào khớp bộ lọc.</td></tr>}</tbody>
       </table></div>
+      <p className="muted">Lịch sử tải lên, duyệt và xuất bản của mọi mã nay nằm ở <a href="#nhat-ky">Nhật ký</a>, cùng bài viết, thuật ngữ và các lần lấy giá.</p>
     </section>
 
-    <section className="panel ov-panel" id="ov-history">
-      <div className="section-head"><h2>Lịch sử tải lên và xuất bản</h2><span className="muted">{evShown.length} sự kiện{ticker ? ` của ${ticker}` : ''}</span></div>
-      <div className="ov-filters">
-        <select value={ticker} onChange={e => { setTicker(e.target.value); setLimit(80) }} aria-label="Mã">
-          <option value="">Tất cả mã</option>{[...stocks].sort((a, b) => a.ticker.localeCompare(b.ticker)).map(s => <option key={s.ticker} value={s.ticker}>{s.ticker}</option>)}
-        </select>
-        <select value={obj} onChange={e => setObj(e.target.value)} aria-label="Loại nội dung"><option value="">Mọi loại nội dung</option>{Object.entries(OBJ).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <select value={kind} onChange={e => setKind(e.target.value)} aria-label="Loại thao tác"><option value="">Mọi thao tác</option>{Object.entries(KIND).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
-        <select value={period} onChange={e => setPeriod(e.target.value)} aria-label="Khoảng thời gian">{Object.entries(PERIODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        {(ticker || kind || obj) && <button type="button" className="button subtle" onClick={() => { setTicker(''); setKind(''); setObj('') }}>Bỏ lọc</button>}
-      </div>
-      {days.map(d => <div className="ov-day" key={d.key}>
-        <h3>{dateVi(d.at)}</h3>
-        <ol>{d.items.map((e, i) => <li key={i}>
-          <time>{timeVi(e.at)}</time>
-          <span className={`ov-kind ${KIND[e.kind][1]}`}>{KIND[e.kind][0]}</span>
-          {e.ticker ? <button type="button" className="ov-ticker" onClick={() => pick(e.ticker)}>{e.ticker}</button> : <span className="ov-ticker static">—</span>}
-          <span className="ov-text">{e.text}
-            {(e.note || e.hash || e.file) && <small>{[e.file, e.note && `Lý do/ghi chú: ${e.note}`, e.hash && `…${h8(e.hash)}`].filter(Boolean).join(' · ')}</small>}
-          </span>
-          <span className="ov-obj">{OBJ[e.obj]}</span>
-        </li>)}</ol>
-      </div>)}
-      {!loading && !evShown.length && <p className="muted">Không có sự kiện nào trong khoảng này.</p>}
-      {evShown.length > limit && <button type="button" className="button secondary" onClick={() => setLimit(l => l + 120)}>Xem thêm ({evShown.length - limit} sự kiện)</button>}
-    </section>
   </>
 }
