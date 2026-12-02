@@ -2,9 +2,9 @@
 // cài đặt khối ảnh, và bảng kiểm tra trước khi xuất bản. Tất cả chỉ sửa body_md; bài vẫn lưu bằng Markdown.
 import React, { useEffect, useMemo, useState } from 'react'
 import { IMAGE_SIZES } from './narrative.jsx'
-import { scanImages, updateImage, removeImage, moveImage, groupImages, ungroup, updateGroup, GROUP_KINDS } from './mdImages.js'
+import { scanImages, updateImage, removeImage, moveImage, groupImages, ungroup, updateGroup, GROUP_KINDS, GROUP_LIMITS } from './mdImages.js'
 
-function Modal({ title, onClose, children, wide = false }) {
+export function Modal({ title, onClose, children, wide = false }) {
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -73,18 +73,24 @@ export function GroupDialog({ md, g, setMd, onClose }) {
   const gr = scanImages(md).groups[g]
   const [f, setF] = useState(() => gr ? { kind: gr.kind, cot: String(gr.opts.cot || 3), cat: Boolean(gr.opts.cat), tu: String(gr.opts['tu-chay'] || ''), tyle: gr.opts['ty-le'] || '3:2', caption: gr.caption } : null)
   if (!gr || !f) return null
+  const n = scanImages(md).units.filter(u => u.group === g).length
   const save = () => {
-    const opts = f.kind === 'gallery' ? { cot: f.cot, cat: f.cat || undefined } : { 'tu-chay': f.tu || undefined, 'ty-le': f.tyle !== '3:2' ? f.tyle : undefined }
+    const opts = f.kind === 'gallery' ? { cot: f.cot, cat: f.cat || undefined } : f.kind === 'slider' ? { 'tu-chay': f.tu || undefined, 'ty-le': f.tyle !== '3:2' ? f.tyle : undefined } : {}
     setMd(updateGroup(md, g, { kind: f.kind, opts, caption: f.caption })); onClose()
   }
   return <Modal title="Cài đặt khối ảnh" onClose={onClose}>
     <div className="edt-form">
-      <div className="ed-field"><span>Kiểu</span><div className="edt-seg">{Object.entries(GROUP_KINDS).map(([k, l]) => <button key={k} type="button" className={f.kind === k ? 'on' : ''} onClick={() => setF({ ...f, kind: k })}>{l}</button>)}</div></div>
+      <div className="ed-field"><span>Kiểu</span><div className="edt-seg">{Object.entries(GROUP_KINDS).map(([k, l]) => {
+        const ok = n >= GROUP_LIMITS[k][0] && n <= GROUP_LIMITS[k][1]
+        return <button key={k} type="button" className={f.kind === k ? 'on' : ''} disabled={!ok} title={ok ? '' : `Cần ${GROUP_LIMITS[k][0] === GROUP_LIMITS[k][1] ? GROUP_LIMITS[k][0] : `${GROUP_LIMITS[k][0]}–${GROUP_LIMITS[k][1]}`} ảnh; khối đang có ${n}`} onClick={() => setF({ ...f, kind: k })}>{l}</button>
+      })}</div></div>
+      {f.kind === 'canh-nhau' && <p className="muted">Các ảnh đứng cùng hàng, giữ nguyên tỷ lệ, mỗi ảnh một chú thích riêng. Trên điện thoại xếp dọc.</p>}
+      {f.kind === 'so-sanh' && <p className="muted">Hai ảnh chồng lên nhau, người đọc kéo thanh giữa để so sánh. Ảnh thứ nhất bên trái (trước), ảnh thứ hai bên phải (sau); chú thích từng ảnh là nhãn. Hai ảnh nên cùng khung hình.</p>}
       {f.kind === 'gallery' ? <>
         <div className="ed-field"><span>Số cột</span><div className="edt-seg">{['2', '3', '4'].map(c => <button key={c} type="button" className={f.cot === c ? 'on' : ''} onClick={() => setF({ ...f, cot: c })}>{c} cột</button>)}</div>
           <small className="muted">Trên điện thoại luôn 2 cột.</small></div>
         <label className="edt-check"><input type="checkbox" checked={f.cat} onChange={e => setF({ ...f, cat: e.target.checked })} /> Cắt ảnh cho đều ô (4:3). Bỏ chọn để giữ nguyên tỷ lệ từng ảnh.</label>
-      </> : <>
+      </> : f.kind === 'slider' && <>
         <div className="ed-field"><span>Tự chạy</span><div className="edt-seg">{[['', 'Không'], ['4', '4 giây'], ['6', '6 giây'], ['8', '8 giây']].map(([v, l]) => <button key={v} type="button" className={f.tu === v ? 'on' : ''} onClick={() => setF({ ...f, tu: v })}>{l}</button>)}</div>
           <small className="muted">Khi tự chạy luôn có nút tạm dừng; dừng khi rê chuột vào; không tự chạy trên điện thoại hoặc máy bật "giảm chuyển động".</small></div>
         <div className="ed-field"><span>Khung ảnh</span><div className="edt-seg">{['3:2', '16:9', '4:3', '1:1'].map(v => <button key={v} type="button" className={f.tyle === v ? 'on' : ''} onClick={() => setF({ ...f, tyle: v })}>{v}</button>)}</div></div>
@@ -114,14 +120,15 @@ export function ImagePanel({ md, setMd, onEdit, onEditGroup, onClose, title }) {
     <div className="edt-panel-head"><b>Ảnh trong bài ({units.length})</b><button type="button" className="edt-x" onClick={onClose} aria-label="Đóng">×</button></div>
     {!units.length && <p className="muted">Bài chưa có ảnh. Dùng nút Ảnh, Gallery hoặc Slider trên thanh công cụ, hoặc kéo thả ảnh vào ô soạn.</p>}
     {loose.length > 1 && <div className="edt-gather">
-      <span>{sel.length ? `Đã chọn ${sel.length} ảnh` : 'Chọn từ 2 ảnh đứng riêng để gom'}</span>
-      <button type="button" className="button secondary" disabled={sel.length < 2} onClick={() => gather('gallery')}>Gom thành gallery</button>
-      <button type="button" className="button secondary" disabled={sel.length < 2} onClick={() => gather('slider')}>Gom thành slider</button>
+      <span>{sel.length ? `Đã chọn ${sel.length} ảnh, gom thành:` : 'Chọn từ 2 ảnh đứng riêng để gom'}</span>
+      {[['gallery', 'Gallery'], ['slider', 'Slider'], ['canh-nhau', 'Cạnh nhau'], ['so-sanh', 'So sánh']].map(([k, l]) =>
+        <button key={k} type="button" className="button secondary" disabled={sel.length < GROUP_LIMITS[k][0] || sel.length > GROUP_LIMITS[k][1]}
+          title={GROUP_KINDS[k]} onClick={() => gather(k)}>{l}</button>)}
       {sel.length < loose.length && <button type="button" className="edt-link" onClick={() => setSel(loose.map(u => u.index))}>Chọn tất cả</button>}
     </div>}
     <ul className="edt-list">{rows.map((r, k) => r.g
       ? <li key={`g${k}`} className="edt-group-head">
-          <b>{r.g.kind === 'gallery' ? `Gallery · ${r.g.opts.cot || 3} cột${r.g.opts.cat ? ' · cắt đều' : ''}` : `Slider${r.g.opts['tu-chay'] ? ` · tự chạy ${r.g.opts['tu-chay']} giây` : ' · không tự chạy'}`}</b>
+          <b>{r.g.kind === 'gallery' ? `Gallery · ${r.g.opts.cot || 3} cột${r.g.opts.cat ? ' · cắt đều' : ''}` : r.g.kind === 'slider' ? `Slider${r.g.opts['tu-chay'] ? ` · tự chạy ${r.g.opts['tu-chay']} giây` : ' · không tự chạy'}` : GROUP_KINDS[r.g.kind]}</b>
           <button type="button" className="edt-link" onClick={() => onEditGroup(r.g.index)}>Cài đặt</button>
           <button type="button" className="edt-link" onClick={() => setMd(ungroup(md, r.g.index))}>Tách ra</button>
         </li>

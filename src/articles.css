@@ -179,3 +179,28 @@
 @media (min-width:981px){
   .ar-toc{margin-left:-20px;width:240px;box-sizing:border-box}
 }
+
+/* Loạt bài (đợt 2): hộp "Bài k/n" đầu bài và bài trước / bài sau cuối bài */
+.ar-series{margin:0 0 18px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--surface);font-family:var(--font-ui)}
+.ar-series summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:10px 14px;cursor:pointer;list-style:none}
+.ar-series summary::-webkit-details-marker{display:none}
+.ar-series summary::after{content:'▾';margin-left:auto;color:var(--muted);font-size:12px}
+.ar-series[open] summary::after{content:'▴'}
+.ar-series-kicker{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.ar-series summary b{font-size:var(--fs-sm)}
+.ar-series-pos{font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums}
+.ar-series-desc{margin:0 14px 6px;font-size:var(--fs-sm);color:var(--text-2)}
+.ar-series ol{margin:0;padding:4px 14px 12px 36px;font-size:var(--fs-sm);line-height:1.5}
+.ar-series li{padding:3px 0}
+.ar-series li.on b{color:var(--accent)}
+.ar-series li.planned{color:var(--muted)}
+.ar-series li small{font-size:11px;border:1px solid var(--line-2);border-radius:999px;padding:0 6px;margin-left:4px}
+.ar-series-nav{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:26px 0 0;font-family:var(--font-ui)}
+.ar-series-nav a,.ar-series-nav .soon{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);text-decoration:none;color:var(--text)}
+.ar-series-nav a:hover{border-color:var(--accent)}
+.ar-series-nav .next{text-align:right}
+.ar-series-nav small{font-size:var(--fs-xs);color:var(--muted)}
+.ar-series-nav b{font-size:var(--fs-sm);line-height:1.4}
+.ar-series-nav .soon{color:var(--muted);border-style:dashed}
+@media (max-width:600px){.ar-series-nav{grid-template-columns:1fr}.ar-series-nav .next{text-align:left}}
+@media print{.ar-series,.ar-series-nav{display:none}}

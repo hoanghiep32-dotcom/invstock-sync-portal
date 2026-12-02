@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Term } from './glossary.jsx'
+import { Term, useGlossary } from './glossary.jsx'
 
 // Trình hiển thị Research Narrative: Markdown an toàn (không dùng HTML thô), viết riêng cho văn xuôi dài.
 // Khác Markdown của chuyên đề: không tách đoạn thành gạch đầu dòng, tiêu đề có id cho mục lục,
@@ -81,13 +81,15 @@ function RefSpan({ label, kind, spec, k }) {
 
 function inline(text, key = 0) {
   const out = []
-  const re = /(\[\^[^\]\s]+\]|\[[^\]]+\]\{\s*[ms]\s*:[^}]+\}|!\[[^\]]*\]\(((?:https?:\/\/|blob:)[^)\s]+)(?:\s+"[^"]*")?\)|\[!\[[^\]]*\]\(((?:https?:\/\/|blob:)[^)\s]+)\)\]\([^)\s]+\)|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`|\[[^\]]+\]\(((?:https?:\/\/|\/)[^)\s]*)\))/g
+  const re = /(\[\[[^\]\n]+\]\]|(?<![\w@./])@[A-Z][A-Z0-9]{2,4}\b|\[\^[^\]\s]+\]|\[[^\]]+\]\{\s*[ms]\s*:[^}]+\}|!\[[^\]]*\]\(((?:https?:\/\/|blob:)[^)\s]+)(?:\s+"[^"]*")?\)|\[!\[[^\]]*\]\(((?:https?:\/\/|blob:)[^)\s]+)\)\]\([^)\s]+\)|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`|\[[^\]]+\]\(((?:https?:\/\/|\/)[^)\s]*)\))/g
   let last = 0, m, i = 0
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(<Term key={`${key}-t${i++}`}>{text.slice(last, m.index)}</Term>)
     const t = m[0]
     const r = t.startsWith('[') && t.endsWith('}') ? new RegExp(`^${REF_SRC}$`).exec(t) : null
-    if (/^\[\^[^\]\s]+\]$/.test(t)) out.push(<FootRef key={`${key}-${i++}`} label={t.slice(2, -1)} />)
+    if (t.startsWith('[[')) { const [name, label] = t.slice(2, -2).split('|'); out.push(<TermLink key={`${key}-${i++}`} name={name.trim()} label={(label || name).trim()} />) }
+    else if (t.startsWith('@')) out.push(<a key={`${key}-${i++}`} className="nv-ticker" href={`/co-phieu/${t.slice(1)}`}>{t.slice(1)}</a>)
+    else if (/^\[\^[^\]\s]+\]$/.test(t)) out.push(<FootRef key={`${key}-${i++}`} label={t.slice(2, -1)} />)
     else if (r) out.push(<RefSpan key={`${key}-${i++}`} k={`${key}-${i}`} label={r[1]} kind={r[2]} spec={r[3]} />)
     else if (m[2] || m[3]) out.push(<img key={`${key}-${i++}`} className="rl-nv-inline-img" src={m[2] || m[3]} alt={/!\[([^\]]*)\]/.exec(t)[1]} loading="lazy" />)
     else if (t.startsWith('**')) out.push(<strong key={`${key}-${i++}`}>{inline(t.slice(2, -2), `${key}-b${i}`)}</strong>)
@@ -100,6 +102,25 @@ function inline(text, key = 0) {
   if (last < text.length) out.push(<Term key={`${key}-t${i++}`}>{text.slice(last)}</Term>)
   return out
 }
+
+// [[thuật ngữ]] hoặc [[thuật ngữ|chữ hiển thị]]: luôn thành thuật ngữ có giải thích (kể cả khi tự nhận diện không bắt).
+function TermLink({ name, label }) {
+  const g = useGlossary()
+  const t = g?.byName?.get(name.toLowerCase())
+  if (!t) return <span className="nv-termlink" title={g ? `Chưa có thuật ngữ “${name}” trong thư viện thuật ngữ` : `Thuật ngữ: ${name}`}>{label}</span>
+  return <span className="gl-term" data-gl={t.slug} tabIndex={0} role="button" aria-label={`${label}: xem giải thích`}>{label}</span>
+}
+
+// Bản ảnh nhỏ (800, 1.600 px) cho trang đọc: { <địa chỉ ảnh gốc>: { 800: url, 1600: url, w: rộng gốc } }.
+// Ảnh gốc chỉ vào srcset khi biết chiều rộng; không có bản nhỏ thì dùng ảnh gốc như cũ. Phóng to luôn mở ảnh gốc.
+export function srcSetOf(variants, src) {
+  const v = variants?.[src]
+  if (!v) return undefined
+  const list = ['800', '1600'].filter(w => v[w]).map(w => `${v[w]} ${w}w`)
+  if (v.w && !list.some(x => x.endsWith(` ${v.w}w`))) list.push(`${src} ${v.w}w`)
+  return list.length ? list.join(', ') : undefined
+}
+const SIZES = { cot: '(max-width: 760px) 100vw, 760px', nho: '(max-width: 520px) 100vw, 420px', trai: '(max-width: 520px) 100vw, 340px', phai: '(max-width: 520px) 100vw, 340px', rong: '(max-width: 1100px) 100vw, 1100px', tran: '100vw' }
 
 // Một dòng chỉ có link YouTube (bài viết chuyển từ WordPress) hiện thành video nhúng.
 const YT_LINE = /^\[[^\]]*\]\(https:\/\/(?:www\.)?(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/)([\w-]{11})[^)\s]*\)$/
@@ -155,7 +176,7 @@ function parseBlocks(text) {
       i = j + 1
       const { opts, words } = parseDirective(dir[2])
       const kind = dir[1]
-      if (kind === 'gallery' || kind === 'slider') {
+      if (['gallery', 'slider', 'canh-nhau', 'so-sanh'].includes(kind)) {
         const items = parseBlocks(inner.join('\n')).filter(b => b.t === 'img')
         let k = i
         while (k < lines.length && !lines[k].trim()) k++
@@ -264,7 +285,7 @@ function renderBlock(b, key, ids) {
   </figure>
   if (b.t === 'img') {
     const size = IMAGE_SIZES[b.opts?.co] ? b.opts.co : 'cot'
-    const img = <img src={b.src} alt={b.alt} loading="lazy" decoding="async" data-zoom={b.opts?.link ? undefined : ''} data-cap={plainCaption(b)} />
+    const img = <img src={b.src} srcSet={srcSetOf(ids.v, b.src)} sizes={SIZES[size]} alt={b.alt} loading="lazy" decoding="async" data-zoom={b.opts?.link ? undefined : ''} data-cap={plainCaption(b)} />
     return <figure key={key} className={`rl-nv-figure rl-nv-image co-${size}`}>
       {b.opts?.link ? <a href={b.opts.link} target={b.opts.link.startsWith('/') ? undefined : '_blank'} rel="noopener noreferrer">{img}</a> : img}
       <Caption b={b} k={key} />
@@ -274,13 +295,22 @@ function renderBlock(b, key, ids) {
     const cols = Math.min(4, Math.max(2, parseInt(b.opts.cot, 10) || 3))
     return <figure key={key} className={`rl-nv-figure rl-nv-gallery${b.opts.cat ? ' cat' : ''}`} style={{ '--cols': cols }}>
       <div className="rl-nv-gallery-grid">{b.items.map((x, j) => <figure key={j} className="rl-nv-gallery-item">
-        <img src={x.src} alt={x.alt} loading="lazy" decoding="async" data-zoom="" data-cap={plainCaption(x)} />
+        <img src={x.src} srcSet={srcSetOf(ids.v, x.src)} sizes={`(max-width: 720px) 50vw, ${Math.round(760 / cols)}px`} alt={x.alt} loading="lazy" decoding="async" data-zoom="" data-cap={plainCaption(x)} />
         <Caption b={x} k={`${key}-${j}`} />
       </figure>)}</div>
       {b.caption && <figcaption className="rl-nv-group-cap">{inline(b.caption, key)}</figcaption>}
     </figure>
   }
-  if (b.t === 'slider') return <Slider key={key} b={b} k={key} />
+  // Ảnh cạnh nhau: 2 hoặc 3 ảnh cùng hàng, giữ nguyên tỉ lệ, mỗi ảnh một chú thích; điện thoại xếp dọc.
+  if (b.t === 'canh-nhau') return <figure key={key} className="rl-nv-figure rl-nv-pair" style={{ '--cols': Math.min(3, Math.max(2, b.items.length)) }}>
+    <div className="rl-nv-pair-row">{b.items.map((x, j) => <figure key={j} className="rl-nv-pair-item">
+      <img src={x.src} srcSet={srcSetOf(ids.v, x.src)} sizes="(max-width: 600px) 100vw, 560px" alt={x.alt} loading="lazy" decoding="async" data-zoom="" data-cap={plainCaption(x)} />
+      <Caption b={x} k={`${key}-${j}`} />
+    </figure>)}</div>
+    {b.caption && <figcaption className="rl-nv-group-cap">{inline(b.caption, key)}</figcaption>}
+  </figure>
+  if (b.t === 'so-sanh') return <Compare key={key} b={b} k={key} v={ids.v} />
+  if (b.t === 'slider') return <Slider key={key} b={b} k={key} v={ids.v} />
   if (b.t === 'pull') return <figure key={key} className="rl-nv-pull"><blockquote>{b.paras.map((p, j) => <p key={j}>{inline(p, `${key}-${j}`)}</p>)}</blockquote>
     {b.by && <figcaption>{inline(b.by, key)}</figcaption>}</figure>
   if (b.t === 'callout') return <aside key={key} className={`rl-nv-callout t-${b.type}`}>
@@ -295,7 +325,7 @@ function renderBlock(b, key, ids) {
 }
 
 // Phụ lục nguồn (tiêu đề bắt đầu bằng "Phụ lục") được thu gọn: người đọc mở khi cần đối chiếu.
-export function NarrativeBody({ text, onImage }) {
+export function NarrativeBody({ text, onImage, variants }) {
   const { body: main, notes, order } = useMemo(() => splitFootnotes(text), [text])
   const blocks = useMemo(() => parseBlocks(main), [main])
   const [zoom, setZoom] = useState(null) // { list, i }
@@ -312,7 +342,7 @@ export function NarrativeBody({ text, onImage }) {
     setZoom({ list: list.map(x => ({ src: x.getAttribute('src'), alt: x.alt, cap: x.dataset.cap || '' })), i: Math.max(0, list.indexOf(img)) })
   }
   const seen = {}
-  const ids = { next: t => { const b = slugify(t); seen[b] = (seen[b] || 0) + 1; return seen[b] > 1 ? `${b}-${seen[b]}` : b } }
+  const ids = { v: variants, next: t => { const b = slugify(t); seen[b] = (seen[b] || 0) + 1; return seen[b] > 1 ? `${b}-${seen[b]}` : b } }
   const out = []
   let k = 0
   while (k < blocks.length) {
@@ -379,7 +409,7 @@ function Caption({ b, k }) {
 
 // ---------- Slider: một ảnh mỗi lần, vuốt được. Chỉ tự chạy khi khối ghi tu-chay=giây, luôn có nút tạm dừng,
 // không tự chạy trên điện thoại hoặc khi máy bật "giảm chuyển động" (WCAG 2.2.2). ----------
-function Slider({ b, k }) {
+function Slider({ b, k, v }) {
   const n = b.items.length
   const [i, setI] = useState(0)
   const secs = Math.min(15, Math.max(3, parseInt(b.opts['tu-chay'], 10) || 0)) * (b.opts['tu-chay'] ? 1 : 0)
@@ -409,7 +439,7 @@ function Slider({ b, k }) {
     <div className="rl-nv-slider-stage" style={{ aspectRatio: ratio }}>
       <div className="rl-nv-slider-track" style={{ transform: `translateX(-${i * 100}%)` }}>
         {b.items.map((x, j) => <div key={j} className="rl-nv-slide" aria-hidden={j !== i}>
-          <img src={x.src} alt={x.alt} loading={j < 2 ? 'eager' : 'lazy'} decoding="async" data-zoom="" data-cap={plainCaption(x)} draggable={false} />
+          <img src={x.src} srcSet={srcSetOf(v, x.src)} sizes="(max-width: 760px) 100vw, 760px" alt={x.alt} loading={j < 2 ? 'eager' : 'lazy'} decoding="async" data-zoom="" data-cap={plainCaption(x)} draggable={false} />
         </div>)}
       </div>
       {n > 1 && <>
@@ -424,6 +454,30 @@ function Slider({ b, k }) {
     </div>
     <div className="rl-nv-slider-cap" aria-live={playing ? 'off' : 'polite'}><Caption b={cur} k={`${k}-c`} /></div>
     {b.caption && <figcaption className="rl-nv-group-cap">{inline(b.caption, k)}</figcaption>}
+  </figure>
+}
+
+// ---------- So sánh trước / sau: hai ảnh chồng lên nhau, kéo thanh giữa (hoặc dùng phím mũi tên) để xem từng phần ----------
+function Compare({ b, k, v }) {
+  const [x, setX] = useState(50)
+  const stage = useRef(null), drag = useRef(false)
+  if (b.items.length < 2) return null
+  const [a1, a2] = b.items
+  const at = e => { const r = stage.current.getBoundingClientRect(); setX(Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100))) }
+  const lab = (it, d) => (it.caption || d).replace(/[*_`]/g, '')
+  return <figure className="rl-nv-figure rl-nv-compare">
+    <div className="rl-nv-compare-stage" ref={stage}
+      onPointerDown={e => { drag.current = true; e.currentTarget.setPointerCapture?.(e.pointerId); at(e) }}
+      onPointerMove={e => { if (drag.current) at(e) }} onPointerUp={() => { drag.current = false }} onPointerCancel={() => { drag.current = false }}>
+      <img src={a2.src} srcSet={srcSetOf(v, a2.src)} sizes="(max-width: 760px) 100vw, 760px" alt={a2.alt} draggable={false} />
+      <div className="rl-nv-compare-top" style={{ clipPath: `inset(0 ${100 - x}% 0 0)` }}>
+        <img src={a1.src} srcSet={srcSetOf(v, a1.src)} sizes="(max-width: 760px) 100vw, 760px" alt={a1.alt} draggable={false} />
+      </div>
+      <span className="rl-nv-compare-tag l">{lab(a1, 'Trước')}</span><span className="rl-nv-compare-tag r">{lab(a2, 'Sau')}</span>
+      <div className="rl-nv-compare-line" style={{ left: `${x}%` }}><span aria-hidden="true">‹ ›</span></div>
+      <input type="range" min="0" max="100" step="1" value={Math.round(x)} onChange={e => setX(+e.target.value)} aria-label={`Kéo để so sánh: ${lab(a1, 'trước')} và ${lab(a2, 'sau')}`} />
+    </div>
+    <figcaption>{b.caption ? inline(b.caption, k) : <>Trái: {lab(a1, 'trước')} · Phải: {lab(a2, 'sau')}{[a1, a2].some(x => x.opts?.nguon) && <span className="rl-nv-credit"> · Ảnh: {[...new Set([a1, a2].map(x => x.opts?.nguon).filter(Boolean))].join(', ')}</span>}</>}</figcaption>
   </figure>
 }
 

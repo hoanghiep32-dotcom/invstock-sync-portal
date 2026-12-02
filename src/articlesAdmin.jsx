@@ -50,30 +50,38 @@ export default function ArticlesAdminPanel({ session }) {
     const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }))
     return { ok: res.ok && data.success, status: res.status, data }
   }
-  const [server, setServer] = useState({ loading: true, error: '', articles: [], categories: [] })
+  const [server, setServer] = useState({ loading: true, error: '', articles: [], categories: [], series: [] })
   const load = async () => {
     setServer(s => ({ ...s, loading: true, error: '' }))
     try {
       const res = await fetch(`${FN}?action=admin_list`, { headers })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) throw new Error(data.error || `HTTP ${res.status}`)
-      setServer({ loading: false, error: '', articles: data.articles, categories: data.categories })
+      setServer({ loading: false, error: '', articles: data.articles, categories: data.categories, series: data.series || [] })
     } catch (e) { setServer(s => ({ ...s, loading: false, error: e.message })) }
   }
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [msg, setMsg] = useState(null)
   const [preview, setPreview] = useState(null)
+  const [importing, setImporting] = useState(false)
   const say = (tone, text) => setMsg({ tone, text })
 
   return <section className="panel art-admin">
-    <div className="art-head"><h2>Bài viết</h2><a className="button primary" href="#viet-bai">+ Viết bài mới</a></div>
-    <p className="muted">Bài viết hiện ở <a href="/bai-viet" target="_blank" rel="noreferrer">/bai-viet</a>, theo chuyên mục và thẻ, có ảnh. Khác Bài đọc: bài viết không gắn với snapshot nào, sửa được (mỗi lần lưu có lịch sử).
-      Nhập bằng cách chọn <b>cả thư mục</b>: một bài (<code>bai-viet.md</code> + <code>anh/</code>), thư mục <code>03-bai-viet</code>, hoặc nguyên bản lưu trữ WordPress.</p>
+    <div className="art-head">
+      <a className="button primary" href="#viet-bai">+ Viết bài mới</a>
+      <button type="button" className={`button ${importing ? 'secondary' : 'subtle'}`} onClick={() => setImporting(v => !v)} aria-expanded={importing}>{importing ? 'Đóng nhập thư mục' : 'Nhập thư mục bài…'}</button>
+      <a className="button subtle" href="#anh">Thư viện ảnh</a>
+      <a className="button subtle" href="/bai-viet" target="_blank" rel="noreferrer">Mở trang Bài viết ↗</a>
+    </div>
     {server.error && <div className="error">Lỗi: {server.error}{/404|not.?found|Failed to fetch/i.test(server.error) ? ' (hàm lib-articles hoặc bảng lib_articles chưa triển khai: chạy migration 20261130_art_01_lib_articles.sql và deploy hàm)' : ''}</div>}
     {msg && <div className={msg.tone === 'error' ? 'error' : 'notice'}>{msg.text}</div>}
-    <Importer server={server} call={call} reload={load} say={say} onPreview={setPreview} />
+    {importing && <div className="art-import-box">
+      <p className="muted">Nhập bằng cách chọn <b>cả thư mục</b>: một bài (<code>bai-viet.md</code> + <code>anh/</code>), thư mục <code>03-bai-viet</code>, hoặc nguyên bản lưu trữ WordPress.</p>
+      <Importer server={server} call={call} reload={load} say={say} onPreview={setPreview} />
+    </div>}
     <Published server={server} call={call} reload={load} say={say} headers={headers} onPreview={setPreview} />
+    <SeriesAdmin server={server} call={call} reload={load} say={say} />
     <Categories server={server} call={call} reload={load} say={say} />
     {preview && <PreviewOverlay {...preview} onClose={() => setPreview(null)} />}
   </section>
@@ -316,7 +324,7 @@ function Categories({ server, call, reload, say }) {
     say('notice', 'Đã lưu chuyên mục và thanh menu.'); reload()
   }
   return <details className="art-cats" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary><h3 style={{ display: 'inline' }}>4. Chuyên mục ({server.categories.length})</h3></summary>
+    <summary><h3 style={{ display: 'inline' }}>Chuyên mục ({server.categories.length})</h3></summary>
 
     <section className="art-menu">
       <h4>Thanh menu trên trang Bài viết</h4>
@@ -372,6 +380,8 @@ function Categories({ server, call, reload, say }) {
 function Published({ server, call, reload, say, headers, onPreview }) {
   const [filter, setFilter] = useState('')
   const [tab, setTab] = useState('all')
+  const [sel, setSel] = useState([])
+  const [bulkBusy, setBulkBusy] = useState(false)
   const cats = Object.fromEntries(server.categories.map(c => [c.slug, c]))
   const shown = server.articles.filter(a => (tab === 'all' || a.status === tab) && (!filter.trim() || `${a.title} ${a.slug} ${(a.categories || []).map(c => cats[c]?.name || c).join(' ')}`.toLowerCase().includes(filter.trim().toLowerCase())))
   const act = async (body, done) => {
@@ -386,17 +396,41 @@ function Published({ server, call, reload, say, headers, onPreview }) {
     onPreview({ article: data.article, cats })
   }
   const counts = server.articles.reduce((m, a) => ({ ...m, [a.status]: (m[a.status] || 0) + 1 }), {})
+  const picked = sel.filter(x => shown.some(a => a.slug === x))
+  // E1. Thao tác hàng loạt trên các bài đã chọn.
+  const bulk = async (op, extra = {}, label) => {
+    setBulkBusy(true)
+    const r = await call({ action: 'bulk', op, slugs: picked, ...extra })
+    setBulkBusy(false)
+    if (!r.ok) { say('error', `Chưa thực hiện: ${r.data.error}${r.data.details ? ` (${r.data.details.join(', ')})` : ''}`); return }
+    say('notice', `${label}: ${r.data.done.length} bài${r.data.skipped.length ? `, ${r.data.skipped.length} bài không cần đổi` : ''}.`)
+    setSel([]); reload()
+  }
   return <>
-    <h3>3. Bài trên Library ({server.articles.length}{server.articles.length ? `: ${counts.published || 0} đang xuất bản, ${counts.draft || 0} nháp${counts.unpublished ? `, ${counts.unpublished} đã gỡ` : ''}` : ''})</h3>
+    <h3>Bài trên Library ({server.articles.length}{server.articles.length ? `: ${counts.published || 0} đang xuất bản, ${counts.draft || 0} nháp${counts.unpublished ? `, ${counts.unpublished} đã gỡ` : ''}` : ''})</h3>
     {server.loading && <p className="muted">Đang tải…</p>}
     {server.articles.length > 0 && <div className="filter-bar art-filter">
       <span className="art-tabs" role="group" aria-label="Trạng thái">{[['all', 'Tất cả', server.articles.length], ['published', 'Đang xuất bản', counts.published || 0], ['draft', 'Nháp', counts.draft || 0], ['unpublished', 'Đã gỡ', counts.unpublished || 0]]
         .filter(([k, , n]) => k === 'all' || n > 0).map(([k, l, n]) => <button key={k} type="button" className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} <small>{n}</small></button>)}</span>
       <input id="art-filter" type="search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Lọc theo tên bài, chuyên mục…" aria-label="Lọc" /></div>}
+    {picked.length > 0 && <div className="art-bulk" role="toolbar" aria-label="Thao tác với các bài đã chọn">
+      <b>Đã chọn {picked.length} bài</b>
+      <button type="button" className="button secondary" disabled={bulkBusy} onClick={() => bulk('publish', {}, 'Đã xuất bản')}>Xuất bản</button>
+      <button type="button" className="button subtle" disabled={bulkBusy} onClick={() => { const reason = window.prompt(`Lý do gỡ ${picked.length} bài xuống (người đọc sẽ không thấy):`); if (reason) bulk('unpublish', { reason }, 'Đã gỡ xuống') }}>Gỡ xuống</button>
+      <select value="" disabled={bulkBusy} aria-label="Thêm chuyên mục" onChange={e => { const c = e.target.value; e.target.value = ''; if (c) bulk('add_category', { category: c }, `Đã thêm chuyên mục “${cats[c]?.name || c}”`) }}>
+        <option value="">Thêm chuyên mục…</option>{server.categories.map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
+      <select value="" disabled={bulkBusy} aria-label="Bỏ chuyên mục" onChange={e => { const c = e.target.value; e.target.value = ''; if (c) bulk('remove_category', { category: c }, `Đã bỏ chuyên mục “${cats[c]?.name || c}”`) }}>
+        <option value="">Bỏ chuyên mục…</option>{[...new Set(server.articles.filter(a => picked.includes(a.slug)).flatMap(a => a.categories || []))].map(c => <option key={c} value={c}>{cats[c]?.name || c}</option>)}</select>
+      <button type="button" className="button subtle" disabled={bulkBusy} onClick={() => bulk('feature', {}, 'Đã đặt nổi bật')}>Đặt nổi bật</button>
+      <button type="button" className="button subtle" disabled={bulkBusy} onClick={() => bulk('unfeature', {}, 'Đã bỏ nổi bật')}>Bỏ nổi bật</button>
+      <button type="button" className="edt-link" onClick={() => setSel([])}>Bỏ chọn</button>
+    </div>}
     {server.articles.length > 0 && <div className="art-table-wrap"><table className="art-table">
-      <thead><tr><th>Bài</th><th>Ngày</th><th>Chuyên mục</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
-      <tbody>{shown.map(a => <tr key={a.slug}>
-        <td>{a.cover_image && <img className="art-thumb" src={a.cover_image} alt="" loading="lazy" />}<b>{a.featured && <span title="Nổi bật">★ </span>}{a.title}</b>
+      <thead><tr><th className="art-sel"><input type="checkbox" aria-label="Chọn tất cả bài đang hiện" checked={shown.length > 0 && picked.length === shown.length}
+        onChange={e => setSel(e.target.checked ? shown.map(a => a.slug) : [])} /></th><th>Bài</th><th>Ngày</th><th>Chuyên mục</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+      <tbody>{shown.map(a => <tr key={a.slug} className={picked.includes(a.slug) ? 'on' : ''}>
+        <td className="art-sel"><input type="checkbox" aria-label={`Chọn ${a.title}`} checked={picked.includes(a.slug)} onChange={() => setSel(s => s.includes(a.slug) ? s.filter(x => x !== a.slug) : [...s, a.slug])} /></td>
+        <td>{a.cover_image && <img className="art-thumb" src={a.cover_image} alt="" loading="lazy" style={a.cover_focus ? { objectPosition: a.cover_focus } : undefined} />}<a className="art-title" href={`#viet-bai/${a.slug}`} title="Mở trình soạn">{a.featured && <span title="Nổi bật">★ </span>}{a.title}</a>
           <small className="mono">/bai-viet/{a.slug}{a.kind === 'page' ? ' · trang' : ''}{a.visibility === 'members' ? ' · thành viên' : ''}</small></td>
         <td>{when(a.written_at)}</td>
         <td>{(a.categories || []).map(c => <span key={c} className="pill">{cats[c]?.name || c}</span>)}</td>
@@ -420,3 +454,76 @@ function Published({ server, call, reload, say, headers, onPreview }) {
   </>
 }
 
+
+/* ---------- Loạt bài (B2) ---------- */
+
+// Mỗi loạt là danh sách bài theo thứ tự; có thể thêm "bài dự kiến" (chỉ có tên, chưa viết) để người đọc biết loạt còn tiếp.
+// Trang bài tự hiện "Bài k/n", danh sách cả loạt, bài trước và bài sau. Một bài chỉ thuộc một loạt.
+function SeriesAdmin({ server, call, reload, say }) {
+  const [open, setOpen] = useState(false)
+  const [edit, setEdit] = useState(null) // bản đang sửa (slug cũ hoặc '' cho loạt mới)
+  const titles = useMemo(() => new Map(server.articles.map(a => [a.slug, a])), [server.articles])
+  const inSeries = useMemo(() => new Map(server.series.flatMap(s => (s.items || []).filter(i => i.slug).map(i => [i.slug, s.title]))), [server.series])
+  const save = async s => {
+    const r = await call({ action: 'series_save', series: s })
+    if (!r.ok) { say('error', `Chưa lưu loạt bài: ${r.data.error}`); return }
+    say('notice', `Đã lưu loạt “${s.title}”.`); setEdit(null); reload()
+  }
+  const remove = async s => {
+    if (!window.confirm(`Xóa loạt “${s.title}”? Các bài vẫn giữ nguyên, chỉ bỏ liên kết loạt.`)) return
+    const r = await call({ action: 'series_delete', slug: s.slug })
+    if (!r.ok) { say('error', `Chưa xóa được: ${r.data.error}`); return }
+    say('notice', 'Đã xóa loạt bài.'); setEdit(null); reload()
+  }
+  return <details className="art-cats art-series" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary><h3 style={{ display: 'inline' }}>Loạt bài ({server.series.length})</h3></summary>
+    <p className="hint">Gom các bài cùng chủ đề thành loạt (ví dụ “Kinh tế Nhật Bản 1945–2026”). Trang bài tự hiện vị trí “Bài 2/5”, cả danh sách loạt, bài trước và bài sau; không cần gõ tay danh sách bài nữa.</p>
+    <ul className="art-series-list">{server.series.map(s => edit?.key === s.slug ? null : <li key={s.slug}>
+      <div><b>{s.title}</b><small className="mono">{s.slug}</small>{s.description && <small>{s.description}</small>}
+        <ol>{(s.items || []).map((i, k) => <li key={i.slug || `p${k}`}>{i.slug ? <>{titles.get(i.slug)?.title || i.slug}{titles.get(i.slug) && titles.get(i.slug).status !== 'published' ? <small> · chưa xuất bản</small> : null}</> : <span className="muted">{i.title} <small>(dự kiến)</small></span>}</li>)}</ol></div>
+      <button type="button" className="button subtle" onClick={() => setEdit({ key: s.slug, ...s, items: [...(s.items || [])] })}>Sửa</button>
+    </li>)}</ul>
+    {edit ? <SeriesForm s={edit} isNew={!edit.key} articles={server.articles} inSeries={inSeries} onCancel={() => setEdit(null)} onSave={save} onDelete={edit.key ? () => remove(edit) : null} />
+      : <button type="button" className="button secondary" onClick={() => setEdit({ key: '', slug: '', title: '', description: '', items: [] })}>+ Tạo loạt bài mới</button>}
+  </details>
+}
+
+function SeriesForm({ s, isNew, articles, inSeries, onCancel, onSave, onDelete }) {
+  const [f, setF] = useState(s)
+  const [planned, setPlanned] = useState('')
+  const by = new Map(articles.map(a => [a.slug, a]))
+  const move = (k, d) => setF(x => { const it = [...x.items]; const j = k + d; if (j < 0 || j >= it.length) return x; [it[k], it[j]] = [it[j], it[k]]; return { ...x, items: it } })
+  const free = articles.filter(a => !f.items.some(i => i.slug === a.slug))
+  return <div className="art-series-form">
+    <div className="ed-row">
+      <label className="ed-field"><span>Tên loạt</span><input value={f.title} onChange={e => setF({ ...f, title: e.target.value, slug: isNew ? slugify(e.target.value) : f.slug })} placeholder="Kinh tế Nhật Bản 1945–2026" /></label>
+      <label className="ed-field"><span>Đường dẫn</span><input value={f.slug} disabled={!isNew} onChange={e => setF({ ...f, slug: slugify(e.target.value) })} /></label>
+    </div>
+    <label className="ed-field"><span>Mô tả ngắn (hiện khi người đọc mở danh sách loạt)</span><input value={f.description || ''} onChange={e => setF({ ...f, description: e.target.value })} /></label>
+    <ol className="art-menu-list">{f.items.map((i, k) => <li key={i.slug || `p${k}`}>
+      <span className="art-menu-no">{k + 1}</span>
+      {i.slug ? <b>{by.get(i.slug)?.title || i.slug}</b> : <input value={i.title} aria-label="Tên bài dự kiến" onChange={e => setF(x => ({ ...x, items: x.items.map((y, j) => j === k ? { title: e.target.value } : y) }))} />}
+      <small>{i.slug ? (by.get(i.slug)?.status === 'published' ? 'đang xuất bản' : 'chưa xuất bản (người đọc chưa thấy)') : 'bài dự kiến: hiện tên, chưa có link'}</small>
+      <span className="art-menu-act">
+        <button type="button" className="button subtle" onClick={() => move(k, -1)} disabled={k === 0} aria-label="Lên">↑</button>
+        <button type="button" className="button subtle" onClick={() => move(k, 1)} disabled={k === f.items.length - 1} aria-label="Xuống">↓</button>
+        <button type="button" className="button subtle" onClick={() => setF(x => ({ ...x, items: x.items.filter((_, j) => j !== k) }))} aria-label="Bỏ khỏi loạt">✕</button>
+      </span>
+    </li>)}</ol>
+    <div className="file-row">
+      <label className="art-menu-add">Thêm bài
+        <select value="" onChange={e => { const v = e.target.value; if (v) setF(x => ({ ...x, items: [...x.items, { slug: v }] })) }}>
+          <option value="">Chọn bài…</option>
+          {free.map(a => <option key={a.slug} value={a.slug}>{a.title}{inSeries.get(a.slug) ? ` (đang ở loạt “${inSeries.get(a.slug)}”)` : ''}</option>)}
+        </select></label>
+      <label className="art-menu-add">Thêm bài dự kiến
+        <input value={planned} onChange={e => setPlanned(e.target.value)} placeholder="Bài 3 – Hiệp định Plaza…" onKeyDown={e => { if (e.key === 'Enter' && planned.trim()) { e.preventDefault(); setF(x => ({ ...x, items: [...x.items, { title: planned.trim() }] })); setPlanned('') } }} />
+        <button type="button" className="button subtle" disabled={!planned.trim()} onClick={() => { setF(x => ({ ...x, items: [...x.items, { title: planned.trim() }] })); setPlanned('') }}>Thêm</button></label>
+    </div>
+    <div className="file-row art-cat-save">
+      {onDelete && <button type="button" className="button subtle edt-danger" onClick={onDelete}>Xóa loạt</button>}
+      <button type="button" className="button subtle" onClick={onCancel}>Hủy</button>
+      <button type="button" className="button primary" disabled={!f.title.trim() || !f.slug} onClick={() => onSave({ slug: f.slug, title: f.title.trim(), description: f.description, items: f.items.filter(i => i.slug || i.title?.trim()), sort_order: f.sort_order })}>Lưu loạt bài</button>
+    </div>
+  </div>
+}

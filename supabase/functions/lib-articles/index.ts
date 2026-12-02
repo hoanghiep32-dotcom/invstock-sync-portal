@@ -1,15 +1,24 @@
-// lib-articles v1: Bài viết dạng tạp chí (/bai-viet), chuyển từ WordPress hoặc viết mới.
+// lib-articles v2: Bài viết dạng tạp chí (/bai-viet), chuyển từ WordPress hoặc viết mới.
 // Không gắn với snapshot/chuyên đề; sửa được; mỗi lần lưu ghi lịch sử vào lib_article_revisions.
 //
 // Công khai (GET, không cần đăng nhập; thành viên/admin gửi token để xem thêm 'members'):
 //   ?action=list[&cat=slug][&tag=slug][&ticker=FPT][&q=chữ][&limit=24][&offset=0]   bài đang xuất bản (không trả nội dung)
-//   ?action=get&slug=<slug>                                                         toàn văn + bài liên quan
+//   ?action=get&slug=<slug>                                                         toàn văn + bài liên quan + loạt bài + bản ảnh nhỏ
 //   ?action=categories                                                              chuyên mục + số bài, thẻ + số bài
 //
 // Quản trị (cần admin trong invstock.research_reviewers):
 //   GET  ?action=admin_list                         mọi bài (mọi trạng thái, không trả nội dung) + chuyên mục
 //   GET  ?action=admin_get&slug=...                 toàn văn bất kỳ bài nào
-//   POST { action: "upload_image", slug, name, content_base64, content_type }   ghi ảnh vào Storage lib-articles/<slug>/<name>
+//   GET  ?action=admin_revision&id=...              toàn văn một lần lưu (để so sánh, khôi phục)
+//   GET  ?action=media_list                         thư viện ảnh: mọi ảnh gốc + bản nhỏ + bài đang dùng
+//   POST { action: "upload_image", slug, name, content_base64, content_type, width?, height?, alt?, caption?, credit? }
+//                                                   ghi ảnh vào Storage lib-articles/<slug>/<name> và thư viện ảnh
+//   POST { action: "upload_image", ..., variant_of: "<path ảnh gốc>", variant: "800"|"1600" }   bản nhỏ WebP của ảnh gốc
+//   POST { action: "media_save", path, alt?, caption?, credit?, width?, height? }   mô tả mặc định của một ảnh trong thư viện
+//   POST { action: "media_delete", path }           xóa ảnh không bài nào dùng (kèm bản nhỏ)
+//   POST { action: "series_save", series: {slug,title,description,items:[{slug}|{title}],sort_order} }   loạt bài
+//   POST { action: "series_delete", slug }
+//   POST { action: "bulk", op: "publish"|"unpublish"|"add_category"|"remove_category"|"feature"|"unfeature", slugs, category?, reason? }
 //   POST { action: "save", article: {...} }         tạo hoặc cập nhật theo slug (giữ trạng thái hiện tại), ghi lịch sử
 //   POST { action: "publish", slug }                xuất bản (hoặc xuất bản lại)
 //   POST { action: "unpublish", slug, reason }      gỡ xuống (giữ dữ liệu, người đọc không thấy)
@@ -24,7 +33,7 @@ const BUCKET = "lib-articles";
 const MAX_BODY = 600_000;
 const MAX_IMAGE = 10 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/svg+xml", "application/pdf"];
-const META = "article_id,slug,title,excerpt,cover_image,cover_alt,categories,tags,tickers,author,kind,visibility,status,featured," +
+const META = "article_id,slug,title,excerpt,cover_image,cover_alt,cover_focus,categories,tags,tickers,author,kind,visibility,status,featured," +
   "words,reading_minutes,written_at,published_at,first_published_at,updated_at";
 const ADMIN_META = META + ",body_sha256,source,images,uploaded_at,unpublished_at,unpublish_reason";
 
@@ -35,6 +44,58 @@ async function viewerScope(db: any, uid: string | null) {
     db.from("research_reviewers").select("user_id").eq("user_id", uid).eq("is_active", true).maybeSingle(),
   ]);
   return (!m.error && m.data) || (!a.error && a.data) ? ["public", "members"] : ["public"];
+}
+
+const PUBLIC_PREFIX = `/storage/v1/object/public/${BUCKET}/`;
+const VARIANT_WIDTHS = ["800", "1600"];
+const FOCUS = /^\d{1,3}% \d{1,3}%$/;
+
+// Địa chỉ công khai <-> đường dẫn trong bucket.
+const pathOf = (url: string) => { const i = String(url ?? "").indexOf(PUBLIC_PREFIX); return i >= 0 ? decodeURIComponent(String(url).slice(i + PUBLIC_PREFIX.length).split(/[?#]/)[0]) : ""; };
+const urlOf = (svc: any, path: string) => svc.storage.from(BUCKET).getPublicUrl(path).data.publicUrl as string;
+const imageUrls = (md: string) => [...String(md ?? "").matchAll(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)/g)].map((m) => m[1]);
+
+// Bản ảnh nhỏ (800, 1600 px WebP) cho các ảnh: { <địa chỉ ảnh gốc>: { "800": url, "1600": url, w: <rộng ảnh gốc> } }. Ảnh chưa có bản nhỏ thì không có mặt.
+async function variantsFor(svc: any, db: any, urls: string[]) {
+  const paths = [...new Set(urls.map(pathOf).filter(Boolean))].slice(0, 400);
+  if (!paths.length) return {};
+  const { data } = await db.from("lib_article_media").select("path,variants,width").in("path", paths);
+  const out: Record<string, Record<string, string | number>> = {};
+  for (const r of data ?? []) {
+    const v = r.variants ?? {};
+    const keys = VARIANT_WIDTHS.filter((w) => typeof v[w] === "string");
+    if (keys.length) out[urlOf(svc, r.path)] = { ...Object.fromEntries(keys.map((w) => [w, urlOf(svc, v[w])])), ...(r.width ? { w: r.width } : {}) };
+  }
+  return out;
+}
+
+// Loạt bài chứa bài này: tên loạt, vị trí, các bài (chỉ bài người đọc được xem có link; bài dự kiến chỉ có tên).
+async function seriesFor(db: any, slug: string, vis: string[]) {
+  const { data } = await db.from("lib_article_series").select("slug,title,description,items");
+  const s = (data ?? []).find((x: any) => (x.items ?? []).some((i: any) => i?.slug === slug));
+  if (!s) return null;
+  const slugs = (s.items ?? []).map((i: any) => i?.slug).filter(Boolean);
+  const { data: arts } = await db.from("lib_articles").select("slug,title,excerpt,cover_image,cover_alt,cover_focus,written_at").in("slug", slugs)
+    .eq("status", "published").in("visibility", vis);
+  const by = new Map((arts ?? []).map((a: any) => [a.slug, a]));
+  const items = (s.items ?? []).map((i: any) => i?.slug ? (by.has(i.slug) ? { ...(by.get(i.slug) as any), current: i.slug === slug } : null)
+    : i?.title ? { title: String(i.title), planned: true } : null).filter(Boolean);
+  return { slug: s.slug, title: s.title, description: s.description, items };
+}
+
+// Ảnh trong bài: chỗ dùng + alt và chú thích đang ghi trong bài (để thư viện ảnh gợi ý lại).
+function usageOf(md: string, url: string) {
+  const lines = String(md ?? "").split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].includes(url)) continue;
+    const alt = /!\[([^\]]*)\]/.exec(lines[i])?.[1] ?? "";
+    const credit = /\{[^}]*nguon=(?:"([^"]*)"|(\S+))[^}]*\}\s*$/.exec(lines[i]);
+    let k = i + 1;
+    while (k < lines.length && !lines[k].trim() && k - i < 3) k++;
+    const cap = /^\s*(?:\*([^*].*)\*|_([^_].*)_)\s*$/.exec(lines[k] ?? "");
+    return { alt, caption: cap ? (cap[1] ?? cap[2]) : "", credit: credit ? (credit[1] ?? credit[2] ?? "") : "" };
+  }
+  return null;
 }
 
 const strList = (v: unknown, max = 40, re?: RegExp) => (Array.isArray(v) ? v : [])
@@ -97,7 +158,8 @@ Deno.serve(async (req) => {
           const { data, error, count } = await sel.order("featured", { ascending: false, nullsFirst: false }).order("written_at", { ascending: false, nullsFirst: false })
             .range(offset, offset + limit - 1);
           if (error) throw error;
-          return json({ success: true, total: count ?? 0, offset, limit, articles: data ?? [] }, 200, cache);
+          const variants = await variantsFor(svc, db, (data ?? []).map((a: any) => a.cover_image).filter(Boolean)).catch(() => ({}));
+          return json({ success: true, total: count ?? 0, offset, limit, articles: (data ?? []).map((a: any) => variants[a.cover_image] ? { ...a, cover_variants: variants[a.cover_image] } : a) }, 200, cache);
         }
 
         const slug = (q.get("slug") ?? "").trim().toLowerCase();
@@ -116,19 +178,24 @@ Deno.serve(async (req) => {
         }
         const { original_url } = data.source ?? {};
         const { source: _s, ...rest } = data;
-        return json({ success: true, article: { ...rest, original_url: original_url ?? null }, related: rel }, 200, cache);
+        const [variants, series] = await Promise.all([
+          variantsFor(svc, db, [...imageUrls(data.body_md), data.cover_image, ...rel.map((r: any) => r.cover_image)].filter(Boolean)),
+          seriesFor(db, slug, vis).catch(() => null),
+        ]);
+        return json({ success: true, article: { ...rest, original_url: original_url ?? null, variants, series }, related: rel }, 200, cache);
       }
 
       const uid = await requireAdmin(req, svc);
       void uid;
       if (action === "admin_list") {
-        const [a, c] = await Promise.all([
+        const [a, c, s] = await Promise.all([
           db.from("lib_articles").select(ADMIN_META).order("written_at", { ascending: false, nullsFirst: false }),
           db.from("lib_article_categories").select("*").order("sort_order").order("name"),
+          db.from("lib_article_series").select("*").order("sort_order").order("title"),
         ]);
         if (a.error) throw a.error;
         if (c.error) throw c.error;
-        return json({ success: true, articles: a.data ?? [], categories: c.data ?? [] }, 200, { "Cache-Control": "no-store" });
+        return json({ success: true, articles: a.data ?? [], categories: c.data ?? [], series: s.error ? [] : s.data ?? [] }, 200, { "Cache-Control": "no-store" });
       }
       if (action === "admin_get") {
         const slug = (q.get("slug") ?? "").trim().toLowerCase();
@@ -136,8 +203,36 @@ Deno.serve(async (req) => {
         if (error) throw error;
         if (!data) return json({ error: "not_found" }, 404);
         const { data: revs } = await db.from("lib_article_revisions").select("revision_id,title,body_sha256,saved_at").eq("article_id", data.article_id)
-          .order("saved_at", { ascending: false }).limit(20);
-        return json({ success: true, article: data, revisions: revs ?? [] }, 200, { "Cache-Control": "no-store" });
+          .order("saved_at", { ascending: false }).limit(50);
+        const variants = await variantsFor(svc, db, [...imageUrls(data.body_md), data.cover_image].filter(Boolean)).catch(() => ({}));
+        return json({ success: true, article: { ...data, variants }, revisions: revs ?? [] }, 200, { "Cache-Control": "no-store" });
+      }
+      if (action === "admin_revision") {
+        const id = parseInt(q.get("id") ?? "", 10);
+        if (!Number.isFinite(id)) return json({ error: "id_required" }, 400);
+        const { data, error } = await db.from("lib_article_revisions").select("revision_id,article_id,title,body_md,body_sha256,meta,saved_at").eq("revision_id", id).maybeSingle();
+        if (error) throw error;
+        if (!data) return json({ error: "not_found" }, 404);
+        return json({ success: true, revision: data }, 200, { "Cache-Control": "no-store" });
+      }
+      if (action === "media_list") {
+        const [m, a] = await Promise.all([
+          db.from("lib_article_media").select("*").order("uploaded_at", { ascending: false }).limit(5000),
+          db.from("lib_articles").select("slug,title,status,cover_image,body_md"),
+        ]);
+        if (m.error) throw m.error;
+        if (a.error) throw a.error;
+        const media = (m.data ?? []).map((r: any) => {
+          const url = urlOf(svc, r.path);
+          const used = [];
+          for (const art of a.data ?? []) {
+            const inBody = (art.body_md ?? "").includes(url), cover = art.cover_image === url;
+            if (inBody || cover) used.push({ slug: art.slug, title: art.title, status: art.status, cover, ...(inBody ? usageOf(art.body_md, url) : {}) });
+          }
+          const v = r.variants ?? {};
+          return { ...r, url, variant_urls: Object.fromEntries(VARIANT_WIDTHS.filter((w) => v[w]).map((w) => [w, urlOf(svc, v[w])])), used_in: used };
+        });
+        return json({ success: true, media }, 200, { "Cache-Control": "no-store" });
       }
       return json({ error: "unknown_action" }, 400);
     }
@@ -155,11 +250,130 @@ Deno.serve(async (req) => {
       if (!IMAGE_TYPES.includes(type)) return json({ error: "content_type_not_allowed" }, 400);
       const bytes = b64ToBytes(String(body.content_base64 ?? ""));
       if (!bytes.length || bytes.length > MAX_IMAGE) return json({ error: "image_size_invalid" }, 400);
-      const path = `${slug}/${name}`;
+      const variantOf = body.variant_of ? String(body.variant_of) : "";
+      const variant = String(body.variant ?? "");
+      if (variantOf && !VARIANT_WIDTHS.includes(variant)) return json({ error: "variant_invalid" }, 400);
+      let orig: any = null;
+      if (variantOf) {
+        const r = await db.from("lib_article_media").select("media_id,path,variants").eq("path", variantOf).maybeSingle();
+        if (r.error) throw r.error;
+        orig = r.data;
+        if (!orig) return json({ error: "variant_of_unknown" }, 404);
+      }
+      // Bản nhỏ nằm trong thư mục con _v của ảnh gốc.
+      const path = variantOf ? `${variantOf.slice(0, variantOf.lastIndexOf("/") + 1)}_v/${name}` : `${slug}/${name}`;
       const up = await svc.storage.from(BUCKET).upload(path, bytes, { contentType: type, upsert: true, cacheControl: "31536000" });
       if (up.error) throw new HttpError(500, `storage: ${up.error.message}`);
-      const { data } = svc.storage.from(BUCKET).getPublicUrl(path);
-      return json({ success: true, path, url: data.publicUrl, bytes: bytes.length, sha256: await sha256Hex(bytes) });
+      const url = urlOf(svc, path);
+      const int = (v: unknown) => Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : null;
+      const txt = (v: unknown, n: number) => v ? String(v).trim().slice(0, n) || null : null;
+      if (orig) {
+        const patch: Record<string, unknown> = { variants: { ...(orig.variants ?? {}), [variant]: path }, updated_at: new Date().toISOString() };
+        if (int(body.width) && int(body.height)) { patch.width = int(body.width); patch.height = int(body.height); } // kích thước ảnh gốc
+        const r = await db.from("lib_article_media").update(patch).eq("media_id", orig.media_id);
+        if (r.error) throw r.error;
+      } else {
+        const row: Record<string, unknown> = { path, content_type: type, bytes: bytes.length, width: int(body.width), height: int(body.height), uploaded_by: uid, updated_at: new Date().toISOString(), variants: {} };
+        for (const [k, n] of [["alt", 300], ["caption", 600], ["credit", 200]] as const) if (body[k]) row[k] = txt(body[k], n);
+        const r = await db.from("lib_article_media").upsert(row, { onConflict: "path" });
+        if (r.error) console.error("media upsert", r.error.message); // ảnh đã lưu; thư viện ảnh là phần phụ
+      }
+      return json({ success: true, path, url, bytes: bytes.length, sha256: await sha256Hex(bytes) });
+    }
+
+    if (action === "media_save") {
+      const path = String(body.path ?? "");
+      const txt = (v: unknown, n: number) => v ? String(v).trim().slice(0, n) || null : null;
+      // Chỉ đổi các trường có gửi lên.
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      for (const [k, n] of [["alt", 300], ["caption", 600], ["credit", 200]] as const) if (k in body) patch[k] = txt(body[k], n);
+      for (const k of ["width", "height"]) if (Number(body[k]) > 0) patch[k] = Math.round(Number(body[k]));
+      const r = await db.from("lib_article_media").update(patch).eq("path", path).select("*").maybeSingle();
+      if (r.error) throw r.error;
+      if (!r.data) return json({ error: "not_found" }, 404);
+      return json({ success: true, media: { ...r.data, url: urlOf(svc, path) } });
+    }
+
+    if (action === "media_delete") {
+      const path = String(body.path ?? "");
+      const { data: m } = await db.from("lib_article_media").select("media_id,path,variants").eq("path", path).maybeSingle();
+      if (!m) return json({ error: "not_found" }, 404);
+      const url = urlOf(svc, path);
+      const { data: arts } = await db.from("lib_articles").select("slug,cover_image,body_md");
+      const used = (arts ?? []).filter((a: any) => a.cover_image === url || (a.body_md ?? "").includes(url)).map((a: any) => a.slug);
+      if (used.length) return json({ error: "media_in_use", details: used }, 409);
+      const files = [path, ...Object.values(m.variants ?? {}).map(String)];
+      const rm = await svc.storage.from(BUCKET).remove(files);
+      if (rm.error) throw new HttpError(500, `storage: ${rm.error.message}`);
+      const r = await db.from("lib_article_media").delete().eq("media_id", m.media_id);
+      if (r.error) throw r.error;
+      return json({ success: true, deleted: path, files: files.length });
+    }
+
+    if (action === "series_save") {
+      const s = body.series ?? {};
+      const slug = String(s.slug ?? "").toLowerCase().trim();
+      const title = String(s.title ?? "").trim();
+      if (!SLUG.test(slug) || slug.length > 120) return json({ error: "slug_invalid" }, 400);
+      if (!title) return json({ error: "title_required" }, 400);
+      const seen = new Set<string>();
+      const items = (Array.isArray(s.items) ? s.items : []).slice(0, 100).map((i: any) => {
+        if (i?.slug && SLUG.test(String(i.slug)) && !seen.has(String(i.slug))) { seen.add(String(i.slug)); return { slug: String(i.slug) }; }
+        if (!i?.slug && i?.title && String(i.title).trim()) return { title: String(i.title).trim().slice(0, 300) };
+        return null;
+      }).filter(Boolean);
+      // Một bài chỉ thuộc một loạt: bỏ bài khỏi các loạt khác.
+      const { data: others } = await db.from("lib_article_series").select("slug,items").neq("slug", slug);
+      for (const o of others ?? []) {
+        const kept = (o.items ?? []).filter((i: any) => !(i?.slug && seen.has(i.slug)));
+        if (kept.length !== (o.items ?? []).length) {
+          const r = await db.from("lib_article_series").update({ items: kept, updated_at: new Date().toISOString() }).eq("slug", o.slug);
+          if (r.error) throw r.error;
+        }
+      }
+      const row = { slug, title: title.slice(0, 200), description: s.description ? String(s.description).trim().slice(0, 1000) : null, items,
+        sort_order: Number.isFinite(s.sort_order) ? s.sort_order : 100, updated_at: new Date().toISOString() };
+      const r = await db.from("lib_article_series").upsert(row, { onConflict: "slug" });
+      if (r.error) throw new HttpError(400, r.error.message);
+      const { data } = await db.from("lib_article_series").select("*").order("sort_order").order("title");
+      return json({ success: true, series: data ?? [] });
+    }
+
+    if (action === "series_delete") {
+      const r = await db.from("lib_article_series").delete().eq("slug", String(body.slug ?? ""));
+      if (r.error) throw r.error;
+      return json({ success: true });
+    }
+
+    if (action === "bulk") {
+      const op = String(body.op ?? "");
+      const slugs = strList(body.slugs, 200, SLUG);
+      if (!slugs.length) return json({ error: "slugs_required" }, 400);
+      if (!["publish", "unpublish", "add_category", "remove_category", "feature", "unfeature"].includes(op)) return json({ error: "op_invalid" }, 400);
+      const category = String(body.category ?? "");
+      if (op.endsWith("_category")) {
+        const { data: c } = await db.from("lib_article_categories").select("slug").eq("slug", category).maybeSingle();
+        if (!c) return json({ error: "unknown_categories", details: [category] }, 400);
+      }
+      const reason = String(body.reason ?? "").trim();
+      if (op === "unpublish" && reason.length < 3) return json({ error: "reason_required" }, 400);
+      const { data: rows, error } = await db.from("lib_articles").select("article_id,slug,status,categories,first_published_at").in("slug", slugs);
+      if (error) throw error;
+      const now = new Date().toISOString();
+      const done: string[] = [], skipped: string[] = [];
+      for (const a of rows ?? []) {
+        let patch: Record<string, unknown> | null = null;
+        if (op === "publish") patch = a.status === "published" ? null : { status: "published", published_by: uid, published_at: now, first_published_at: a.first_published_at ?? now, unpublished_at: null, unpublish_reason: null };
+        else if (op === "unpublish") patch = a.status !== "published" ? null : { status: "unpublished", unpublished_at: now, unpublish_reason: reason.slice(0, 500) };
+        else if (op === "add_category") patch = (a.categories ?? []).includes(category) ? null : { categories: [...(a.categories ?? []), category] };
+        else if (op === "remove_category") patch = !(a.categories ?? []).includes(category) ? null : { categories: (a.categories ?? []).filter((c: string) => c !== category) };
+        else patch = { featured: op === "feature" };
+        if (!patch) { skipped.push(a.slug); continue; }
+        const r = await db.from("lib_articles").update(patch).eq("article_id", a.article_id);
+        if (r.error) throw r.error;
+        done.push(a.slug);
+      }
+      return json({ success: true, done, skipped });
     }
 
     if (action === "save") {
@@ -180,6 +394,7 @@ Deno.serve(async (req) => {
         slug, title: title.slice(0, 300), excerpt: a.excerpt ? String(a.excerpt).trim().slice(0, 1000) : null, body_md: md,
         body_sha256: await sha256Hex(new TextEncoder().encode(md)),
         cover_image: a.cover_image ? String(a.cover_image).slice(0, 600) : null, cover_alt: a.cover_alt ? String(a.cover_alt).slice(0, 300) : null,
+        cover_focus: FOCUS.test(String(a.cover_focus ?? "")) ? a.cover_focus : null,
         images: Array.isArray(a.images) ? a.images.slice(0, 300) : [], categories, tags: strList(a.tags, 40),
         tickers: strList(a.tickers, 20, /^[A-Z0-9]{2,10}$/), author: a.author ? String(a.author).slice(0, 120) : null,
         kind: a.kind === "page" ? "page" : "post", visibility: a.visibility === "members" ? "members" : "public",

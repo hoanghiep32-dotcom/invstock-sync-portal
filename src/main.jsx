@@ -10,6 +10,7 @@ import PricesAdminPanel from './pricesAdmin.jsx'
 import NarrativesAdminPanel from './narrativesAdmin.jsx'
 import ArticlesAdminPanel from './articlesAdmin.jsx'
 import ArticleEditor from './articleEditor.jsx'
+import MediaAdminPanel from './mediaAdmin.jsx'
 import AdminOverview from './adminOverview.jsx'
 import { ACCOUNTS_ENABLED } from './account.jsx'
 import ResearchOpsPanel from './researchOpsAdmin.jsx'
@@ -348,8 +349,10 @@ const ADMIN_TABS = [
   { id: 'xuat-ban', label: 'Xuất bản', group: 'Quy trình xuất bản', step: 2, icon: 'M4 12l16-8-6 16-2-7-8-1z' },
   { id: 'khoi-chuyen-de', label: 'Khối & chuyên đề', group: 'Quy trình xuất bản', step: 3, icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
   { id: 'bai-doc', label: 'Bài đọc', group: 'Quy trình xuất bản', step: 4, icon: 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h7z' },
-  { id: 'viet-bai', label: 'Soạn bài viết', group: 'Nội dung', icon: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4' },
   { id: 'bai-viet', label: 'Bài viết', group: 'Nội dung', icon: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5' },
+  // Trình soạn là trang con của Bài viết: không có mục riêng trên thanh bên (vào bằng "Viết bài mới" hoặc bấm tên bài).
+  { id: 'viet-bai', label: 'Soạn bài viết', group: 'Nội dung', parent: 'bai-viet', icon: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4' },
+  { id: 'anh', label: 'Thư viện ảnh', group: 'Nội dung', icon: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15 9h.01' },
   { id: 'thuat-ngu', label: 'Thuật ngữ', group: 'Tham chiếu', icon: 'M6 4h12v16H6zM9 8h6M9 12h6M9 16h3' },
   { id: 'gia', label: 'Giá thị trường', group: 'Tham chiếu', icon: 'M3 17l6-6 4 4 8-8M15 7h6v6' },
   ...(ACCOUNTS_ENABLED ? [{ id: 'nguoi-doc', label: 'Người đọc', group: 'Tham chiếu', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' }] : [])
@@ -428,10 +431,10 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
       <button type="button" className="admin-find" onClick={() => setPalette(true)}><span>Tìm mục hoặc mã</span><kbd>⌘K</kbd></button>
       {ADMIN_GROUPS.map(g => <div key={g} className="admin-side-group">
         <div className="admin-side-title">{g}</div>
-        {ADMIN_TABS.filter(t => t.group === g).map(t => <a key={t.id} href={`#${t.id}`} className={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}>
+        {ADMIN_TABS.filter(t => t.group === g && !t.parent).map(t => { const on = tab === t.id || current?.parent === t.id; return <a key={t.id} href={`#${t.id}`} className={on ? 'active' : ''} aria-current={on ? 'page' : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg>
           <span>{t.step ? <small className="admin-step">{t.step}</small> : null}{t.label}</span>
-          {pendingCount(t.id) > 0 && <span className="count">{pendingCount(t.id)}</span>}</a>)}
+          {pendingCount(t.id) > 0 && <span className="count">{pendingCount(t.id)}</span>}</a> })}
       </div>)}
     </nav>
     <div className="admin-content">
@@ -454,6 +457,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab === 'bai-doc' && <NarrativesAdminPanel session={session} />}
     {tab === 'bai-viet' && <ArticlesAdminPanel session={session} />}
     {tab === 'viet-bai' && <ArticleEditor session={session} />}
+    {tab === 'anh' && <MediaAdminPanel session={session} />}
     {tab === 'gia' && <PricesAdminPanel session={session} />}
     {ACCOUNTS_ENABLED && tab === 'nguoi-doc' && <ReadersAdminPanel session={session} />}
     </div>

@@ -349,7 +349,7 @@ function NarrativeEditor({ text, original, onChange, meta, originalLabel }) {
   </div>
 }
 
-function DiffView({ diff, label }) {
+export function DiffView({ diff, label }) {
   if (!diff) return null
   if (diff.tooBig) return <p className="muted">Bài thay đổi quá nhiều để so sánh từng dòng.</p>
   const add = diff.rows.filter(r => r.t === '+').length, del = diff.rows.filter(r => r.t === '-').length

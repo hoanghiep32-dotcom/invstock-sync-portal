@@ -1321,3 +1321,27 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 .rl-nv-fnback{text-decoration:none;margin-left:4px}
 .rl-nv-fn,.rl-nv-footnotes li{scroll-margin-top:calc(var(--rl-head,57px) + 24px)}
 @media print{.rl-nv-slider-nav,.rl-nv-slider-bar,.rl-lightbox{display:none!important}}
+
+/* Bài viết đợt 2: ảnh cạnh nhau, so sánh trước/sau, @mã, [[thuật ngữ]] */
+.rl-nv-pair,.rl-nv-compare{clear:both}
+.rl-nv-pair-row{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:12px;align-items:start}
+.rl-nv-pair-item{margin:0}
+.rl-nv-pair-item img{display:block;width:100%;height:auto;border-radius:6px;background:var(--surface-2)}
+.rl-nv-pair-item figcaption{margin-top:6px;font-size:var(--fs-sm);line-height:1.45;text-align:left}
+.rl-nv-pair img{cursor:zoom-in}
+@media (min-width:900px){.ar-article:not(.with-toc) .rl-nv-pair{margin-left:-7%;margin-right:-7%}}
+@media (max-width:600px){.rl-nv-pair-row{grid-template-columns:1fr}}
+.rl-nv-compare-stage{position:relative;overflow:hidden;border-radius:8px;background:var(--surface-2);touch-action:pan-y;cursor:ew-resize;user-select:none}
+.rl-nv-compare-stage>img{display:block;width:100%;height:auto}
+.rl-nv-compare-top{position:absolute;inset:0}
+.rl-nv-compare-top img{width:100%;height:100%;object-fit:cover;display:block}
+.rl-nv-compare-line{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(9,23,34,.25);pointer-events:none}
+.rl-nv-compare-line span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:#fff;color:#091722;display:grid;place-items:center;font-size:14px;font-weight:700;box-shadow:0 2px 8px rgba(9,23,34,.3);letter-spacing:2px}
+.rl-nv-compare-tag{position:absolute;top:10px;padding:3px 8px;border-radius:4px;background:rgba(9,23,34,.65);color:#fff;font:600 12px/1.3 var(--font-ui);max-width:42%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.rl-nv-compare-tag.l{left:10px}.rl-nv-compare-tag.r{right:10px}
+.rl-nv-compare-stage input[type=range]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
+.rl-nv-compare-stage:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.rl-nv-compare figcaption{text-align:center}
+.nv-ticker{display:inline-block;padding:0 5px;border-radius:4px;background:var(--accent-soft);color:var(--accent);font:700 .86em/1.5 var(--font-ui);text-decoration:none;letter-spacing:.02em;vertical-align:1px}
+.nv-ticker:hover{text-decoration:underline}
+.nv-termlink{border-bottom:1px dotted var(--muted)}
