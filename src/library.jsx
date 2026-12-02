@@ -702,9 +702,8 @@ function Sparkline({ series, maxBuy, w = 96, h = 26 }) {
   const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1
   const x = i => 1 + (i / (pts.length - 1)) * (w - 4), y = v => 2 + (1 - (v - lo) / span) * (h - 4)
   const d = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('')
-  const up = pts[pts.length - 1] >= pts[0]
   const mb = isNum(maxBuy) && maxBuy >= lo && maxBuy <= hi ? y(maxBuy) : null
-  return <svg className={`rl-spark ${up ? 'up' : 'down'}`} width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+  return <svg className="rl-spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
     {mb !== null && <line x1="0" x2={w} y1={mb} y2={mb} className="mb" />}
     <path d={d} /><circle cx={x(pts.length - 1)} cy={y(pts[pts.length - 1])} r="2" />
   </svg>
