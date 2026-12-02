@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Term } from './glossary.jsx'
 
 // Trình hiển thị Research Narrative: Markdown an toàn (không dùng HTML thô), viết riêng cho văn xuôi dài.
@@ -81,13 +81,14 @@ function RefSpan({ label, kind, spec, k }) {
 
 function inline(text, key = 0) {
   const out = []
-  const re = /(\[[^\]]+\]\{\s*[ms]\s*:[^}]+\}|!\[[^\]]*\]\(((?:https?:\/\/|blob:)[^)\s]+)(?:\s+"[^"]*")?\)|\[!\[[^\]]*\]\(((?:https?:\/\/|blob:)[^)\s]+)\)\]\([^)\s]+\)|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`|\[[^\]]+\]\(((?:https?:\/\/|\/)[^)\s]*)\))/g
+  const re = /(\[\^[^\]\s]+\]|\[[^\]]+\]\{\s*[ms]\s*:[^}]+\}|!\[[^\]]*\]\(((?:https?:\/\/|blob:)[^)\s]+)(?:\s+"[^"]*")?\)|\[!\[[^\]]*\]\(((?:https?:\/\/|blob:)[^)\s]+)\)\]\([^)\s]+\)|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`|\[[^\]]+\]\(((?:https?:\/\/|\/)[^)\s]*)\))/g
   let last = 0, m, i = 0
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(<Term key={`${key}-t${i++}`}>{text.slice(last, m.index)}</Term>)
     const t = m[0]
     const r = t.startsWith('[') && t.endsWith('}') ? new RegExp(`^${REF_SRC}$`).exec(t) : null
-    if (r) out.push(<RefSpan key={`${key}-${i++}`} k={`${key}-${i}`} label={r[1]} kind={r[2]} spec={r[3]} />)
+    if (/^\[\^[^\]\s]+\]$/.test(t)) out.push(<FootRef key={`${key}-${i++}`} label={t.slice(2, -1)} />)
+    else if (r) out.push(<RefSpan key={`${key}-${i++}`} k={`${key}-${i}`} label={r[1]} kind={r[2]} spec={r[3]} />)
     else if (m[2] || m[3]) out.push(<img key={`${key}-${i++}`} className="rl-nv-inline-img" src={m[2] || m[3]} alt={/!\[([^\]]*)\]/.exec(t)[1]} loading="lazy" />)
     else if (t.startsWith('**')) out.push(<strong key={`${key}-${i++}`}>{inline(t.slice(2, -2), `${key}-b${i}`)}</strong>)
     else if (t.startsWith('`')) out.push(<code key={`${key}-${i++}`}>{t.slice(1, -1)}</code>)
@@ -105,7 +106,23 @@ const YT_LINE = /^\[[^\]]*\]\(https:\/\/(?:www\.)?(?:youtube(?:-nocookie)?\.com\
 const IMG_LINE = /^(?:!\[([^\]]*)\]\(((?:https?:\/\/|blob:)[^)\s]+)(?:\s+"([^"]*)")?\)|\[!\[([^\]]*)\]\(((?:https?:\/\/|blob:)[^)\s]+)\)\]\([^)\s]+\))$/
 const LIST = /^(\s*)([-*+]|\d+[.)])\s+/
 const isCaption = l => /^\s*\*[^*].*\*\s*$/.test(l) || /^\s*_[^_].*_\s*$/.test(l)
-const isBlockStart = l => /^(#{1,6}\s|```|>|!\[|\[!\[|\s*\||\s*([-*+]|\d+[.)])\s|-{3,}\s*$|\*{3,}\s*$)/.test(l)
+const isBlockStart = l => /^(#{1,6}\s|```|:::|>|!\[|\[!\[|\s*\||\s*([-*+]|\d+[.)])\s|-{3,}\s*$|\*{3,}\s*$)/.test(l)
+
+const IMG_ATTR = /\s*\{([^{}]*)\}\s*$/
+export const CALLOUTS = { 'nhan-dinh': 'Nhận định', 'luu-y': 'Lưu ý', 'so-lieu': 'Số liệu chính', 'dinh-nghia': 'Định nghĩa' }
+export const IMAGE_SIZES = { cot: 'Vừa cột chữ', nho: 'Nhỏ, giữa cột', rong: 'Rộng hơn cột', tran: 'Tràn màn hình', trai: 'Nhỏ bên trái, chữ chảy quanh', phai: 'Nhỏ bên phải, chữ chảy quanh' }
+// Tùy chọn kiểu  cot=3 cat nguon="Ảnh: Reuters"  → opts { cot: '3', cat: true, nguon: '…' }; chữ thường còn lại vào words.
+export function parseDirective(rest) {
+  const opts = {}, words = []
+  const re = /([a-z][a-z-]*)=("([^"]*)"|\S+)|(\S+)/g
+  let m
+  while ((m = re.exec(String(rest || '')))) {
+    if (m[1]) opts[m[1]] = m[3] !== undefined ? m[3] : m[2]
+    else if (/^[a-z][a-z-]*$/.test(m[4]) && !words.length && ['cat', 'phong-to'].includes(m[4])) opts[m[4]] = true
+    else words.push(m[4])
+  }
+  return { opts, words }
+}
 
 function parseBlocks(text) {
   const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n')
@@ -124,17 +141,49 @@ function parseBlocks(text) {
       if (isCaption(lines[j] || '')) { cap.push(lines[j].trim().slice(1, -1)); i = j + 1 }
       blocks.push({ t: 'code', body: body.join('\n'), caption: cap[0] }); continue
     }
+    // Khối mở bằng ":::tên tùy-chọn" và đóng bằng ":::" (gallery, slider, ghi-chu, thu-gon, noi-bat). Khối lồng nhau được.
+    const dir = /^:::\s*([a-z][a-z-]*)\s*(.*)$/.exec(line.trim())
+    if (dir) {
+      let depth = 1, j = i + 1
+      const inner = []
+      while (j < lines.length) {
+        const tl = lines[j].trim()
+        if (/^:::\s*[a-z]/.test(tl)) depth++
+        else if (tl === ':::' && !--depth) break
+        inner.push(lines[j]); j++
+      }
+      i = j + 1
+      const { opts, words } = parseDirective(dir[2])
+      const kind = dir[1]
+      if (kind === 'gallery' || kind === 'slider') {
+        const items = parseBlocks(inner.join('\n')).filter(b => b.t === 'img')
+        let k = i
+        while (k < lines.length && !lines[k].trim()) k++
+        let caption
+        if (isCaption(lines[k] || '')) { caption = lines[k].trim().slice(1, -1); i = k + 1 }
+        blocks.push({ t: kind, items, opts, caption }); continue
+      }
+      if (kind === 'noi-bat') {
+        const paras = inner.join('\n').split(/\n\s*\n/).map(p => p.replace(/\n/g, ' ').trim()).filter(Boolean)
+        const by = paras.length > 1 && /^(—|–|--)\s*/.test(paras[paras.length - 1]) ? paras.pop().replace(/^(—|–|--)\s*/, '') : ''
+        blocks.push({ t: 'pull', paras, by }); continue
+      }
+      const type = kind === 'ghi-chu' && CALLOUTS[words[0]] ? words.shift() : kind
+      blocks.push({ t: kind === 'thu-gon' ? 'toggle' : 'callout', type, title: words.join(' '), children: parseBlocks(inner.join('\n')) }); continue
+    }
     if (/^(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { blocks.push({ t: 'hr' }); i++; continue }
     // Ảnh đứng riêng một dòng (bài viết): ![mô tả](https://…) hoặc [![mô tả](ảnh)](link); dòng in nghiêng ngay sau là chú thích.
     const yt = YT_LINE.exec(line.trim())
     if (yt) { blocks.push({ t: 'video', id: yt[1] }); i++; continue }
-    const im = IMG_LINE.exec(line.trim())
+    // Ảnh có thể kèm tùy chọn cuối dòng: ![mô tả](url){co=rong nguon="Reuters" link=https://…}
+    const attr = /^!?\[/.test(line.trim()) ? IMG_ATTR.exec(line.trim()) : null
+    const im = IMG_LINE.exec(attr ? line.trim().slice(0, attr.index) : line.trim())
     if (im) {
       let j = i + 1
       while (j < lines.length && !lines[j].trim()) j++
       let caption
       if (isCaption(lines[j] || '')) { caption = lines[j].trim().slice(1, -1); i = j + 1 } else i++
-      blocks.push({ t: 'img', alt: im[1] || im[4] || '', src: im[2] || im[5], title: im[3], caption }); continue
+      blocks.push({ t: 'img', alt: im[1] || im[4] || '', src: im[2] || im[5], title: im[3], caption, opts: attr ? parseDirective(attr[1]).opts : {} }); continue
     }
     const h = /^(#{1,6})\s+(.*)$/.exec(line)
     if (h) { blocks.push({ t: 'h', level: h[1].length, text: h[2].trim() }); i++; continue }
@@ -213,16 +262,55 @@ function renderBlock(b, key, ids) {
   if (b.t === 'video') return <figure key={key} className="rl-nv-figure rl-nv-video">
     <iframe src={`https://www.youtube-nocookie.com/embed/${b.id}`} title="Video YouTube" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
   </figure>
-  if (b.t === 'img') return <figure key={key} className="rl-nv-figure rl-nv-image">
-    <img src={b.src} alt={b.alt} loading="lazy" decoding="async" />
-    {(b.caption || b.title) && <figcaption>{inline(b.caption || b.title, key)}</figcaption>}
-  </figure>
+  if (b.t === 'img') {
+    const size = IMAGE_SIZES[b.opts?.co] ? b.opts.co : 'cot'
+    const img = <img src={b.src} alt={b.alt} loading="lazy" decoding="async" data-zoom={b.opts?.link ? undefined : ''} data-cap={plainCaption(b)} />
+    return <figure key={key} className={`rl-nv-figure rl-nv-image co-${size}`}>
+      {b.opts?.link ? <a href={b.opts.link} target={b.opts.link.startsWith('/') ? undefined : '_blank'} rel="noopener noreferrer">{img}</a> : img}
+      <Caption b={b} k={key} />
+    </figure>
+  }
+  if (b.t === 'gallery') {
+    const cols = Math.min(4, Math.max(2, parseInt(b.opts.cot, 10) || 3))
+    return <figure key={key} className={`rl-nv-figure rl-nv-gallery${b.opts.cat ? ' cat' : ''}`} style={{ '--cols': cols }}>
+      <div className="rl-nv-gallery-grid">{b.items.map((x, j) => <figure key={j} className="rl-nv-gallery-item">
+        <img src={x.src} alt={x.alt} loading="lazy" decoding="async" data-zoom="" data-cap={plainCaption(x)} />
+        <Caption b={x} k={`${key}-${j}`} />
+      </figure>)}</div>
+      {b.caption && <figcaption className="rl-nv-group-cap">{inline(b.caption, key)}</figcaption>}
+    </figure>
+  }
+  if (b.t === 'slider') return <Slider key={key} b={b} k={key} />
+  if (b.t === 'pull') return <figure key={key} className="rl-nv-pull"><blockquote>{b.paras.map((p, j) => <p key={j}>{inline(p, `${key}-${j}`)}</p>)}</blockquote>
+    {b.by && <figcaption>{inline(b.by, key)}</figcaption>}</figure>
+  if (b.t === 'callout') return <aside key={key} className={`rl-nv-callout t-${b.type}`}>
+    <div className="rl-nv-callout-title">{b.title ? inline(b.title, key) : (CALLOUTS[b.type] || 'Ghi chú')}</div>
+    {b.children.map((x, j) => renderBlock(x, `${key}-${j}`, ids))}
+  </aside>
+  if (b.t === 'toggle') return <details key={key} className="rl-nv-toggle">
+    <summary>{b.title ? inline(b.title, key) : 'Xem thêm'}</summary>
+    <div>{b.children.map((x, j) => renderBlock(x, `${key}-${j}`, ids))}</div>
+  </details>
   return <p key={key}>{inline(b.text, key)}</p>
 }
 
 // Phụ lục nguồn (tiêu đề bắt đầu bằng "Phụ lục") được thu gọn: người đọc mở khi cần đối chiếu.
-export function NarrativeBody({ text }) {
-  const blocks = parseBlocks(text)
+export function NarrativeBody({ text, onImage }) {
+  const { body: main, notes, order } = useMemo(() => splitFootnotes(text), [text])
+  const blocks = useMemo(() => parseBlocks(main), [main])
+  const [zoom, setZoom] = useState(null) // { list, i }
+  const onClick = e => {
+    const img = e.target.closest?.('img')
+    if (!img || !e.currentTarget.contains(img)) return
+    if (onImage) {
+      const src = img.getAttribute('src')
+      const same = [...e.currentTarget.querySelectorAll('img')].filter(x => x.getAttribute('src') === src)
+      e.preventDefault(); onImage(src, same.indexOf(img)); return
+    }
+    if (!img.hasAttribute('data-zoom')) return
+    const list = [...e.currentTarget.querySelectorAll('img[data-zoom]')]
+    setZoom({ list: list.map(x => ({ src: x.getAttribute('src'), alt: x.alt, cap: x.dataset.cap || '' })), i: Math.max(0, list.indexOf(img)) })
+  }
   const seen = {}
   const ids = { next: t => { const b = slugify(t); seen[b] = (seen[b] || 0) + 1; return seen[b] > 1 ? `${b}-${seen[b]}` : b } }
   const out = []
@@ -245,5 +333,128 @@ export function NarrativeBody({ text }) {
     out.push(renderBlock(b, k, ids))
     k++
   }
-  return <div className="rl-nv-body">{out}</div>
+  return <FootCtx.Provider value={order}><div className={`rl-nv-body${onImage ? ' rl-nv-editing' : ''}`} onClick={onClick}>{out}
+    {notes.length > 0 && <section className="rl-nv-footnotes" aria-label="Chú thích nguồn"><div className="rl-nv-footnotes-title">Chú thích và nguồn</div>
+      <ol>{notes.map(n => <li key={n.label} id={`fn-${n.n}`}>{inline(n.text, `fn${n.n}`)} <a href={`#fnref-${n.n}`} className="rl-nv-fnback" aria-label="Quay lại chỗ dẫn">↩</a></li>)}</ol>
+    </section>}
+    {zoom && <Lightbox list={zoom.list} start={zoom.i} onClose={() => setZoom(null)} />}
+  </div></FootCtx.Provider>
+}
+
+// ---------- Chú thích nguồn đánh số: [^1] trong bài, định nghĩa "[^1]: nội dung" ở bất kỳ đâu (thường cuối bài) ----------
+const FootCtx = createContext(null)
+function FootRef({ label }) {
+  const order = useContext(FootCtx)
+  const n = order?.get(label)
+  if (!n) return <>[^{label}]</>
+  return <sup className="rl-nv-fn" id={`fnref-${n}`}><a href={`#fn-${n}`}>{n}</a></sup>
+}
+export function splitFootnotes(text) {
+  const defs = new Map(), keep = []
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n')
+  let fence = false
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].startsWith('```')) fence = !fence
+    const m = !fence && /^\[\^([^\]\s]+)\]:\s?(.*)$/.exec(lines[i])
+    if (!m) { keep.push(lines[i]); continue }
+    let t = m[2]
+    while (i + 1 < lines.length && /^ {2,}\S/.test(lines[i + 1])) t += ' ' + lines[++i].trim()
+    defs.set(m[1], t)
+  }
+  const body = keep.join('\n'), order = new Map()
+  if (defs.size) {
+    const re = /\[\^([^\]\s]+)\]/g
+    let m
+    while ((m = re.exec(body))) if (defs.has(m[1]) && !order.has(m[1])) order.set(m[1], order.size + 1)
+  }
+  return { body, order, notes: [...order].map(([label, n]) => ({ label, n, text: defs.get(label) })) }
+}
+
+const plainCaption = b => [b.caption || b.title || '', b.opts?.nguon ? `Ảnh: ${b.opts.nguon}` : ''].filter(Boolean).join(' · ').replace(/[*_`]/g, '')
+function Caption({ b, k }) {
+  const cap = b.caption || b.title
+  if (!cap && !b.opts?.nguon) return null
+  return <figcaption>{cap && inline(cap, k)}{b.opts?.nguon && <span className="rl-nv-credit">{cap ? ' · ' : ''}Ảnh: {b.opts.nguon}</span>}</figcaption>
+}
+
+// ---------- Slider: một ảnh mỗi lần, vuốt được. Chỉ tự chạy khi khối ghi tu-chay=giây, luôn có nút tạm dừng,
+// không tự chạy trên điện thoại hoặc khi máy bật "giảm chuyển động" (WCAG 2.2.2). ----------
+function Slider({ b, k }) {
+  const n = b.items.length
+  const [i, setI] = useState(0)
+  const secs = Math.min(15, Math.max(3, parseInt(b.opts['tu-chay'], 10) || 0)) * (b.opts['tu-chay'] ? 1 : 0)
+  const [allowed, setAllowed] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [hover, setHover] = useState(false)
+  const box = useRef(null), startX = useRef(null)
+  useEffect(() => {
+    if (!secs || typeof window.matchMedia !== 'function') return
+    setAllowed(!window.matchMedia('(prefers-reduced-motion: reduce)').matches && !window.matchMedia('(max-width: 720px)').matches)
+  }, [secs])
+  const playing = secs > 0 && allowed && !paused
+  useEffect(() => {
+    if (!playing || hover || n < 2) return
+    const t = setInterval(() => setI(x => (x + 1) % n), secs * 1000)
+    return () => clearInterval(t)
+  }, [playing, hover, secs, n])
+  if (!n) return null
+  const go = d => setI(x => (x + d + n) % n)
+  const ratio = /^\d+:\d+$/.test(b.opts['ty-le'] || '') ? b.opts['ty-le'].replace(':', ' / ') : '3 / 2'
+  const cur = b.items[i]
+  return <figure className="rl-nv-figure rl-nv-slider" ref={box} aria-roledescription="băng ảnh" aria-label={b.caption ? plainCaption(b) : 'Băng ảnh'}
+    onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+    onKeyDown={e => { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1) }}
+    onPointerDown={e => { startX.current = e.clientX }}
+    onPointerUp={e => { if (startX.current === null) return; const dx = e.clientX - startX.current; startX.current = null; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1) }}>
+    <div className="rl-nv-slider-stage" style={{ aspectRatio: ratio }}>
+      <div className="rl-nv-slider-track" style={{ transform: `translateX(-${i * 100}%)` }}>
+        {b.items.map((x, j) => <div key={j} className="rl-nv-slide" aria-hidden={j !== i}>
+          <img src={x.src} alt={x.alt} loading={j < 2 ? 'eager' : 'lazy'} decoding="async" data-zoom="" data-cap={plainCaption(x)} draggable={false} />
+        </div>)}
+      </div>
+      {n > 1 && <>
+        <button type="button" className="rl-nv-slider-nav prev" onClick={() => go(-1)} aria-label="Ảnh trước">‹</button>
+        <button type="button" className="rl-nv-slider-nav next" onClick={() => go(1)} aria-label="Ảnh sau">›</button>
+      </>}
+    </div>
+    <div className="rl-nv-slider-bar">
+      {secs > 0 && allowed && <button type="button" className="rl-nv-slider-play" onClick={() => setPaused(p => !p)} aria-label={paused ? 'Chạy tiếp' : 'Tạm dừng'}>{paused ? '▶' : '❚❚'}</button>}
+      <span className="rl-nv-slider-dots">{b.items.map((_, j) => <button key={j} type="button" className={j === i ? 'on' : ''} onClick={() => setI(j)} aria-label={`Ảnh ${j + 1}`} />)}</span>
+      <span className="rl-nv-slider-count">{i + 1}/{n}</span>
+    </div>
+    <div className="rl-nv-slider-cap" aria-live={playing ? 'off' : 'polite'}><Caption b={cur} k={`${k}-c`} /></div>
+    {b.caption && <figcaption className="rl-nv-group-cap">{inline(b.caption, k)}</figcaption>}
+  </figure>
+}
+
+// ---------- Phóng to ảnh: bấm ảnh trong bài, chuyển qua lại bằng mũi tên hoặc vuốt, Esc để đóng ----------
+function Lightbox({ list, start, onClose }) {
+  const [i, setI] = useState(start)
+  const n = list.length, startX = useRef(null), closeBtn = useRef(null)
+  useEffect(() => {
+    const prev = document.activeElement
+    closeBtn.current?.focus()
+    const onKey = e => {
+      if (e.key === 'Escape') onClose()
+      else if (e.key === 'ArrowLeft') setI(x => (x - 1 + n) % n)
+      else if (e.key === 'ArrowRight') setI(x => (x + 1) % n)
+    }
+    window.addEventListener('keydown', onKey)
+    const ov = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ov; prev?.focus?.() }
+  }, [n, onClose])
+  const x = list[i]
+  return <div className="rl-lightbox" role="dialog" aria-modal="true" aria-label="Xem ảnh"
+    onClick={e => { if (e.target === e.currentTarget) onClose() }}
+    onPointerDown={e => { startX.current = e.clientX }}
+    onPointerUp={e => { if (startX.current === null) return; const dx = e.clientX - startX.current; startX.current = null; if (Math.abs(dx) > 50) setI(v => (v + (dx < 0 ? 1 : -1) + n) % n) }}>
+    <button ref={closeBtn} type="button" className="rl-lightbox-close" onClick={onClose} aria-label="Đóng">×</button>
+    {n > 1 && <button type="button" className="rl-lightbox-nav prev" onClick={() => setI(v => (v - 1 + n) % n)} aria-label="Ảnh trước">‹</button>}
+    <figure onClick={e => { if (e.target.tagName !== 'IMG') onClose() }}>
+      <img src={x.src} alt={x.alt} />
+      <figcaption>{x.cap}{n > 1 && <span className="rl-lightbox-count">{i + 1}/{n}</span>}</figcaption>
+    </figure>
+    {n > 1 && <button type="button" className="rl-lightbox-nav next" onClick={() => setI(v => (v + 1) % n)} aria-label="Ảnh sau">›</button>}
+  </div>
 }

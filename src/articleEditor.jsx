@@ -6,6 +6,10 @@ import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { ArticleView } from './articles.jsx'
 import { narrativeSections } from './narrative.jsx'
 import { prepareImage, blobToBase64, slugify } from './articleImport.js'
+import { ImageDialog, GroupDialog, ImagePanel, CheckPanel } from './articleEditorTools.jsx'
+import { checkArticle, countIssues } from './articleChecks.js'
+import { scanImages, newGroupText } from './mdImages.js'
+import { CALLOUTS } from './narrative.jsx'
 import './articles.css'
 
 const FN = `${SUPABASE_URL}/functions/v1/lib-articles`
@@ -50,7 +54,6 @@ export default function ArticleEditor({ session }) {
 
   return <section className="panel art-editor-panel">
     <div className="ed-top">
-      <h2>Soạn bài viết</h2>
       <label className="ed-open"><span>Mở bài để sửa</span>
         <select value={slugOpen} onChange={e => open(e.target.value)}>
           <option value="">— Bài mới —</option>
@@ -60,12 +63,12 @@ export default function ArticleEditor({ session }) {
       <a className="button subtle" href="#bai-viet">Danh sách và nhập thư mục</a>
     </div>
     {lists.error && <div className="error">Không tải được danh sách bài ({lists.error}).</div>}
-    <Editor key={slugOpen || 'new'} slug={slugOpen} headers={headers} call={call} categories={lists.categories} existing={lists.articles.map(x => x.slug)}
+    <Editor key={slugOpen || 'new'} slug={slugOpen} headers={headers} call={call} categories={lists.categories} existing={lists.articles.map(x => x.slug)} allSlugs={lists.articles.filter(x => x.status === 'published').map(x => x.slug)}
       onSaved={(a, created) => { loadLists(); if (created) open(a.slug) }} />
   </section>
 }
 
-function Editor({ slug, headers, call, categories, existing, onSaved }) {
+function Editor({ slug, headers, call, categories, existing, allSlugs, onSaved }) {
   const [a, setA] = useState(slug ? null : { ...EMPTY })
   const [server, setServer] = useState(null) // bài như đang lưu trên máy chủ
   const [revisions, setRevisions] = useState([])
@@ -76,6 +79,11 @@ function Editor({ slug, headers, call, categories, existing, onSaved }) {
   const [slugTouched, setSlugTouched] = useState(Boolean(slug))
   const bodyRef = useRef(null)
   const say = (tone, text) => setMsg({ tone, text })
+  const [panel, setPanel] = useState(false) // danh sách "Ảnh trong bài"
+  const [imgEdit, setImgEdit] = useState(null) // chỉ số ảnh đang sửa
+  const [groupEdit, setGroupEdit] = useState(null)
+  const [checkOpen, setCheckOpen] = useState(null) // null | 'view' | 'publish'
+  const [sizeWarn, setSizeWarn] = useState([])
 
   // Mở bài có sẵn.
   useEffect(() => {
@@ -119,7 +127,8 @@ function Editor({ slug, headers, call, categories, existing, onSaved }) {
   })
 
   // Lưu: giữ nguyên ảnh và nguồn đã có của bài (máy chủ ghi đè các trường gửi lên).
-  const save = async ({ publish = false } = {}) => {
+  const save = async ({ publish = false, checked = false } = {}) => {
+    if (publish && !checked && a.status !== 'published' && countIssues(checkArticle(a, { slugs: allSlugs })) > 0) { setCheckOpen('publish'); return }
     if (!a.title.trim()) { say('error', 'Cần tiêu đề.'); return }
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(a.slug)) { say('error', 'Đường dẫn chỉ gồm chữ thường không dấu, số và dấu gạch ngang.'); return }
     if (!a.body_md.trim()) { say('error', 'Bài chưa có nội dung.'); return }
@@ -171,16 +180,57 @@ function Editor({ slug, headers, call, categories, existing, onSaved }) {
     const start = v.lastIndexOf('\n', s - 1) + 1
     set({ body_md: v.slice(0, start) + prefix + v.slice(start) })
   }
-  const pickImage = async (files, asCover = false) => {
-    const f = [...(files || [])].find(x => /^image\//.test(x.type))
-    if (!f) return
-    setBusy('image')
-    const url = await uploadImage(f)
+  const altOf = f => f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').replace(/^\d+\s+/, '').trim()
+  // Một ảnh: chèn ảnh + dòng chú thích. Nhiều ảnh cùng lúc: chèn thành gallery (hoặc slider nếu chọn nút Slider).
+  const pickImage = async (files, asCover = false, kind = '') => {
+    const imgs = [...(files || [])].filter(x => /^image\//.test(x.type))
+    if (!imgs.length) return
+    if (asCover) {
+      setBusy('image'); const url = await uploadImage(imgs[0]); setBusy('')
+      if (url) set({ cover_image: url })
+      return
+    }
+    const done = []
+    for (let k = 0; k < imgs.length; k++) {
+      setBusy(imgs.length > 1 ? `image ${k + 1}/${imgs.length}` : 'image')
+      const url = await uploadImage(imgs[k])
+      if (url) done.push({ url, alt: altOf(imgs[k]) })
+    }
     setBusy('')
-    if (!url) return
-    if (asCover) set({ cover_image: url })
-    else insert(`\n![${f.name.replace(/\.[a-z0-9]+$/i, '')}](${url})\n*`, '*\n', 'Chú thích ảnh')
+    if (!done.length) return
+    if (done.length === 1 && !kind) insert(`\n![${done[0].alt}](${done[0].url})\n*`, '*\n', 'Chú thích ảnh')
+    else insert(newGroupText(kind || 'gallery', done), '', '')
+    if (done.length > 1 || kind) say('ok', `Đã chèn ${done.length} ảnh thành ${kind === 'slider' ? 'slider' : 'gallery'}. Mở "Ảnh trong bài" để thêm chú thích và đổi cài đặt.`)
   }
+  const setMd = body_md => set({ body_md })
+  const block = (open, placeholder) => insert(`\n${open}\n`, '\n:::\n', placeholder)
+  const footnote = () => {
+    const nums = [...a.body_md.matchAll(/\[\^(\d+)\]/g)].map(m => +m[1])
+    const n = (nums.length ? Math.max(...nums) : 0) + 1
+    const el = bodyRef.current, v = a.body_md, pos = el ? el.selectionEnd : v.length
+    set({ body_md: `${v.slice(0, pos)}[^${n}]${v.slice(pos).replace(/\s*$/, '')}\n\n[^${n}]: Nguồn: ` + '\n' })
+    say('ok', `Đã thêm chú thích [^${n}]. Gõ nội dung nguồn ở dòng "[^${n}]: …" cuối bài.`)
+  }
+  // Bấm ảnh trong khung xem trước: tìm đúng ảnh trong Markdown theo địa chỉ ảnh và thứ tự xuất hiện.
+  const onPreviewImage = (src, nth) => {
+    const units = scanImages(a.body_md).units.filter(u => u.src === src)
+    const firstLine = a.body_md.trimStart().split('\n')[0]
+    const skip = a.cover_image && src === a.cover_image && firstLine.includes(a.cover_image) ? 1 : 0
+    const u = units[nth + skip] || units[nth]
+    if (u) setImgEdit(u.index)
+  }
+  const checks = useMemo(() => a ? checkArticle(a, { slugs: allSlugs }) : [], [a, allSlugs])
+  useEffect(() => {
+    if (!checkOpen || !a) return
+    let on = true
+    const srcs = [...new Set(scanImages(a.body_md).units.map(u => u.src))].filter(x => /^https:/.test(x)).slice(0, 40)
+    Promise.all(srcs.map(u => fetch(u, { method: 'HEAD' }).then(r => [u, +r.headers.get('content-length') || 0]).catch(() => [u, 0]))).then(rs => {
+      if (!on) return
+      const big = rs.filter(([, n]) => n > 1_000_000)
+      setSizeWarn(big.length ? [{ level: 'warn', text: `${big.length} ảnh nặng trên 1 MB (lớn nhất ${(Math.max(...big.map(x => x[1])) / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} MB): điện thoại tải chậm. Thay bằng bản nhỏ hơn qua "Ảnh trong bài".` }] : [])
+    })
+    return () => { on = false }
+  }, [checkOpen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!a) return <p className="muted">Đang mở bài…</p>
   const cats = Object.fromEntries(categories.map(c => [c.slug, c]))
@@ -192,6 +242,8 @@ function Editor({ slug, headers, call, categories, existing, onSaved }) {
     <div className="ed-bar">
       <span className={`pill ${st[1]}`}>{st[0]}</span>
       {dirty && <span className="ed-dirty">Có thay đổi chưa lưu</span>}
+      <button type="button" className={`ed-check-btn${countIssues(checks) ? ' has' : ''}`} onClick={() => setCheckOpen('view')} title="Kiểm tra trước khi xuất bản">
+        {countIssues(checks) ? `Kiểm tra · ${countIssues(checks)} lưu ý` : 'Kiểm tra · ổn'}</button>
       <span className="ed-modes" role="group" aria-label="Kiểu xem">
         {[['write', 'Soạn'], ['split', 'Song song'], ['preview', 'Xem trước']].map(([k, l]) => <button key={k} type="button" className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>)}
       </span>
@@ -250,8 +302,20 @@ function Editor({ slug, headers, call, categories, existing, onSaved }) {
           <button type="button" title="Trích dẫn" onClick={() => linePrefix('> ')}>❝</button>
           <button type="button" title="Danh sách" onClick={() => linePrefix('- ')}>• List</button>
           <button type="button" title="Bảng" onClick={() => insert('\n| Chỉ tiêu | 2025 |\n|---|---:|\n| ', ' | |\n', 'Tên')}>Bảng</button>
-          <label className="ed-file" title="Chèn ảnh (hoặc kéo thả / dán ảnh vào ô soạn)">Ảnh<input type="file" accept="image/*" onChange={e => pickImage(e.target.files)} /></label>
-          <span className="muted ed-count">{preview.words.toLocaleString('vi-VN')} chữ · ~{preview.reading_minutes} phút đọc</span>
+          <span className="ed-sep" />
+          <label className="ed-file" title="Chèn ảnh; chọn nhiều ảnh thì thành gallery (hoặc kéo thả / dán ảnh vào ô soạn)">Ảnh<input type="file" accept="image/*" multiple onChange={e => { pickImage(e.target.files); e.target.value = '' }} /></label>
+          <label className="ed-file" title="Chọn nhiều ảnh, chèn thành lưới ảnh">Gallery<input type="file" accept="image/*" multiple onChange={e => { pickImage(e.target.files, false, 'gallery'); e.target.value = '' }} /></label>
+          <label className="ed-file" title="Chọn nhiều ảnh, chèn thành băng ảnh vuốt được">Slider<input type="file" accept="image/*" multiple onChange={e => { pickImage(e.target.files, false, 'slider'); e.target.value = '' }} /></label>
+          <button type="button" className={panel ? 'on' : ''} title="Danh sách ảnh: sửa chú thích, gom gallery / slider" onClick={() => setPanel(p => !p)}>Ảnh trong bài ({scanImages(a.body_md).units.length})</button>
+          <span className="ed-sep" />
+          <select className="ed-callout" value="" aria-label="Chèn hộp ghi chú" onChange={e => { if (e.target.value) block(`:::ghi-chu ${e.target.value}`, 'Nội dung ghi chú'); e.target.value = '' }}>
+            <option value="">Hộp ghi chú…</option>
+            {Object.entries(CALLOUTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+          <button type="button" title="Trích dẫn nổi bật chữ to giữa bài" onClick={() => block(':::noi-bat', 'Câu trích dẫn nổi bật\n\n— Tên người nói')}>Nổi bật</button>
+          <button type="button" title="Mục thu gọn, người đọc bấm để mở" onClick={() => block(':::thu-gon Tiêu đề mục thu gọn', 'Nội dung chi tiết')}>Thu gọn</button>
+          <button type="button" title="Chú thích nguồn đánh số [1], gom ở cuối bài" onClick={footnote}>Nguồn [1]</button>
+          <span className="muted ed-count">{busy.startsWith('image') ? `Đang tải ảnh ${busy.slice(6)}…` : `${preview.words.toLocaleString('vi-VN')} chữ · ~${preview.reading_minutes} phút đọc`}</span>
         </div>
         <textarea ref={bodyRef} className="ed-body" value={a.body_md} onChange={e => set({ body_md: e.target.value })} spellCheck={false}
           placeholder={'Viết bằng Markdown. Ví dụ:\n\nĐoạn mở đầu…\n\n## Tiêu đề mục\n\nNội dung, **in đậm**, *in nghiêng*.\n\nKéo thả hoặc dán ảnh vào đây để chèn.'}
@@ -262,9 +326,15 @@ function Editor({ slug, headers, call, categories, existing, onSaved }) {
         </details>}
       </div>
       <div className="ed-preview" aria-label="Xem trước như người đọc">
-        <div className="ed-preview-flag">Xem trước như người đọc</div>
-        <div className="rl ar"><ArticleView a={preview} cats={cats} sections={sections} preview /></div>
+        <div className="ed-preview-flag">Xem trước như người đọc · bấm vào ảnh để sửa</div>
+        <div className="rl ar"><ArticleView a={preview} cats={cats} sections={sections} preview onImage={onPreviewImage} /></div>
       </div>
     </div>
+    {panel && <ImagePanel md={a.body_md} setMd={setMd} title={a.title} onClose={() => setPanel(false)} onEdit={setImgEdit} onEditGroup={setGroupEdit} />}
+    {imgEdit !== null && <ImageDialog key={imgEdit} md={a.body_md} index={imgEdit} setMd={setMd} title={a.title} onClose={() => setImgEdit(null)} onReplace={uploadImage} />}
+    {groupEdit !== null && <GroupDialog key={`g${groupEdit}`} md={a.body_md} g={groupEdit} setMd={setMd} onClose={() => setGroupEdit(null)} />}
+    {checkOpen && <CheckPanel items={checks} sizes={sizeWarn} onClose={() => setCheckOpen(null)}
+      onFix={x => { setA(prev => x.fix(prev)); say('ok', 'Đã sửa trong ô soạn. Bấm Lưu để ghi lại.') }}
+      onPublishAnyway={checkOpen === 'publish' ? () => { setCheckOpen(null); save({ publish: true, checked: true }) } : null} />}
   </div>
 }
