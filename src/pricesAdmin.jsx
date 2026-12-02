@@ -5,7 +5,45 @@ import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 const FN = `${SUPABASE_URL}/functions/v1/market-prices`
 const when = v => v ? new Date(v).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '—'
 const STATUS = { succeeded: ['Thành công', 'ok'], partial: ['Thiếu một phần', 'warn'], failed: ['Lỗi', 'bad'], running: ['Đang chạy', ''] }
-const SRC = { vndirect_public: 'VNDirect', vietcap_public: 'Vietcap', dnse_public: 'DNSE' }
+const SRC = { vndirect_public: 'VNDirect', vietcap_public: 'Vietcap', dnse_public: 'DNSE', cafef_public: 'CafeF' }
+const ty = v => v == null ? '—' : (v / 1e9).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const vol = v => v == null ? '—' : Math.round(v).toLocaleString('vi-VN')
+
+// Tự doanh theo mã (chỉ admin): số VNDirect, cột cuối cho biết CafeF có trả đúng cùng số không.
+function ProprietaryTable({ headers, tickers }) {
+  const [t, setT] = useState(tickers[0] || '')
+  const [st, setSt] = useState({ loading: false, error: '', rows: [] })
+  useEffect(() => { if (!t && tickers[0]) setT(tickers[0]) }, [tickers]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!t) return
+    let on = true
+    setSt(s => ({ ...s, loading: true, error: '' }))
+    fetch(`${FN}?action=flows&ticker=${encodeURIComponent(t)}`, { headers }).then(r => r.json().then(d => ({ ok: r.ok, d })))
+      .then(({ ok, d }) => { if (!on) return; if (!ok || !d.success) throw new Error(d.error || 'HTTP'); setSt({ loading: false, error: '', rows: d.flows.filter(f => f.investor === 'proprietary') }) })
+      .catch(e => on && setSt({ loading: false, error: e.message, rows: [] }))
+    return () => { on = false }
+  }, [t]) // eslint-disable-line react-hooks/exhaustive-deps
+  const main = st.rows.filter(r => r.provider_key === 'vndirect_public').slice(0, 30)
+  const sum = main.slice(0, 20).reduce((a, r) => a + (r.net_value || 0), 0)
+  return <>
+    <h3>Tự doanh theo mã</h3>
+    <p className="muted">Giao dịch của bộ phận tự doanh các công ty chứng khoán, theo ngày. Nguồn VNDirect, đối chiếu giá trị mua, bán với CafeF (đều là API công khai không chính thức). Chỉ hiện trong admin.</p>
+    <div className="filter-bar">
+      <select value={t} onChange={e => setT(e.target.value)} aria-label="Chọn mã">{tickers.map(x => <option key={x} value={x}>{x}</option>)}</select>
+      {!!main.length && <span className="muted">Ròng 20 phiên gần nhất: <b className={sum >= 0 ? 'good' : ''}>{sum >= 0 ? '+' : ''}{ty(sum)} tỷ đồng</b></span>}
+    </div>
+    {st.error && <div className="error">Lỗi: {st.error}</div>}
+    {st.loading ? <p className="muted">Đang tải…</p> : !main.length ? <p className="muted">Chưa có số liệu tự doanh cho mã này.</p> :
+      <div className="table-wrap"><table className="readers-table">
+        <thead><tr><th>Phiên</th><th className="num">Mua (tỷ)</th><th className="num">Bán (tỷ)</th><th className="num">Ròng (tỷ)</th><th className="num">KL ròng (cp)</th><th>CafeF</th></tr></thead>
+        <tbody>{main.map(r => <tr key={r.trade_date}>
+          <td>{r.trade_date}</td><td className="num">{ty(r.buy_value)}</td><td className="num">{ty(r.sell_value)}</td>
+          <td className="num">{(r.net_value || 0) > 0 ? '+' : ''}{ty(r.net_value)}</td><td className="num">{vol(r.net_volume)}</td>
+          <td>{r.extra?.matched === true ? <span className="pill ok" title={r.extra?.volume_matched === false ? 'Giá trị khớp; khối lượng CafeF khác' : 'Giá trị và khối lượng đều khớp'}>Khớp{r.extra?.volume_matched === false ? ' giá trị' : ''}</span> : r.extra?.matched === false ? <span className="pill">Lệch</span> : <span className="pill">Chưa đối chiếu</span>}</td>
+        </tr>)}</tbody>
+      </table></div>}
+  </>
+}
 
 export default function PricesAdminPanel({ session }) {
   const [state, setState] = useState({ loading: true, error: '', runs: [], checks: [], providers: [], cron_key_set: false })
@@ -34,18 +72,20 @@ export default function PricesAdminPanel({ session }) {
     setBusy('')
   }
   const cross = state.checks.filter(c => c.check_type === 'cross_source_close')
-  const other = state.checks.filter(c => c.check_type !== 'cross_source_close')
+  const idx = state.checks.filter(c => c.check_type === 'index_cross_source_close')
+  const other = state.checks.filter(c => !['cross_source_close', 'index_cross_source_close', 'proprietary_cross_source'].includes(c.check_type))
+  const tickers = state.runs.find(r => r.metadata?.tickers?.length)?.metadata.tickers || []
   return <section className="panel">
     <h2>Giá thị trường</h2>
-    <p className="muted">Giá đóng cửa hằng ngày lấy từ API công khai <b>không chính thức</b>: VNDirect là nguồn chính, Vietcap để đối chiếu và dự phòng, DNSE dự phòng cuối.
+    <p className="muted">Giá đóng cửa và chỉ số VN-Index, VN30 hằng ngày lấy từ API công khai <b>không chính thức</b>: VNDirect là nguồn chính, Vietcap để đối chiếu và dự phòng, DNSE dự phòng cuối. Tự doanh lấy từ VNDirect, đối chiếu CafeF.
       Tự chạy lúc 18:00 thứ Hai đến thứ Sáu. Giá chỉ hiện thêm bên cạnh bài, không thay đổi số liệu trong bài.</p>
     {state.error && <div className="error">Lỗi: {state.error}{/404|not.?found|Failed to fetch/i.test(state.error) ? ' (hàm market-prices chưa deploy?)' : ''}</div>}
     <div className="filter-bar">
       <button className="button primary" disabled={!!busy} onClick={() => run(10)}>{busy === '10' ? 'Đang lấy giá…' : 'Cập nhật giá ngay'}</button>
       <button className="button subtle" disabled={!!busy} onClick={() => run(260)} title="Lấy khoảng một năm giao dịch, dùng khi mới bật hoặc thêm mã mới">{busy === '260' ? 'Đang tải…' : 'Tải lại 1 năm'}</button>
-      <span className="muted">{state.cron_key_set ? 'Lịch tự động: đã có khóa' : 'Lịch tự động: chưa đặt MARKET_PRICES_CRON_KEY'}</span>
+      <span className="muted">Lịch tự động: 18:00 thứ Hai đến thứ Sáu (chạy trong Supabase)</span>
     </div>
-    {last && <p className="muted">Vừa chạy: {STATUS[last.status]?.[0] || last.status} · {last.records} dòng giá · {last.tickers} mã{last.missing?.length ? ` · thiếu ${last.missing.join(', ')}` : ''}</p>}
+    {last && <p className="muted">Vừa chạy: {STATUS[last.status]?.[0] || last.status} · {last.records} dòng giá · {last.tickers} mã{last.proprietary ? ` · tự doanh ${last.proprietary.matched}/${last.proprietary.compared} phiên khớp CafeF` : ''}{last.missing?.length ? ` · thiếu ${last.missing.join(', ')}` : ''}</p>}
     {state.loading ? <p className="muted">Đang tải…</p> : <>
       {!!cross.length && <><h3>Lần chạy gần nhất: đối chiếu giá đóng cửa</h3>
         <div className="table-wrap"><table className="readers-table">
@@ -58,7 +98,9 @@ export default function PricesAdminPanel({ session }) {
             <td>{c.passed ? <span className="pill ok">Khớp</span> : <span className="pill">{c.details?.reference == null ? 'Chưa đối chiếu' : 'Lệch'}</span>}</td>
           </tr>)}</tbody>
         </table></div></>}
+      {!!idx.length && <p className="muted">Chỉ số phiên {idx[0].trade_date}: {idx.map(c => `${c.ticker} ${c.details?.close?.toLocaleString('vi-VN') ?? '—'} (${c.passed ? 'khớp Vietcap' : c.details?.reference == null ? 'chưa đối chiếu' : `Vietcap ${c.details.reference.toLocaleString('vi-VN')}`})`).join(' · ')}. Trang chủ chỉ hiện chỉ số đã khớp.</p>}
       {!!other.length && <ul className="muted">{other.map((c, i) => <li key={i}>{c.ticker} · {c.check_type === 'corporate_action_adjustment' ? `có sự kiện quyền sau ${c.trade_date}` : c.check_type === 'source_available' ? 'không lấy được từ nguồn nào' : c.check_type}</li>)}</ul>}
+      {!!tickers.length && <ProprietaryTable headers={headers} tickers={tickers} />}
       <h3>Các lần chạy</h3>
       {!state.runs.length ? <p className="muted">Chưa chạy lần nào.</p> : <div className="table-wrap"><table className="readers-table">
         <thead><tr><th>Bắt đầu</th><th>Kích hoạt</th><th>Kết quả</th><th className="num">Dòng giá</th><th>Ghi chú</th></tr></thead>

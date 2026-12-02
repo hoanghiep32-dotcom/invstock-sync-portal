@@ -709,6 +709,29 @@ function Sparkline({ series, maxBuy, w = 96, h = 26 }) {
   </svg>
 }
 
+// VN-Index, VN30 cuối ngày: chỉ hiện phiên có điểm đóng cửa khớp giữa VNDirect và Vietcap. Không có dữ liệu thì ẩn hẳn.
+const INDICES_API = `${SUPABASE_URL}/functions/v1/market-prices?action=indices&days=92`
+const INDEX_NAME = { VNINDEX: 'VN-Index', VN30: 'VN30' }
+let indicesPromise = null
+const loadIndices = () => (indicesPromise ??= fetch(INDICES_API, { headers: { apikey: SUPABASE_KEY } })
+  .then(r => r.ok ? r.json() : null).then(d => d?.success ? d.indices : null).catch(() => null))
+const points = v => isNum(v) ? v.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'
+
+function IndexStrip() {
+  const [list, setList] = useState(null)
+  useEffect(() => { let on = true; loadIndices().then(x => { if (on) setList(x) }); return () => { on = false } }, [])
+  if (!list?.length) return null
+  const day = list[0].trade_date
+  return <div className="rl-idx" aria-label="Chỉ số thị trường cuối phiên" title={`Điểm đóng cửa phiên ${dateText(day)}, nguồn VNDirect, đã đối chiếu Vietcap (API công khai không chính thức). Đường mini: 3 tháng.`}>
+    {list.map(x => <span className="rl-idx-i" key={x.code}>
+      <span className="rl-idx-n">{INDEX_NAME[x.code] || x.code}</span><b>{points(x.close)}</b>
+      {isNum(x.change) && <em className={x.change > 0 ? 'up' : x.change < 0 ? 'down' : ''}>{x.change > 0 ? '+' : ''}{(x.change * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</em>}
+      <Sparkline series={x.series} w={44} h={16} />
+    </span>)}
+    <small>{shortDate(day)}</small>
+  </div>
+}
+
 const ageDays = date => (Date.now() - new Date(`${date}T15:00:00+07:00`).getTime()) / 86400000
 const liveMos = (fv, px) => isNum(fv) && fv > 0 && isNum(px) ? (fv - px) / fv : null
 const signedPct = v => isNum(v) ? `${v > 0 ? '+' : ''}${pct(v)}` : ''
@@ -1087,7 +1110,10 @@ function Landing() {
     <TopBar />
     <main className="rl-main">
       <h1 className="rl-sr-only">InvStock Tracker</h1>
-      {!loading && !error && <NewsTicker feed={feed} byTicker={new Map(all.map(r => [r.ticker, r]))} />}
+      <div className="rl-topline">
+        <IndexStrip />
+        {!loading && !error && <NewsTicker feed={feed} byTicker={new Map(all.map(r => [r.ticker, r]))} />}
+      </div>
 
       <section className="rl-shelf" aria-labelledby="shelf-research">
         <div className="rl-shelf-head">
