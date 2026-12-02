@@ -235,7 +235,8 @@ Deno.serve(async (req) => {
       if (!visibility) return json({ error: "visibility_required" }, 400);
       const { data: prev } = await db.from("lib_narratives").select("narrative_id,version,status").eq("target_type", t!.type).eq("target_id", t!.id)
         .order("version", { ascending: false });
-      const parent = (prev ?? []).find((x: any) => x.status === "published") ?? (prev ?? [])[0];
+      // Bản cha chỉ là bản đã từng xuất bản: bản nháp có thể bị xóa hẳn sau khi lưu bản sửa, nên không làm cha (tránh khóa ngoại chặn xóa).
+      const parent = (prev ?? []).find((x: any) => x.status === "published") ?? (prev ?? []).find((x: any) => x.status !== "draft");
       const row = {
         target_type: t!.type, target_id: t!.id, target_sha256: t!.sha256,
         record_id: t!.type === "record" ? t!.id : null, note_version_id: t!.type === "note_version" ? t!.id : null,
