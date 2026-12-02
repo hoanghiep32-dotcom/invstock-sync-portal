@@ -90,7 +90,9 @@ ${sections.length ? `<p>Các phần: ${esc(sections.join(', '))}.</p>` : ''}<p><
       const a = r?.article
       if (!a) return { ...base, title: `Bài viết · ${SITE}`, robots: 'noindex, follow' } // có thể là bài chỉ dành cho thành viên: vẫn trả 200 để ứng dụng mở
       const text = String(a.body_md || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#*_>|`]/g, '')
-      return { ...base, type: 'article', title: `${clip(a.title, 90)} · ${SITE}`, desc: clip(a.excerpt || text), image: a.cover_image,
+      // Tab "Chia sẻ và Google" trong trình soạn: tiêu đề, mô tả, ảnh chia sẻ riêng; noindex = không cho Google đưa vào kết quả.
+      return { ...base, type: 'article', title: a.seo_title ? clip(a.seo_title, 110) : `${clip(a.title, 90)} · ${SITE}`, desc: clip(a.seo_description || a.excerpt || text),
+        image: a.share_image || a.cover_image, robots: a.noindex ? 'noindex, follow' : base.robots,
         body: `<article><p><a href="/bai-viet">Bài viết</a></p><h1>${esc(a.title)}</h1><p>${esc(dateVi(a.written_at))}</p><p>${esc(clip(text, 900))}</p></article>`,
         ld: { '@type': 'Article', headline: clip(a.title, 110), datePublished: a.written_at || a.published_at, dateModified: a.updated_at, image: a.cover_image || undefined, inLanguage: 'vi',
           author: a.author ? { '@type': 'Person', name: a.author } : undefined } }

@@ -146,7 +146,7 @@ export function ImagePanel({ md, setMd, onEdit, onEditGroup, onClose, title }) {
 }
 
 // ---------- D1. Bảng kiểm tra trước khi xuất bản ----------
-export function CheckPanel({ items, onFix, onClose, onPublishAnyway, sizes }) {
+export function CheckPanel({ items, onFix, onClose, onPublishAnyway, sizes, anywayLabel = 'Vẫn lưu và xuất bản' }) {
   const icon = { bad: '✕', warn: '!', info: 'i' }
   const all = [...items, ...(sizes || [])]
   return <Modal title="Kiểm tra trước khi xuất bản" onClose={onClose} wide>
@@ -156,7 +156,7 @@ export function CheckPanel({ items, onFix, onClose, onPublishAnyway, sizes }) {
     <p className="muted">Chỉ là nhắc: không mục nào chặn việc lưu hay xuất bản. Sửa tự động chỉ đổi nội dung trong ô soạn; bấm Lưu để ghi lại (có lịch sử).</p>
     <div className="edt-actions"><span />
       <button type="button" className="button secondary" onClick={onClose}>Đóng</button>
-      {onPublishAnyway && <button type="button" className="button primary" onClick={onPublishAnyway}>Vẫn lưu và xuất bản</button>}
+      {onPublishAnyway && <button type="button" className="button primary" onClick={onPublishAnyway}>{anywayLabel}</button>}
     </div>
   </Modal>
 }

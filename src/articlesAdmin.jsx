@@ -434,7 +434,9 @@ function Published({ server, call, reload, say, headers, onPreview }) {
           <small className="mono">/bai-viet/{a.slug}{a.kind === 'page' ? ' · trang' : ''}{a.visibility === 'members' ? ' · thành viên' : ''}</small></td>
         <td>{when(a.written_at)}</td>
         <td>{(a.categories || []).map(c => <span key={c} className="pill">{cats[c]?.name || c}</span>)}</td>
-        <td><span className={`pill ${STATUS[a.status]?.[1] || ''}`}>{STATUS[a.status]?.[0] || a.status}</span>{a.published_at && <small>{when(a.published_at)}</small>}</td>
+        <td><span className={`pill ${STATUS[a.status]?.[1] || ''}`}>{STATUS[a.status]?.[0] || a.status}</span>{a.published_at && <small>{when(a.published_at)}</small>}
+          {a.scheduled_at && a.status !== 'published' && <span className="pill info" title="Tự xuất bản vào giờ này">⏰ Hẹn {new Date(a.scheduled_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>}
+          {a.noindex && <span className="pill" title="Không hiện trên Google">ẩn Google</span>}</td>
         <td className="art-actions">
           <a className="button secondary" href={`#viet-bai/${a.slug}`}>Sửa</a>
           <button className="button subtle" type="button" onClick={() => open(a)}>Xem</button>

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Term, useGlossary } from './glossary.jsx'
+import { Chart } from './narrativeChart.jsx'
 
 // Trình hiển thị Research Narrative: Markdown an toàn (không dùng HTML thô), viết riêng cho văn xuôi dài.
 // Khác Markdown của chuyên đề: không tách đoạn thành gạch đầu dòng, tiêu đề có id cho mục lục,
@@ -11,6 +12,10 @@ export function slugify(text) {
 }
 
 const isAppendix = t => /^phụ lục/i.test(t.trim())
+
+// Chữ thuần của một dòng Markdown (mục lục, tiêu đề tab): bỏ **, __, `, *nghiêng*, link [chữ](url), [[thuật ngữ|nhãn]].
+export const plainText = t => String(t || '').replace(/\[\^[^\]]+\]/g, '').replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, a, b) => b || a).replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/\*\*|__|`/g, '').replace(/(^|[\s(])[*_]([^*_\s][^*_]*?)[*_](?=$|[\s).,:;!?])/g, '$1$2').replace(/\s{2,}/g, ' ').trim()
 
 // Tiêu đề cấp 1 và 2 làm mục lục (cấp 1 trong thân bài thường là "Luận điểm").
 export function narrativeSections(text) {
@@ -24,7 +29,7 @@ export function narrativeSections(text) {
     const t = h[2].trim(), base = slugify(t)
     seen[base] = (seen[base] || 0) + 1
     const id = seen[base] > 1 ? `${base}-${seen[base]}` : base
-    if (h[1].length <= 2) out.push({ id, title: t.replace(/^Luận điểm\s+(\d+)\s*[—–-]\s*/i, 'Luận điểm $1: '), level: h[1].length })
+    if (h[1].length <= 2) out.push({ id, title: plainText(t).replace(/^Luận điểm\s+(\d+)\s*[—–-]\s*/i, 'Luận điểm $1: '), level: h[1].length })
   }
   return out
 }
@@ -184,6 +189,24 @@ function parseBlocks(text) {
         if (isCaption(lines[k] || '')) { caption = lines[k].trim().slice(1, -1); i = k + 1 }
         blocks.push({ t: kind, items, opts, caption }); continue
       }
+      if (kind === 'dong-thoi-gian') {
+        // Mỗi mục: "- 1945: Sự kiện" (hoặc "- **1949–1950** Sự kiện"); dòng không có mốc thì nối vào mục trước.
+        const items = []
+        for (const l of inner) {
+          const m = /^\s*[-*+]\s+(?:\*\*)?([^*\n]{1,24}?)(?:\*\*)?(?::\s|\s[–—|]\s)\s*(.+)$/.exec(l) || /^\s*[-*+]\s+\*\*([^*]{1,24})\*\*\s+(.+)$/.exec(l)
+          if (m) items.push({ when: m[1].trim(), text: m[2].trim() })
+          else if (l.trim() && items.length) items[items.length - 1].text += ' ' + l.trim().replace(/^[-*+]\s+/, '')
+        }
+        blocks.push({ t: 'timeline', title: words.join(' ') || opts['tieu-de'] || '', items }); continue
+      }
+      if (kind === 'bieu-do') {
+        const table = parseBlocks(inner.join('\n')).find(b => b.t === 'table')
+        let k = i
+        while (k < lines.length && !lines[k].trim()) k++
+        let caption
+        if (isCaption(lines[k] || '')) { caption = lines[k].trim().slice(1, -1); i = k + 1 }
+        blocks.push({ t: 'chart', type: words[0] || 'cot', opts, table: table || { head: [], rows: [] }, caption }); continue
+      }
       if (kind === 'noi-bat') {
         const paras = inner.join('\n').split(/\n\s*\n/).map(p => p.replace(/\n/g, ' ').trim()).filter(Boolean)
         const by = paras.length > 1 && /^(—|–|--)\s*/.test(paras[paras.length - 1]) ? paras.pop().replace(/^(—|–|--)\s*/, '') : ''
@@ -277,6 +300,11 @@ function renderBlock(b, key, ids) {
     </table></div>
     {b.caption && <figcaption>{inline(b.caption, key)}</figcaption>}
   </figure>
+  if (b.t === 'timeline') return <figure key={key} className="rl-nv-figure rl-nv-timeline">
+    {b.title && <div className="rl-nv-timeline-title">{inline(b.title, key)}</div>}
+    <ol>{b.items.map((x, j) => <li key={j}><span className="rl-nv-tl-when">{x.when}</span><p>{inline(x.text, `${key}-${j}`)}</p></li>)}</ol>
+  </figure>
+  if (b.t === 'chart') return <Chart key={key} type={b.type} table={b.table} opts={b.opts} caption={b.caption} renderInline={t => inline(t, key)} />
   if (b.t === 'quote') return <blockquote key={key}>{b.paras.map((p, k) => <p key={k}>{inline(p, `${key}-${k}`)}</p>)}</blockquote>
   if (b.t === 'list') return renderList(b, key)
   if (b.t === 'note') return <p key={key} className="rl-nv-note">{inline(b.text, key)}</p>
@@ -293,11 +321,9 @@ function renderBlock(b, key, ids) {
   }
   if (b.t === 'gallery') {
     const cols = Math.min(4, Math.max(2, parseInt(b.opts.cot, 10) || 3))
-    return <figure key={key} className={`rl-nv-figure rl-nv-gallery${b.opts.cat ? ' cat' : ''}`} style={{ '--cols': cols }}>
-      <div className="rl-nv-gallery-grid">{b.items.map((x, j) => <figure key={j} className="rl-nv-gallery-item">
-        <img src={x.src} srcSet={srcSetOf(ids.v, x.src)} sizes={`(max-width: 720px) 50vw, ${Math.round(760 / cols)}px`} alt={x.alt} loading="lazy" decoding="async" data-zoom="" data-cap={plainCaption(x)} />
-        <Caption b={x} k={`${key}-${j}`} />
-      </figure>)}</div>
+    // Mặc định kiểu tường gạch (masonry): giữ nguyên tỉ lệ từng ảnh, xếp kín theo cột; "cat" = lưới 4:3 cắt đều.
+    return <figure key={key} className={`rl-nv-figure rl-nv-gallery${b.opts.cat ? ' cat' : ' masonry'}`} style={{ '--cols': cols }}>
+      <div className="rl-nv-gallery-grid">{b.items.map((x, j) => <GalleryItem key={j} x={x} k={`${key}-${j}`} v={ids.v} cols={cols} />)}</div>
       {b.caption && <figcaption className="rl-nv-group-cap">{inline(b.caption, key)}</figcaption>}
     </figure>
   }
@@ -322,6 +348,17 @@ function renderBlock(b, key, ids) {
     <div>{b.children.map((x, j) => renderBlock(x, `${key}-${j}`, ids))}</div>
   </details>
   return <p key={key}>{inline(b.text, key)}</p>
+}
+
+function GalleryItem({ x, k, v, cols }) {
+  const [r, setR] = useState(null)
+  const known = v?.[x.src]?.w && v?.[x.src]?.h ? v[x.src].w / v[x.src].h : null
+  const ratio = Math.min(3, Math.max(0.45, r || known || 1.5))
+  return <figure className="rl-nv-gallery-item" style={{ '--r': ratio.toFixed(3) }}>
+    <img src={x.src} srcSet={srcSetOf(v, x.src)} sizes={`(max-width: 720px) 50vw, ${Math.round(760 / cols * 1.4)}px`} alt={x.alt} loading="lazy" decoding="async" data-zoom="" data-cap={plainCaption(x)}
+      onLoad={e => { const im = e.currentTarget; if (im.naturalWidth && im.naturalHeight) setR(im.naturalWidth / im.naturalHeight) }} />
+    <Caption b={x} k={k} />
+  </figure>
 }
 
 // Phụ lục nguồn (tiêu đề bắt đầu bằng "Phụ lục") được thu gọn: người đọc mở khi cần đối chiếu.

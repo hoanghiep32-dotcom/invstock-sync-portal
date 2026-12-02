@@ -14,6 +14,8 @@ import { MediaLibrary } from './mediaAdmin.jsx'
 import { useAssist, PreviewFrame, syncPreview } from './articleEditorAssist.jsx'
 import { GlossaryProvider, useGlossaryTerms } from './glossary.jsx'
 import { DiffView, lineDiff } from './narrativesAdmin.jsx'
+import { TableDialog, tableAt, looksTabular, parseTsv, fromRows } from './tableEditor.jsx'
+import { SeoPanel, ScheduleDialog, whenVi } from './articleSeo.jsx'
 import './articles.css'
 
 const FN = `${SUPABASE_URL}/functions/v1/lib-articles`
@@ -21,7 +23,7 @@ const DRAFT_KEY = slug => `invstock_article_draft_v1:${slug || 'moi'}`
 const PREFS_KEY = 'invstock_article_editor_prefs_v1'
 const STATUS = { draft: ['Nháp', 'warn'], published: ['Đang xuất bản', 'ok'], unpublished: ['Đã gỡ xuống', 'bad'] }
 const today = () => new Date().toISOString().slice(0, 10)
-const EMPTY = { slug: '', title: '', excerpt: '', body_md: '', cover_image: '', cover_alt: '', cover_focus: '', categories: [], tags: [], tickers: [], author: '', visibility: 'public', written_at: today(), featured: false }
+const EMPTY = { slug: '', title: '', excerpt: '', body_md: '', cover_image: '', cover_alt: '', cover_focus: '', seo_title: '', seo_description: '', share_image: '', noindex: false, categories: [], tags: [], tickers: [], author: '', visibility: 'public', written_at: today(), featured: false }
 const listText = v => (v || []).join(', ')
 const parseList = (t, upper = false) => [...new Set(String(t || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean).map(x => upper ? x.toUpperCase() : x))]
 const store = {
@@ -107,7 +109,10 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
   const [imgEdit, setImgEdit] = useState(null) // chỉ số ảnh đang sửa
   const [groupEdit, setGroupEdit] = useState(null)
   const [checkOpen, setCheckOpen] = useState(null) // null | 'view' | 'publish'
-  const [libOpen, setLibOpen] = useState(false)
+  const [libOpen, setLibOpen] = useState(false) // false | true (chèn vào bài) | 'share' (ảnh chia sẻ)
+  const [tableEdit, setTableEdit] = useState(null) // B5: bảng / biểu đồ đang sửa
+  const [schedOpen, setSchedOpen] = useState(false)
+  const [schedPending, setSchedPending] = useState(null)
   const [revView, setRevView] = useState(null) // { rev, loading }
   const [sizeWarn, setSizeWarn] = useState([])
   const seriesNow = useMemo(() => series.find(s => (s.items || []).some(i => i.slug && i.slug === (slug || a?.slug))) || null, [series, slug, a?.slug])
@@ -126,7 +131,7 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
       if (!on) return
       if (!d.success) { say('error', `Không mở được bài: ${d.error}`); return }
       const { variants: vv, ...x } = d.article
-      const loaded = { ...EMPTY, ...x, excerpt: x.excerpt || '', cover_image: x.cover_image || '', cover_alt: x.cover_alt || '', cover_focus: x.cover_focus || '', author: x.author || '',
+      const loaded = { ...EMPTY, ...x, excerpt: x.excerpt || '', cover_image: x.cover_image || '', cover_alt: x.cover_alt || '', cover_focus: x.cover_focus || '', author: x.author || '', seo_title: x.seo_title || '', seo_description: x.seo_description || '', share_image: x.share_image || '', noindex: Boolean(x.noindex),
         written_at: x.written_at ? x.written_at.slice(0, 10) : '', categories: x.categories || [], tags: x.tags || [], tickers: x.tickers || [] }
       setA(loaded); setServer(loaded); setRevisions(d.revisions || []); setVariants(vv || {})
       const local = store.get(DRAFT_KEY(slug))
@@ -168,13 +173,13 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
   }
 
   // Lưu: giữ nguyên ảnh và nguồn đã có của bài (máy chủ ghi đè các trường gửi lên).
-  const save = async ({ publish = false, checked = false } = {}) => {
-    if (publish && !checked && a.status !== 'published' && countIssues(checkArticle(a, { slugs: allSlugs })) > 0) { setCheckOpen('publish'); return }
+  const save = async ({ publish = false, checked = false, scheduleAt = '' } = {}) => {
+    if ((publish || scheduleAt) && !checked && a.status !== 'published' && countIssues(checkArticle(a, { slugs: allSlugs })) > 0) { setSchedPending(scheduleAt || null); setCheckOpen('publish'); return }
     if (!a.title.trim()) { say('error', 'Cần tiêu đề.'); return }
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(a.slug)) { say('error', 'Đường dẫn chỉ gồm chữ thường không dấu, số và dấu gạch ngang.'); return }
     if (!a.body_md.trim()) { say('error', 'Bài chưa có nội dung.'); return }
     if (!slug && existing.includes(a.slug)) { say('error', `Đã có bài với đường dẫn /bai-viet/${a.slug}. Đổi đường dẫn khác.`); return }
-    setBusy(publish ? 'publish' : 'save'); setMsg(null)
+    setBusy(publish ? 'publish' : scheduleAt ? 'schedule' : 'save'); setMsg(null)
     const article = { ...a, written_at: a.written_at || null, images: server?.images || [], source: server?.source || { editor: 'admin' }, kind: server?.kind || 'post' }
     const r = await call({ action: 'save', article })
     if (!r.ok) { setBusy(''); say('error', `Chưa lưu: ${r.data.error === 'unknown_categories' ? `chuyên mục không tồn tại (${(r.data.details || []).join(', ')})` : r.data.error}`); return }
@@ -184,14 +189,20 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
       if (!p.ok) { setBusy(''); say('error', `Đã lưu nhưng chưa xuất bản: ${p.data.error}`); return }
       saved = p.data.article
     }
+    if (scheduleAt) {
+      const sc = await call({ action: 'schedule', slug: saved.slug, at: scheduleAt })
+      if (!sc.ok) { setBusy(''); say('error', `Đã lưu nhưng chưa hẹn giờ được: ${{ time_in_past: 'giờ hẹn đã qua', already_published: 'bài đã xuất bản' }[sc.data.error] || sc.data.error}`); return }
+      saved = sc.data.article
+      setSchedOpen(false)
+    }
     const seriesNote = await saveSeries(saved.slug)
-    const next = { ...a, status: saved.status, published_at: saved.published_at, first_published_at: saved.first_published_at, updated_at: saved.updated_at, body_sha256: saved.body_sha256 }
+    const next = { ...a, status: saved.status, scheduled_at: saved.scheduled_at ?? null, published_at: saved.published_at, first_published_at: saved.first_published_at, updated_at: saved.updated_at, body_sha256: saved.body_sha256 }
     setA(next); setServer(next); store.del(DRAFT_KEY(slug)); store.del(DRAFT_KEY(''))
     if (r.data.changed) setRevisions(rs => [{ revision_id: `new-${Date.now()}`, title: a.title, body_sha256: saved.body_sha256, saved_at: new Date().toISOString(), fresh: true }, ...rs])
     setBusy('')
-    say('ok', (saved.status === 'published'
+    say('ok', scheduleAt ? `Đã lưu và hẹn giờ: bài tự xuất bản vào ${whenVi(saved.scheduled_at)}.${seriesNote}` : (saved.status === 'published'
       ? (publish && server?.status !== 'published' ? `Đã xuất bản tại /bai-viet/${saved.slug}.` : `Đã lưu. Bài đang xuất bản nên người đọc thấy ngay bản mới${r.data.changed ? ' (có ghi lịch sử)' : ''}.`)
-      : `Đã lưu nháp${r.data.changed ? ' (có ghi lịch sử)' : ''}. Người đọc chưa thấy bài.`) + seriesNote)
+      : `Đã lưu nháp${r.data.changed ? ' (có ghi lịch sử)' : ''}. ${saved.scheduled_at ? `Bài sẽ tự xuất bản vào ${whenVi(saved.scheduled_at)}.` : 'Người đọc chưa thấy bài.'}`) + seriesNote)
     onSaved(saved, r.data.created)
   }
   useEffect(() => {
@@ -264,6 +275,35 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
     say('ok', `Đã chèn ${items.length} ảnh từ thư viện${kind ? ` thành ${GROUP_KINDS[kind].split(' (')[0].toLowerCase()}` : ''}.`)
   }
   const setMd = body_md => set({ body_md })
+  const clearSchedule = async () => {
+    setBusy('schedule')
+    const r = await call({ action: 'schedule', slug: a.slug, at: null })
+    setBusy('')
+    if (!r.ok) { say('error', `Chưa bỏ được hẹn giờ: ${r.data.error}`); return }
+    setA(p => ({ ...p, scheduled_at: null })); setServer(p => p && ({ ...p, scheduled_at: null })); setSchedOpen(false)
+    say('ok', 'Đã bỏ hẹn giờ. Bài vẫn là nháp.')
+  }
+  const uploadShare = async file => {
+    if (!file) return
+    setBusy('share'); const url = await uploadImage(file); setBusy('')
+    if (url) set({ share_image: url })
+  }
+
+  // B5. Bảng theo ô: con trỏ đang trong bảng (hoặc biểu đồ) thì sửa bảng đó, không thì chèn bảng mới.
+  const openTable = (asChart = false) => {
+    const el = bodyRef.current, md = el ? el.value : '', pos = el ? el.selectionStart : md.length
+    const hit = tableAt(md, pos)
+    const blank = { type: 'cot', title: '', unit: '' }
+    setTableEdit(hit ? { ...hit, chart: hit.chart || (asChart ? blank : null) } : { at: pos, chart: asChart ? blank : null })
+  }
+  const putBlock = (te, text) => setA(prev => {
+    const v = prev.body_md
+    if (te.start != null) return { ...prev, body_md: v.slice(0, te.start) + text + v.slice(te.end) }
+    const pre = v.slice(0, te.at), post = v.slice(te.at)
+    const lead = !pre.trim() ? '' : pre.endsWith('\n\n') ? '' : pre.endsWith('\n') ? '\n' : '\n\n'
+    const trail = post.startsWith('\n\n') ? '' : post.startsWith('\n') ? '\n' : '\n\n'
+    return { ...prev, body_md: pre + lead + text + trail + post }
+  })
   const block = (open, placeholder) => insert(`\n${open}\n`, '\n:::\n', placeholder)
   const footnote = () => {
     const el = bodyRef.current, pos0 = el ? el.selectionEnd : null
@@ -299,7 +339,9 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
     ...Object.entries(CALLOUTS).map(([k, l]) => ({ key: `c-${k}`, label: `Hộp ${l.toLowerCase()}`, hint: 'hộp ghi chú màu', keywords: `ghi chu callout ${k}`, text: `:::ghi-chu ${k}\nNội dung ghi chú\n:::\n`, select: [`:::ghi-chu ${k}\n`.length, `:::ghi-chu ${k}\nNội dung ghi chú`.length] })),
     { key: 'noi-bat', label: 'Trích dẫn nổi bật', hint: 'chữ to giữa bài', keywords: 'pull quote', text: ':::noi-bat\nCâu trích dẫn nổi bật\n\n— Tên người nói\n:::\n', select: [11, 31] },
     { key: 'thu-gon', label: 'Mục thu gọn', hint: 'người đọc bấm để mở', keywords: 'toggle an', text: ':::thu-gon Tiêu đề mục thu gọn\nNội dung chi tiết\n:::\n', select: [11, 31] },
-    { key: 'bang', label: 'Bảng', hint: '| cột | cột |', keywords: 'table', text: '| Chỉ tiêu | 2025 |\n|---|---:|\n| Tên | |\n', select: [33, 36] },
+    { key: 'bang', label: 'Bảng', hint: 'sửa theo ô, dán từ Excel', keywords: 'table excel', run: () => openTable() },
+    { key: 'bieu-do', label: 'Biểu đồ', hint: 'cột, đường… từ bảng số', keywords: 'chart bieu do do thi', run: () => openTable(true) },
+    { key: 'dong-thoi-gian', label: 'Dòng thời gian', hint: 'năm: sự kiện', keywords: 'timeline moc', text: ':::dong-thoi-gian Tiêu đề dòng thời gian\n- 1945: Sự kiện\n- 1950: Sự kiện\n:::\n', select: [18, 40] },
     { key: 'list', label: 'Danh sách', hint: '- mục', keywords: 'list gach dau dong', text: '- ' },
     { key: 'quote', label: 'Trích dẫn', hint: '> đoạn trích', keywords: 'quote', text: '> ' },
     { key: 'nguon', label: 'Chú thích nguồn [1]', hint: 'gom cuối bài', keywords: 'footnote nguon', run: footnote },
@@ -394,6 +436,7 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
   return <div className={`ed ed-mode-${mode}${focus ? ' ed-focus' : ''}`}>
     <div className="ed-bar">
       <span className={`pill ${st[1]}`}>{st[0]}</span>
+      {a.scheduled_at && a.status !== 'published' && <button type="button" className="pill info ed-sched-pill" onClick={() => setSchedOpen(true)} title="Đổi hoặc bỏ giờ hẹn">⏰ Hẹn đăng {whenVi(a.scheduled_at)}</button>}
       {dirty && <span className="ed-dirty">Có thay đổi chưa lưu</span>}
       <button type="button" className={`ed-check-btn${countIssues(checks) ? ' has' : ''}`} onClick={() => setCheckOpen('view')} title="Kiểm tra trước khi xuất bản">
         {countIssues(checks) ? `Kiểm tra · ${countIssues(checks)} lưu ý` : 'Kiểm tra · ổn'}</button>
@@ -403,6 +446,7 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
       <button type="button" className={`ed-focus-btn${focus ? ' on' : ''}`} onClick={() => focus ? leaveFocus() : enterFocus()} title={focus ? 'Thoát toàn màn hình (Esc)' : 'Viết toàn màn hình, ẩn menu admin'} aria-label={focus ? 'Thoát toàn màn hình' : 'Viết toàn màn hình'}>{focus ? '⤡ Thoát' : '⤢'}</button>
       <span className="ed-actions">
         <button className="button secondary" type="button" disabled={!!busy} onClick={() => save()} title="Ctrl/⌘ S">{busy === 'save' ? 'Đang lưu…' : a.status === 'published' ? 'Lưu và cập nhật' : 'Lưu nháp'}</button>
+        {a.status !== 'published' && <button className={`ed-focus-btn${a.scheduled_at ? ' on' : ''}`} type="button" disabled={!!busy} onClick={() => setSchedOpen(true)} title={a.scheduled_at ? 'Đổi hoặc bỏ giờ hẹn' : 'Hẹn giờ: tự xuất bản vào giờ chọn'} aria-label="Hẹn giờ xuất bản">⏰ Hẹn giờ</button>}
         {a.status !== 'published' && <button className="button primary" type="button" disabled={!!busy} onClick={() => save({ publish: true })}>{busy === 'publish' ? 'Đang xuất bản…' : 'Lưu và xuất bản'}</button>}
         {a.status === 'published' && <a className="button subtle" href={`/bai-viet/${a.slug}`} target="_blank" rel="noreferrer">Mở bài ↗</a>}
       </span>
@@ -449,6 +493,10 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
             {a.cover_image && <CoverFrames src={a.cover_image} focus={a.cover_focus} title={a.title} onReset={() => set({ cover_focus: '' })} />}
           </div>
         </details>
+        <details className="ed-meta ed-seo">
+          <summary>Chia sẻ và Google: tiêu đề, mô tả, ảnh khi chia sẻ link{(a.seo_title || a.seo_description || a.share_image || a.noindex) ? ' · đã chỉnh' : ''}</summary>
+          <SeoPanel a={a} set={set} origin={typeof window !== 'undefined' ? window.location.host : ''} onUpload={uploadShare} onLibrary={() => setLibOpen('share')} busy={busy} />
+        </details>
 
         <div className="ed-tools" role="toolbar" aria-label="Định dạng">
           <button type="button" title="Tiêu đề mục" onClick={() => linePrefix('## ')}>H2</button>
@@ -459,7 +507,8 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
           <button type="button" title="Liên kết tới bài viết khác trên site" onClick={assist.openArticle}>Link bài</button>
           <button type="button" title="Trích dẫn" onClick={() => linePrefix('> ')}>❝</button>
           <button type="button" title="Danh sách" onClick={() => linePrefix('- ')}>• List</button>
-          <button type="button" title="Bảng" onClick={() => insert('\n| Chỉ tiêu | 2025 |\n|---|---:|\n| ', ' | |\n', 'Tên')}>Bảng</button>
+          <button type="button" title="Chèn bảng, hoặc sửa bảng đang có con trỏ trong đó (sửa theo ô, dán từ Excel)" onClick={() => openTable()}>Bảng</button>
+          <button type="button" title="Biểu đồ vẽ từ bảng số; con trỏ trong một bảng thì biến bảng đó thành biểu đồ" onClick={() => openTable(true)}>Biểu đồ</button>
           <span className="ed-sep" />
           <label className="ed-file" title="Chèn ảnh từ máy; chọn nhiều ảnh thì thành gallery (hoặc kéo thả / dán ảnh vào ô soạn)">Ảnh<input ref={imgFile} type="file" accept="image/*" multiple onChange={e => { pickImage(e.target.files); e.target.value = '' }} /></label>
           <button type="button" title="Chọn lại ảnh đã tải lên trước đây" onClick={() => setLibOpen(true)}>Thư viện</button>
@@ -486,7 +535,11 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
             onKeyUp={e => { if (!['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(e.key) || !document.querySelector('.eda-pop')) assist.refresh(); sync() }}
             onClick={() => { assist.refresh(); sync() }} onScroll={() => { assist.close(); sync(true) }} onBlur={() => setTimeout(assist.close, 150)}
             onDragOver={e => e.preventDefault()} onDrop={e => { if (e.dataTransfer.files?.length) { e.preventDefault(); pickImage(e.dataTransfer.files) } }}
-            onPaste={e => { if (e.clipboardData.files?.length) { e.preventDefault(); pickImage(e.clipboardData.files) } }} />
+            onPaste={e => {
+              if (e.clipboardData.files?.length) { e.preventDefault(); pickImage(e.clipboardData.files); return }
+              const text = e.clipboardData.getData('text/plain')
+              if (looksTabular(text)) { e.preventDefault(); setTableEdit({ at: e.currentTarget.selectionStart, table: fromRows(parseTsv(text)), chart: null, isNew: true }); say('ok', 'Đã nhận bảng dán từ bảng tính. Kiểm tra rồi bấm "Chèn vào bài".') }
+            }} />
           {assist.popup}
           {assist.articleBox}
         </div>
@@ -514,7 +567,11 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
     {panel && <ImagePanel md={a.body_md} setMd={setMd} title={a.title} onClose={() => setPanel(false)} onEdit={setImgEdit} onEditGroup={setGroupEdit} />}
     {imgEdit !== null && <ImageDialog key={imgEdit} md={a.body_md} index={imgEdit} setMd={setMd} title={a.title} onClose={() => setImgEdit(null)} onReplace={uploadImage} />}
     {groupEdit !== null && <GroupDialog key={`g${groupEdit}`} md={a.body_md} g={groupEdit} setMd={setMd} onClose={() => setGroupEdit(null)} />}
-    {libOpen && <MediaLibrary headers={headers} call={call} picker onPick={fromLibrary} onClose={() => setLibOpen(false)} />}
+    {libOpen && <MediaLibrary headers={headers} call={call} picker onPick={libOpen === 'share' ? (items => { setLibOpen(false); if (items[0]) set({ share_image: items[0].url }) }) : fromLibrary} onClose={() => setLibOpen(false)} />}
+    {tableEdit && <TableDialog key={`${tableEdit.start ?? tableEdit.at}-${Boolean(tableEdit.chart)}`} initial={tableEdit} onClose={() => setTableEdit(null)}
+      onSave={text => { putBlock(tableEdit, text); setTableEdit(null) }}
+      onDelete={tableEdit.start != null ? () => { putBlock(tableEdit, ''); setTableEdit(null) } : null} />}
+    {schedOpen && <ScheduleDialog current={a.scheduled_at} busy={busy === 'schedule'} onClose={() => setSchedOpen(false)} onClear={clearSchedule} onSave={iso => save({ scheduleAt: iso })} />}
     {revView && <Modal title={`Lần lưu ${when(revView.r.saved_at)}`} onClose={() => setRevView(null)} wide>
       {revView.loading ? <p className="muted">Đang tải…</p> : <>
         {revView.rev.title !== a.title && <p className="muted">Tiêu đề lúc đó: <b>{revView.rev.title}</b></p>}
@@ -529,7 +586,7 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
     </Modal>}
     {checkOpen && <CheckPanel items={checks} sizes={sizeWarn} onClose={() => setCheckOpen(null)}
       onFix={x => { setA(prev => x.fix(prev)); say('ok', 'Đã sửa trong ô soạn. Bấm Lưu để ghi lại.') }}
-      onPublishAnyway={checkOpen === 'publish' ? () => { setCheckOpen(null); save({ publish: true, checked: true }) } : null} />}
+      anywayLabel={schedPending ? 'Vẫn lưu và hẹn giờ' : undefined} onPublishAnyway={checkOpen === 'publish' ? () => { setCheckOpen(null); schedPending ? save({ scheduleAt: schedPending, checked: true }) : save({ publish: true, checked: true }) } : null} />}
   </div>
 }
 
