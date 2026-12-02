@@ -11,7 +11,7 @@ import { checkArticle, countIssues } from './articleChecks.js'
 import { scanImages, newGroupText, singleImageText, GROUP_KINDS, GROUP_LIMITS } from './mdImages.js'
 import { uploadWithVariants } from './mediaLib.js'
 import { MediaLibrary } from './mediaAdmin.jsx'
-import { useAssist, PreviewFrame, syncPreview } from './articleEditorAssist.jsx'
+import { useAssist, PreviewFrame, syncPreview, loadTickers } from './articleEditorAssist.jsx'
 import { GlossaryProvider, useGlossaryTerms } from './glossary.jsx'
 import { DiffView, lineDiff } from './narrativesAdmin.jsx'
 import { TableDialog, tableAt, looksTabular, parseTsv, fromRows } from './tableEditor.jsx'
@@ -33,13 +33,6 @@ const store = {
 }
 const slugFromHash = () => { const m = /^#viet-bai\/([a-z0-9-]+)$/.exec(window.location.hash); return m ? m[1] : '' }
 const when = v => new Date(v).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-
-// Mã cổ phiếu để gợi ý khi gõ @: danh sách mã có báo cáo trên Stock Tracker (một lần mỗi trang).
-let tickerPromise = null
-const loadTickers = () => {
-  if (!tickerPromise) tickerPromise = fetch('/api/v1/stocks').then(r => r.ok ? r.json() : { items: [] }).then(d => (d.items || []).map(x => ({ code: x.ticker, name: x.company || '' }))).catch(() => [])
-  return tickerPromise
-}
 
 export default function ArticleEditor({ session }) {
   const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` }

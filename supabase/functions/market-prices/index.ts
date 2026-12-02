@@ -8,6 +8,10 @@
 // GET  ?action=spark&days=92              (công khai) → chuỗi giá đóng cửa điều chỉnh của mọi mã, cho biểu đồ mini ở trang chủ
 // GET  ?action=indices&days=92            (công khai) → VN-Index, VN30: điểm mới nhất đã khớp hai nguồn + chuỗi điểm đóng cửa
 // GET  ?action=flows&ticker=FPT           (admin)     → khối ngoại, tự doanh theo ngày (chưa công khai)
+// GET  ?action=securities                  (admin)     → danh sách mã lấy giá (cả mã đang tắt) + phiên gần nhất đã lưu
+// POST { action: "security", ticker, exchange, company_name?, active }  (admin) → thêm mã hoặc bật/tắt lấy giá
+// POST { action: "import_csv", rows: [{ ticker, trade_date, close, open?, high?, low?, volume? }] }  (admin)
+//      → giá nhập tay (nguồn manual_csv), chỉ thêm phiên còn trống, không hiện trên trang công khai
 // Mỗi lần sync còn lấy: chỉ số VNINDEX, VN30 (VNDirect, đối chiếu Vietcap) và tự doanh theo mã (VNDirect, đối chiếu CafeF).
 // POST { action: "sync", days?, tickers? }  (admin hoặc header x-cron-key: secret MARKET_PRICES_CRON_KEY
 //                                            hoặc khóa có băm trong invstock.service_key_hashes, tên "market_prices_cron")
@@ -333,7 +337,7 @@ Deno.serve(async (req) => {
       const [{ data: bars, error }, { data: run }] = await Promise.all([
         // Trang công khai chỉ dùng một nguồn: VNDirect. Giá được hiện khi đã khớp đúng với Vietcap.
         db.from("daily_price_bars").select("ticker,trade_date,close,adjusted_close,provider_key,is_verified").eq("provider_key", "vndirect_public").gte("trade_date", since).order("trade_date", { ascending: false }).limit(5000),
-        db.from("market_data_ingestion_runs").select("finished_at,status").eq("dataset", "daily_prices").in("status", ["succeeded", "partial"]).order("finished_at", { ascending: false }).limit(1).maybeSingle(),
+        db.from("market_data_ingestion_runs").select("finished_at,status").eq("dataset", "daily_prices").neq("provider_key", "manual_csv").in("status", ["succeeded", "partial"]).order("finished_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (error) throw error;
       const prices: Record<string, unknown> = {};
@@ -413,15 +417,81 @@ Deno.serve(async (req) => {
       const { data: runs, error } = await db.from("market_data_ingestion_runs").select("id,provider_key,status,started_at,finished_at,records_received,records_inserted,records_rejected,error_summary,metadata")
         .eq("dataset", "daily_prices").order("created_at", { ascending: false }).limit(10);
       if (error) throw error;
-      const last = runs?.[0]?.id;
+      // Kiểm tra đối chiếu lấy từ lần chạy tự động gần nhất (lần nhập tay không có kiểm tra).
+      const last = runs?.find((r: any) => r.provider_key !== "manual_csv")?.id;
       const { data: checks } = last ? await db.from("market_data_quality_checks").select("ticker,trade_date,check_type,severity,passed,details").eq("ingestion_run_id", last).order("ticker")
         : { data: [] };
       const { data: providers } = await db.from("market_data_providers").select("provider_key,display_name,licensing_status,is_active,notes").in("provider_key", ["vndirect_public", "vietcap_public", "dnse_public", "cafef_public"]);
       return json({ success: true, runs: runs ?? [], checks: checks ?? [], providers: providers ?? [], cron_key_set: Boolean(Deno.env.get("MARKET_PRICES_CRON_KEY")) }, 200, { "Cache-Control": "no-store" });
     }
 
+    if (req.method === "GET" && q.get("action") === "securities") {
+      await requireAdmin(req, svc);
+      const { data: secs, error } = await db.from("securities").select("ticker,exchange,company_name,is_active,created_at,updated_at").order("ticker");
+      if (error) throw error;
+      // Phiên gần nhất đã lưu của từng mã: một truy vấn mỗi mã (danh sách mã nhỏ).
+      const lastBy: Record<string, string> = {};
+      await Promise.all((secs ?? []).map(async (s: any) => {
+        const { data } = await db.from("daily_price_bars").select("trade_date").eq("ticker", s.ticker).order("trade_date", { ascending: false }).limit(1).maybeSingle();
+        if (data) lastBy[s.ticker] = data.trade_date;
+      }));
+      return json({ success: true, securities: (secs ?? []).map((s: any) => ({ ...s, last_bar: lastBy[s.ticker] ?? null })) }, 200, { "Cache-Control": "no-store" });
+    }
+
     if (req.method === "POST") {
       const body = await req.json().catch(() => ({}));
+      if (body.action === "security") {
+        await requireAdmin(req, svc);
+        const t = String(body.ticker ?? "").trim().toUpperCase();
+        if (!/^[A-Z0-9]{3,10}$/.test(t)) throw new HttpError(400, "bad_ticker");
+        const exchange = String(body.exchange ?? "HOSE").toUpperCase();
+        if (!["HOSE", "HNX", "UPCOM"].includes(exchange)) throw new HttpError(400, "bad_exchange");
+        const { data: cur } = await db.from("securities").select("ticker").eq("ticker", t).maybeSingle();
+        const row: Record<string, unknown> = { is_active: body.active !== false, exchange, updated_at: new Date().toISOString() };
+        if (typeof body.company_name === "string" && body.company_name.trim()) row.company_name = body.company_name.trim().slice(0, 200);
+        const res = cur ? await db.from("securities").update(row).eq("ticker", t).select().single()
+          : await db.from("securities").insert({ ticker: t, currency: "VND", ...row }).select().single();
+        if (res.error) throw res.error;
+        return json({ success: true, security: res.data, created: !cur }, 200, { "Cache-Control": "no-store" });
+      }
+      if (body.action === "import_csv") {
+        const actor = await requireAdmin(req, svc);
+        const input = Array.isArray(body.rows) ? body.rows.slice(0, 5000) : [];
+        if (!input.length) throw new HttpError(400, "no_rows");
+        const { data: secs } = await db.from("securities").select("ticker");
+        const known = new Set((secs ?? []).map((s: any) => s.ticker));
+        const bad: { i: number; error: string }[] = [];
+        const rows: any[] = [];
+        const num = (x: unknown) => x === null || x === undefined || x === "" ? null : Number(x);
+        input.forEach((r: any, i: number) => {
+          const t = String(r.ticker ?? "").trim().toUpperCase(), d = String(r.trade_date ?? "").trim();
+          const close = num(r.close), open = num(r.open), high = num(r.high), low = num(r.low), volume = num(r.volume);
+          if (!known.has(t)) return bad.push({ i, error: `mã ${t || "?"} chưa có trong danh sách mã` });
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)) || d > today()) return bad.push({ i, error: "ngày không hợp lệ" });
+          if (!close || !(close > 0)) return bad.push({ i, error: "giá đóng cửa phải lớn hơn 0" });
+          if ([open, high, low].some((v) => v !== null && !(v > 0)) || (high !== null && (high < close || (low !== null && high < low))) || (low !== null && low > close))
+            return bad.push({ i, error: "giá mở/cao/thấp không khớp giá đóng cửa" });
+          rows.push({ ticker: t, trade_date: d, open, high, low, close, adjusted_close: null, volume: volume && volume >= 0 ? Math.round(volume) : 0, value_traded: null,
+            provider_key: "manual_csv", is_verified: false, raw_data: { manual: true, actor }, updated_at: new Date().toISOString() });
+        });
+        if (!rows.length) return json({ success: false, error: "no_valid_rows", bad }, 400);
+        const dates = rows.map((r) => r.trade_date).sort();
+        const { data: run, error: re } = await db.from("market_data_ingestion_runs").insert({
+          provider_key: "manual_csv", dataset: "daily_prices", market: "VN", status: "running", started_at: new Date().toISOString(),
+          requested_from: dates[0], requested_to: dates[dates.length - 1], metadata: { trigger: "manual_csv", rows: rows.length, tickers: [...new Set(rows.map((r) => r.ticker))] },
+        }).select("id").single();
+        if (re) throw re;
+        // Chỉ thêm phiên còn trống: không bao giờ ghi đè giá đã lấy tự động.
+        const { data: ins, error: ie } = await db.from("daily_price_bars").upsert(rows.map((r) => ({ ...r, ingestion_run_id: run.id })), { onConflict: "ticker,trade_date", ignoreDuplicates: true }).select("ticker,trade_date");
+        const inserted = ins?.length ?? 0;
+        await db.from("market_data_ingestion_runs").update({
+          status: ie ? "failed" : "succeeded", finished_at: new Date().toISOString(), records_received: input.length, records_inserted: inserted,
+          records_rejected: bad.length + (ie ? rows.length : 0), error_summary: ie ? ie.message.slice(0, 500) : null,
+          metadata: { trigger: "manual_csv", rows: rows.length, tickers: [...new Set(rows.map((r) => r.ticker))], skipped_existing: rows.length - inserted, bad: bad.slice(0, 50) },
+        }).eq("id", run.id);
+        if (ie) throw ie;
+        return json({ success: true, run_id: run.id, inserted, skipped_existing: rows.length - inserted, bad }, 200, { "Cache-Control": "no-store" });
+      }
       if (body.action !== "sync") throw new HttpError(400, "unknown_action");
       const key = Deno.env.get("MARKET_PRICES_CRON_KEY"), sent = req.headers.get("x-cron-key") ?? "";
       let cron = Boolean(key) && sent === key;

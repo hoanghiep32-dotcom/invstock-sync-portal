@@ -38,6 +38,13 @@ function triggerAt(value, pos) {
   return null
 }
 
+// Mã cổ phiếu để gợi ý khi gõ @: danh sách mã có báo cáo trên Stock Tracker (một lần mỗi trang).
+let tickerPromise = null
+export const loadTickers = () => {
+  if (!tickerPromise) tickerPromise = fetch('/api/v1/stocks').then(r => r.ok ? r.json() : { items: [] }).then(d => (d.items || []).map(x => ({ code: x.ticker, name: x.company || '' }))).catch(() => [])
+  return tickerPromise
+}
+
 // sources: { tickers: [{code, name}], terms: [{term, slug, short}], articles: [{slug, title}] }
 // commands: [{ key, label, hint, keywords, run(): void | text: string }]
 export function useAssist({ ref, value, setValue, sources, commands }) {

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { INDUSTRIES, industryLabel, fold } from './glossary.jsx'
+import { toast } from './adminToast.jsx'
 
 // Admin: nhập thuật ngữ đơn giản, không theo chuẩn JSON research.
 // Nhập nhanh nhiều dòng: "Thuật ngữ | Định nghĩa ngắn | Nhóm ngành | Tên đầy đủ | Tên tiếng Việt", hoặc dán mảng JSON.
@@ -110,6 +111,17 @@ export default function GlossaryAdminPanel({ session, callFn }) {
     setTerms(r.data.terms || [])
   }, [session, callFn])
   useEffect(() => { load() }, [load])
+  // M2: số lần mỗi thuật ngữ được dùng trong bài đã đăng, và chữ viết tắt hay gặp mà chưa có trong thư viện.
+  const [usage, setUsage] = useState(null)
+  const [draft, setDraft] = useState(null)
+  const [skip, setSkip] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('invstock_gloss_skip') || '[]')) } catch { return new Set() } })
+  const loadUsage = useCallback(async () => {
+    const r = await callFn('lib-glossary', { action: 'usage' }, session)
+    setUsage(r.ok ? r.data : { error: r.data.error || `Lỗi ${r.status}` })
+  }, [session, callFn])
+  useEffect(() => { loadUsage() }, [loadUsage])
+  const skipTerm = w => setSkip(s => { const x = new Set(s).add(w); try { localStorage.setItem('invstock_gloss_skip', JSON.stringify([...x])) } catch { /* bỏ qua */ } return x })
+  const suggestions = (usage?.suggestions || []).filter(s => !skip.has(s.term) && !terms.some(t => t.term.toUpperCase() === s.term || (t.aliases || []).some(a => a.toUpperCase() === s.term)))
 
   async function save(v) {
     setBusy(true); setError(''); setMsg('')
@@ -117,15 +129,30 @@ export default function GlossaryAdminPanel({ session, callFn }) {
     const r = await callFn('lib-glossary', { action: 'save', term }, session)
     setBusy(false)
     if (!r.ok) { setError(r.data.error || `Lỗi ${r.status}`); return }
-    setMsg(r.data.action === 'created' ? `Đã thêm ${r.data.term.term}.` : `Đã cập nhật ${r.data.term.term}.`)
-    setEditing(null); load()
+    // Hoàn tác: thuật ngữ mới thì xóa đi; thuật ngữ đã có thì ghi lại đúng nội dung trước khi sửa.
+    const before = terms.find(t => t.term_id === term.term_id)
+    const saved = r.data.term
+    toast(r.data.action === 'created' ? `Đã thêm ${saved.term}.` : `Đã cập nhật ${saved.term}.`, { undo: async () => {
+      const u = r.data.action === 'created' ? await callFn('lib-glossary', { action: 'delete', term_id: saved.term_id }, session)
+        : await callFn('lib-glossary', { action: 'save', term: { ...before } }, session)
+      load()
+      if (!u.ok) throw new Error(u.data.error || 'lỗi')
+    } })
+    setEditing(null); setDraft(null); load(); loadUsage()
   }
   async function remove(t) {
     setBusy(true); setError(''); setMsg('')
     const r = await callFn('lib-glossary', { action: 'delete', term_id: t.term_id }, session)
     setBusy(false); setConfirmDel(null)
     if (!r.ok) { setError(r.data.error || `Lỗi ${r.status}`); return }
-    setMsg(`Đã xóa ${t.term}.`); setEditing(null); load()
+    setEditing(null); load()
+    // Hoàn tác: tạo lại thuật ngữ với đúng nội dung cũ (mã nội bộ mới, đường dẫn giữ nguyên).
+    toast(`Đã xóa ${t.term}.`, { undo: async () => {
+      const { term_id: _old, updated_at: _u, ...rest } = t
+      const u = await callFn('lib-glossary', { action: 'save', term: rest }, session)
+      load()
+      if (!u.ok) throw new Error(u.data.error || 'lỗi')
+    } })
   }
   let parsed = [], parseError = ''
   try { parsed = parseBulk(bulk) } catch (e) { parseError = `JSON không hợp lệ: ${e.message}` }
@@ -185,6 +212,20 @@ export default function GlossaryAdminPanel({ session, callFn }) {
       <span className="muted">{list.length}/{terms.length} thuật ngữ</span>
     </div>
     {terms.length > 0 && <div className="gla-coverage">{PARTS.map(([k, l]) => { const n = terms.filter(t => has(t, k)).length; return <span key={k}><b>{n}/{terms.length}</b> có {l}<i style={{ '--p': `${Math.round(n / terms.length * 100)}%` }} /></span> })}</div>}
+    {suggestions.length > 0 && <details className="adm-details gla-suggest">
+      <summary>Gợi ý {suggestions.length} thuật ngữ còn thiếu · quét {usage.scanned.articles} bài viết và {usage.scanned.narratives} bài đọc đang đăng</summary>
+      <p className="muted">Chữ viết tắt xuất hiện từ 2 lần trở lên mà chưa có trong thư viện (đã bỏ mã cổ phiếu, đơn vị tiền, quý, năm). Bấm Thêm để mở khung soạn với tên điền sẵn; Bỏ qua để ẩn gợi ý trên máy này.</p>
+      <div className="adm-table-wrap"><table className="adm-table gla-suggest-table">
+        <thead><tr><th>Chữ</th><th className="num">Lần dùng</th><th>Ví dụ trong bài</th><th className="acts"><span className="dup-title">Thao tác</span></th></tr></thead>
+        <tbody>{suggestions.slice(0, 30).map(s => <tr key={s.term}>
+          <th scope="row">{s.term}</th>
+          <td className="num">{s.uses}<small>{s.docs} bài</small></td>
+          <td className="gla-sample">…{s.sample.split(s.term).map((x, i, a) => <React.Fragment key={i}>{x}{i < a.length - 1 && <mark>{s.term}</mark>}</React.Fragment>)}…<small>{s.titles.join(' · ')}</small></td>
+          <td className="acts"><button type="button" className="button secondary" onClick={() => { setDraft({ term: s.term }); setEditing('new'); setMsg('') }}>Thêm</button><button type="button" className="button subtle" onClick={() => skipTerm(s.term)}>Bỏ qua</button></td>
+        </tr>)}</tbody>
+      </table></div>
+    </details>}
+    {usage?.error && <p className="muted">Chưa quét được bài đã đăng: {usage.error}</p>}
     <div className="gla-list">
       {list.map(t => <div key={t.term_id} className={`gla-row ${editing === t.term_id ? 'editing' : ''}`}>
         {<button type="button" className="gla-row-btn" onClick={() => { setEditing(t.term_id); setMsg('') }}>
@@ -192,6 +233,7 @@ export default function GlossaryAdminPanel({ session, callFn }) {
             <span className="gla-row-def">{t.short_def}</span>
             <span className="gla-tags">
               <Completeness t={t} />
+              {usage?.counts && <span className={usage.counts[t.term_id]?.uses ? 'uses' : 'off'} title="Số lần xuất hiện trong bài viết và bài đọc đang đăng">{usage.counts[t.term_id]?.uses ? `dùng ${usage.counts[t.term_id].uses} lần` : 'chưa bài nào dùng'}</span>}
               <span>{industryLabel(t.industry)}</span>
               {!t.auto_link && <span className="off">không tự liên kết</span>}
               {!t.is_published && <span className="off">ẩn</span>}
@@ -200,14 +242,14 @@ export default function GlossaryAdminPanel({ session, callFn }) {
       </div>)}
       {!list.length && <p className="muted">{terms.length ? 'Không có thuật ngữ nào khớp.' : 'Chưa có thuật ngữ nào.'}</p>}
     </div>
-    {editing && <TermDrawer key={editing} term={editing === 'new' ? null : terms.find(t => t.term_id === editing)} busy={busy}
-      onSave={save} onClose={() => { setEditing(null); setConfirmDel(null) }}
+    {editing && <TermDrawer key={editing} term={editing === 'new' ? null : terms.find(t => t.term_id === editing)} draft={editing === 'new' ? draft : null} busy={busy}
+      onSave={save} onClose={() => { setEditing(null); setConfirmDel(null); setDraft(null) }}
       confirmDel={confirmDel} onAskDelete={t => setConfirmDel(t)} onDelete={remove} onKeep={() => setConfirmDel(null)} />}
   </section>
 }
 
 // Khung sửa trượt từ bên phải: danh sách vẫn nằm yên phía sau, Esc để đóng.
-function TermDrawer({ term, busy, onSave, onClose, confirmDel, onAskDelete, onDelete, onKeep }) {
+function TermDrawer({ term, draft, busy, onSave, onClose, confirmDel, onAskDelete, onDelete, onKeep }) {
   useEffect(() => {
     const k = e => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', k)
@@ -216,7 +258,7 @@ function TermDrawer({ term, busy, onSave, onClose, confirmDel, onAskDelete, onDe
   return <div className="gla-drawer-wrap" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
     <aside className="gla-drawer gla" role="dialog" aria-modal="true" aria-label={term ? `Sửa ${term.term}` : 'Thuật ngữ mới'}>
       <div className="gla-drawer-head"><h3>{term ? term.term : 'Thuật ngữ mới'}</h3>{term && <Completeness t={term} />}<button type="button" className="button subtle" onClick={onClose}>Đóng</button></div>
-      <TermForm initial={term || undefined} busy={busy} onSave={onSave} onCancel={onClose} onDelete={term ? () => onAskDelete(term) : undefined} />
+      <TermForm initial={term || draft || undefined} busy={busy} onSave={onSave} onCancel={onClose} onDelete={term ? () => onAskDelete(term) : undefined} />
       {term && confirmDel?.term_id === term.term_id && <div className="approval">
         Xóa vĩnh viễn thuật ngữ <b>{term.term}</b>? Bài viết sẽ không còn tự liên kết từ này.
         <div className="file-row">

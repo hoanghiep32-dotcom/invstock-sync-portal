@@ -8,6 +8,7 @@
 //   /bai-viet/<slug>              một bài
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
+import { countRead } from './readCount.js'
 import { NarrativeBody, narrativeSections, srcSetOf } from './narrative.jsx'
 import './articles.css'
 
@@ -281,6 +282,7 @@ function ArticlePage({ slug, cat, openTab }) {
   useEffect(() => { if (a && openTab) openTab({ path: articleHref(a.slug), kind: 'article', title: a.title }) }, [a?.slug, a?.title]) // eslint-disable-line react-hooks/exhaustive-deps
   const sections = useMemo(() => a ? narrativeSections(a.body_md) : [], [a])
   useEffect(() => { if (a) document.title = `${a.title} · Bài viết · InvStock Tracker` }, [a])
+  useEffect(() => { if (a?.slug) countRead('article', a.slug) }, [a?.slug])
   if (r.loading) return <div className="ar-article"><div className="rl-skeleton"><div /><div /><div /></div></div>
   if (r.error === 'not_found') return <div className="rl-empty">Không tìm thấy bài viết này, hoặc bài chỉ dành cho thành viên. <a href="/bai-viet">Về trang Bài viết</a></div>
   if (r.error) return <div className="rl-empty bad">Không tải được bài viết ({r.error}).</div>

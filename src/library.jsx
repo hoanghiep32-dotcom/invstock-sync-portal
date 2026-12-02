@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, 
 import './tokens.css'
 import './style.css'
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
+import { countRead } from './readCount.js'
 import { GlossaryProvider, GlossaryScope, GlossaryPage, Term, useGlossaryTerms } from './glossary.jsx'
 import { ICB, icbOf, icbName, icbChildren } from './icb.js'
 import { AccountButton, queuePrefsSync, useAccount, PREFS_EVENT } from './account.jsx'
@@ -2256,6 +2257,7 @@ function ResearchPage({ ticker, exchange, tab }) {
   const narrList = useApi({ _fn: 'narr', action: 'list', ticker, exchange }, [ticker, exchange])
   const [size, setSize] = useReaderSize()
   const data = report.data
+  useEffect(() => { if (data?.ticker) countRead('ticker', data.ticker) }, [data?.ticker])
   const p = data?.payload || {}
   const sourceMap = useSourceMap(data)
   const title = data ? `${ticker} · ${data.company || ''}` : ticker

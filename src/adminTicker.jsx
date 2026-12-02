@@ -9,6 +9,7 @@ import { StatCards } from './adminUi.jsx'
 import { currentByTicker, freshFlags, narrativeStale, useLatestPrices, vnd, pct, dmy, ageDays, tickerHref } from './adminFresh.js'
 import { DECISION, GATE } from './library.jsx'
 import PriceFlowChart from './adminChart.jsx'
+import { useReads } from './adminReads.jsx'
 
 const ROLE = { current: ['Hiện hành', 'ok'], historical: ['Bản lịch sử', ''], withdrawn: ['Đã thu hồi', 'bad'] }
 const score = v => v === null || v === undefined ? '—' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 1 })
@@ -45,6 +46,7 @@ export default function TickerProfile({ session, lists, setFilter }) {
   }, [])
   const narr = useNarratives(session)
   const latest = useLatestPrices()
+  const reads = useReads(session)
   const hist = useJson(ticker ? `${SUPABASE_URL}/functions/v1/market-prices?action=history&ticker=${ticker}&days=370` : null, null, [ticker])
   const flows = useJson(ticker ? `${SUPABASE_URL}/functions/v1/market-prices?action=flows&ticker=${ticker}` : null, session, [ticker, session])
 
@@ -102,7 +104,8 @@ export default function TickerProfile({ session, lists, setFilter }) {
       { label: cur ? `Giá trị hợp lý · R${cur.revision}` : 'Giá trị hợp lý', value: cur ? vnd(cur.fair_value) : '—', hint: cur ? `đánh giá ${dmy(cur.as_of)} · ${ageDays(cur.as_of)} ngày trước` : 'chưa có bản hiện hành', tone: flags.some(f => f.key === 'age') ? 'warn' : '' },
       { label: 'Giá mua tối đa', value: cur ? vnd(cur.max_buy) : '—', hint: cur?.max_buy && close ? (close > cur.max_buy ? `giá đang cao hơn ${pct(close / cur.max_buy - 1)}` : `giá còn thấp hơn ${pct(1 - close / cur.max_buy)}`) : '', tone: flags.some(f => f.key === 'maxbuy') ? 'warn' : cur?.max_buy && close ? 'ok' : '' },
       { label: 'Biên an toàn hôm nay', value: mosNow !== null ? pct(mosNow) : '—', hint: cur?.mos !== undefined && cur?.mos !== null ? `lúc đánh giá ${pct(cur.mos)}${cur.required_mos ? ` · yêu cầu ${pct(cur.required_mos)}` : ''}` : '' },
-      { label: 'Điểm · kết luận', value: cur ? score(cur.normalized_score) : '—', hint: cur ? [DECISION[cur.decision_status]?.vi || cur.decision_status, GATE[cur.risk_gate] ? `rủi ro ${GATE[cur.risk_gate].vi.toLowerCase()}` : cur.risk_gate].filter(Boolean).join(' · ') : '' }
+      { label: 'Điểm · kết luận', value: cur ? score(cur.normalized_score) : '—', hint: cur ? [DECISION[cur.decision_status]?.vi || cur.decision_status, GATE[cur.risk_gate] ? `rủi ro ${GATE[cur.risk_gate].vi.toLowerCase()}` : cur.risk_gate].filter(Boolean).join(' · ') : '' },
+      { label: 'Lượt xem hồ sơ · 30 ngày', value: reads.ready ? (reads.byTicker.get(ticker)?.n || 0).toLocaleString('vi-VN') : reads.loading ? '…' : '—', hint: reads.ready ? `7 ngày: ${(reads.byTicker.get(ticker)?.n7 || 0).toLocaleString('vi-VN')} · tự đếm, không cookie` : 'chưa bật đếm lượt đọc' }
     ]} />
 
     <section className="panel">
