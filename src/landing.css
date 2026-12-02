@@ -36,6 +36,8 @@
 
 /* Kệ (một phần của trang chủ) */
 .rl-shelf{margin:30px 0 8px}
+/* Ngăn cách hai kệ: một đường mảnh đúng bề rộng lưới thẻ, khoảng cách đều trên dưới. */
+.rl-shelf+.rl-shelf{margin-top:40px;padding-top:32px;border-top:1px solid var(--line)}
 .rl-shelf-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-bottom:12px}
 .rl-shelf-head h2{display:flex;align-items:center;gap:10px;font-size:var(--fs-lg);font-weight:700;margin:0}
 .rl-shelf-head h2 a{color:var(--text)!important;text-decoration:none}
@@ -64,6 +66,19 @@
 .rl-mini-top .rl-badge{margin-left:auto;align-self:center}
 .rl-mini-name{font-size:var(--fs-sm);font-weight:600;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rl-mini-sector{font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
+/* Giá đóng cửa + đường giá 3 tháng (chỉ hiện khi giá đã khớp hai nguồn) */
+.rl-mini-px{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:26px;margin-top:2px}
+.rl-mini-px-v{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rl-mini-px-v b{font-size:var(--fs-base);font-weight:700}
+.rl-mini-px-v em{font-style:normal;font-size:var(--fs-xs);font-weight:600}
+.rl-mini-px-v em.up{color:var(--green)}.rl-mini-px-v em.down{color:var(--red)}
+.rl-mini-px-v small{font-size:11px;color:var(--muted)}
+.rl-spark{flex:none;overflow:visible}
+.rl-spark path{fill:none;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.rl-spark.up path,.rl-spark.up circle{stroke:var(--green);fill:var(--green)}
+.rl-spark.down path,.rl-spark.down circle{stroke:var(--red);fill:var(--red)}
+.rl-spark path{fill:none!important}
+.rl-spark .mb{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3;opacity:.7}
 .rl-mini-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 0;padding-top:10px;border-top:1px solid var(--line)}
 .rl-mini-facts dt{font-size:11px;color:var(--muted);white-space:nowrap}
 .rl-mini-facts dd{margin:1px 0 0;font-size:var(--fs-sm);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

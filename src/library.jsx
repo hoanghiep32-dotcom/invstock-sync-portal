@@ -684,6 +684,32 @@ function useMarketPrice(ticker) {
   return q && isNum(q.close) ? { ...q, updated_at: d.updated_at } : null
 }
 
+// Chuỗi giá 3 tháng của mọi mã cho biểu đồ mini ở trang chủ (một lần gọi cho cả trang).
+const SPARK_API = `${SUPABASE_URL}/functions/v1/market-prices?action=spark&days=92`
+let sparkPromise = null
+const loadSpark = () => (sparkPromise ??= fetch(SPARK_API, { headers: { apikey: SUPABASE_KEY } })
+  .then(r => r.ok ? r.json() : null).then(d => d?.success ? d.series : null).catch(() => null))
+function useSpark(ticker) {
+  const [s, setS] = useState(null)
+  useEffect(() => { let on = true; loadSpark().then(x => { if (on) setS(x) }); return () => { on = false } }, [])
+  return s?.[String(ticker || '').toUpperCase()] || null
+}
+
+// Đường giá mảnh, không trục: điểm cuối là giá mới nhất; vạch đứt là giá mua tối đa của bài khi nằm trong khoảng giá.
+function Sparkline({ series, maxBuy, w = 96, h = 26 }) {
+  const pts = (series || []).map(p => p[1]).filter(v => v > 0)
+  if (pts.length < 5) return null
+  const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1
+  const x = i => 1 + (i / (pts.length - 1)) * (w - 4), y = v => 2 + (1 - (v - lo) / span) * (h - 4)
+  const d = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('')
+  const up = pts[pts.length - 1] >= pts[0]
+  const mb = isNum(maxBuy) && maxBuy >= lo && maxBuy <= hi ? y(maxBuy) : null
+  return <svg className={`rl-spark ${up ? 'up' : 'down'}`} width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+    {mb !== null && <line x1="0" x2={w} y1={mb} y2={mb} className="mb" />}
+    <path d={d} /><circle cx={x(pts.length - 1)} cy={y(pts[pts.length - 1])} r="2" />
+  </svg>
+}
+
 const ageDays = date => (Date.now() - new Date(`${date}T15:00:00+07:00`).getTime()) / 86400000
 const liveMos = (fv, px) => isNum(fv) && fv > 0 && isNum(px) ? (fv - px) / fv : null
 const signedPct = v => isNum(v) ? `${v > 0 ? '+' : ''}${pct(v)}` : ''
@@ -929,7 +955,12 @@ function ContinueReading() {
   const saved = storage.get(READING_PROGRESS_KEY)
   if (!saved?.path || !saved?.title) return null
   if (Date.now() - (saved.savedAt || 0) > 1000 * 60 * 60 * 24 * 30) return null
-  return <a className="rl-continue" href={saved.path}>
+  // Đã đọc gần hết thì không nhắc nữa.
+  if ((saved.percent || 0) >= 95) return null
+  // Đường dẫn cũ /research/FPT?exchange=HOSE → /co-phieu/FPT (sàn khác giữ ?san=).
+  const legacy = /^\/research\/([A-Z0-9]+)(?:\?exchange=([A-Z]+))?/.exec(saved.path)
+  const href = legacy ? `/co-phieu/${legacy[1]}${legacy[2] && legacy[2] !== 'HOSE' ? `?san=${legacy[2]}` : ''}` : saved.path
+  return <a className="rl-continue" href={href}>
     <span className="rl-continue-label">Đọc tiếp</span>
     <strong>{saved.title}</strong>
     <span className="rl-muted">{saved.percent ? `đã đọc ${saved.percent}%` : ''}</span>
@@ -981,10 +1012,16 @@ const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion:
 // Thẻ gọn cho trang chủ: một dòng tên công ty, ba số then chốt, nhãn "Bài đọc" khi mã đã có bài đọc.
 function MiniCard({ item, narr }) {
   const sc = scoreOf(item)
+  const q = useMarketPrice(item.ticker)
+  const spark = useSpark(item.ticker)
   return <a className="rl-mini" href={researchHref(item)}>
     <div className="rl-mini-top"><b>{item.ticker}</b><span>{item.exchange}</span><Badge map={DECISION} value={item.decision_status} code={false} className="sm" /></div>
     <div className="rl-mini-name" title={item.company}>{item.company || item.ticker}</div>
     <div className="rl-mini-sector">{icbOf(item).label}</div>
+    {q && <div className="rl-mini-px" title={`Giá đóng cửa phiên ${dateText(q.trade_date)}, nguồn ${PROVIDER_VI[q.provider] || q.provider} (không chính thức). Đường giá 3 tháng${isNum(item.max_buy) ? '; vạch đứt là giá mua tối đa của bài' : ''}.`}>
+      <span className="rl-mini-px-v"><b>{price(q.close)}</b>{isNum(q.change) && <em className={q.change > 0 ? 'up' : q.change < 0 ? 'down' : ''}>{signedPct(q.change)}</em>}<small>{shortDate(q.trade_date)}</small></span>
+      <Sparkline series={spark} maxBuy={item.max_buy} />
+    </div>}
     <dl className="rl-mini-facts">
       <div><dt>Điểm</dt><dd>{isNum(sc) ? score(sc) : '—'}</dd></div>
       <div><dt>Biên an toàn</dt><dd className={isNum(item.mos) && item.mos < 0 ? 'neg' : ''}>{pct(item.mos)}</dd></div>
@@ -1066,6 +1103,7 @@ function Landing() {
         {!loading && !error && (ordered.length
           ? <div className="rl-rail" ref={railRef} {...bind}>{ordered.map(item => <MiniCard key={item.lineage_key} item={item} narr={narrByRecord.get(item.record_id)} />)}</div>
           : <Empty>Chưa có Full Research nào được xuất bản.</Empty>)}
+        <ContinueReading />
       </section>
 
       <section className="rl-shelf" aria-labelledby="shelf-articles">
@@ -1075,7 +1113,6 @@ function Landing() {
         </div>
         <ArticlesShowcase />
       </section>
-      <ContinueReading />
     </main>
     <Footer />
   </div>

@@ -1,18 +1,27 @@
-// market-prices v1: giá đóng cửa hằng ngày từ các API công khai KHÔNG CHÍNH THỨC (không có hợp đồng dữ liệu).
+// market-prices v4: giá đóng cửa hằng ngày từ các API công khai KHÔNG CHÍNH THỨC (không có hợp đồng dữ liệu).
 // Nguồn chính VNDirect (giá chưa điều chỉnh + giá điều chỉnh), đối chiếu và dự phòng bằng Vietcap, dự phòng cuối DNSE.
 // Giá lưu bằng đồng (VND) vào invstock.daily_price_bars; mỗi lần chạy ghi market_data_ingestion_runs và quality_checks.
 //
 // GET  ?action=latest                      (công khai) → giá gần nhất của mọi mã đang theo dõi
 // GET  ?action=history&ticker=FPT&days=120 (công khai) → chuỗi giá đóng cửa
 // GET  ?action=status                      (admin)     → các lần chạy gần đây và lỗi kiểm tra
-// POST { action: "sync", days?, tickers? }  (admin hoặc header x-cron-key = secret MARKET_PRICES_CRON_KEY)
+// GET  ?action=spark&days=92              (công khai) → chuỗi giá đóng cửa điều chỉnh của mọi mã, cho biểu đồ mini ở trang chủ
+// GET  ?action=flows&ticker=FPT           (admin)     → khối ngoại, tự doanh theo ngày (chưa công khai)
+// POST { action: "sync", days?, tickers? }  (admin hoặc header x-cron-key: secret MARKET_PRICES_CRON_KEY
+//                                            hoặc khóa có băm trong invstock.service_key_hashes, tên "market_prices_cron")
+// SSI FastConnect Data: chỉ chạy khi provider ssi_fastconnect được bật VÀ có secret SSI_FC_CONSUMER_ID, SSI_FC_CONSUMER_SECRET.
 import { cors, json, serviceClient, requireAdmin, HttpError } from "../_shared/common.ts";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
 const TIMEOUT = 12000;
 // Giá chỉ được coi là đã kiểm tra khi Vietcap trả đúng cùng giá (chênh lệch 0 sau khi làm tròn đến đồng).
 const vnDate = (sec: number) => new Date((sec + 7 * 3600) * 1000).toISOString().slice(0, 10);
+// Mốc thời gian có thể là giây hoặc mili giây, số hoặc chuỗi.
+const tsSec = (x: unknown) => { const n = Number(x); return n > 1e12 ? Math.floor(n / 1000) : n; };
 const today = () => vnDate(Math.floor(Date.now() / 1000));
+// Phiên hôm nay chỉ được lưu sau 15:30 giờ Việt Nam (đã đóng cửa), tránh lưu giá đang khớp trong phiên.
+const closedToday = () => { const d = new Date(Date.now() + 7 * 3600 * 1000); return d.getUTCHours() * 60 + d.getUTCMinutes() >= 15 * 60 + 30; };
+const settled = (bars: Bar[]) => { const t = today(), ok = closedToday(); return bars.filter((b) => b.date < t || (b.date === t && ok)); };
 const pos = (x: unknown) => { const n = Number(x); return Number.isFinite(n) && n > 0 ? n : null; };
 const vnd = (x: unknown, k: number) => { const n = pos(x); return n === null ? null : Math.round(n * k); };
 
@@ -37,23 +46,30 @@ async function vndirect(t: string, days: number): Promise<Bar[]> {
   })).filter((b: Bar) => b.close);
 }
 
-// Vietcap: một lần gọi cho nhiều mã; giá theo đồng, ĐÃ điều chỉnh quyền (khác giá gốc trước ngày không hưởng quyền).
-async function vietcap(tickers: string[], days: number): Promise<Record<string, Bar[]>> {
+// Vietcap: giá theo đồng, ĐÃ điều chỉnh quyền (khác giá gốc trước ngày không hưởng quyền).
+// Gọi từng mã một: từ 12/2026 gửi nhiều mã trong một lần thì Vietcap trả mảng rỗng (đây là lý do đối chiếu chưa từng khớp).
+async function vietcapOne(t: string, days: number): Promise<Bar[]> {
   const d = await get("https://trading.vietcap.com.vn/api/chart/OHLCChart/gap-chart", {
     method: "POST",
     headers: { "Content-Type": "application/json", Referer: "https://trading.vietcap.com.vn/", Origin: "https://trading.vietcap.com.vn" },
-    body: JSON.stringify({ timeFrame: "ONE_DAY", symbols: tickers, to: Math.floor(Date.now() / 1000), countBack: days }),
+    body: JSON.stringify({ timeFrame: "ONE_DAY", symbols: [t], to: Math.floor(Date.now() / 1000), countBack: days }),
   });
+  const s = (Array.isArray(d) ? d : [d]).find((x: any) => String(x?.symbol ?? t).toUpperCase() === t);
+  if (!s || !Array.isArray(s.c) || !Array.isArray(s.t)) return [];
+  return s.c.map((c: unknown, j: number) => ({
+    date: vnDate(tsSec(s.t[j])), open: vnd(s.o?.[j], 1), high: vnd(s.h?.[j], 1), low: vnd(s.l?.[j], 1), close: vnd(c, 1)!,
+    adj: vnd(c, 1), volume: Math.max(0, Math.round(Number(s.v?.[j]) || 0)), value: null, raw: { source: "vietcap", t: s.t[j], o: s.o?.[j], h: s.h?.[j], l: s.l?.[j], c, v: s.v?.[j] },
+  })).filter((b: Bar) => b.close);
+}
+
+async function vietcap(tickers: string[], days: number, errors: string[]): Promise<Record<string, Bar[]>> {
   const out: Record<string, Bar[]> = {};
-  (Array.isArray(d) ? d : [d]).forEach((s: any, i: number) => {
-    const sym = String(s?.symbol ?? tickers[i] ?? "").toUpperCase();
-    if (!sym || !Array.isArray(s?.c)) return;
-    out[sym] = s.c.map((c: unknown, j: number) => ({
-      date: vnDate(Number(s.t[j])), open: vnd(s.o?.[j], 1), high: vnd(s.h?.[j], 1), low: vnd(s.l?.[j], 1), close: vnd(c, 1)!,
-      adj: vnd(c, 1), volume: Math.max(0, Math.round(Number(s.v?.[j]) || 0)), value: null, raw: { source: "vietcap", t: s.t[j], o: s.o?.[j], h: s.h?.[j], l: s.l?.[j], c, v: s.v?.[j] },
-    })).filter((b: Bar) => b.close);
-  });
-  if (!Object.keys(out).length) throw new Error(`no_data ${JSON.stringify(d).slice(0, 160)}`);
+  for (let i = 0; i < tickers.length; i += 4) {
+    await Promise.all(tickers.slice(i, i + 4).map(async (t) => {
+      try { const b = await vietcapOne(t, days); if (b.length) out[t] = b; else errors.push(`vietcap ${t}: no_data`); }
+      catch (e) { errors.push(`vietcap ${t}: ${(e as Error).message}`); }
+    }));
+  }
   return out;
 }
 
@@ -73,6 +89,41 @@ function sane(b: Bar): Bar {
   return ok ? b : { ...b, open: null, high: null, low: null };
 }
 
+// ---------- SSI FastConnect Data (chính thức; cần tài khoản SSI). Chưa thử với khóa thật. ----------
+const SSI = "https://fc-data.ssi.com.vn/api/v2/Market";
+const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const isoFromSsi = (x: unknown) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(String(x ?? "")); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
+const num = (x: unknown) => { const n = Number(String(x ?? "").replace(/,/g, "")); return Number.isFinite(n) ? n : null; };
+
+async function ssiSync(db: any, tickers: string[], days: number, runId: string) {
+  const id = Deno.env.get("SSI_FC_CONSUMER_ID"), secret = Deno.env.get("SSI_FC_CONSUMER_SECRET");
+  if (!id || !secret) return "no_credentials";
+  const { data: prov } = await db.from("market_data_providers").select("is_active").eq("provider_key", "ssi_fastconnect").maybeSingle();
+  if (!prov?.is_active) return "provider_off";
+  const tok = await get(`${SSI}/AccessToken`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ consumerID: id, consumerSecret: secret }) });
+  const token = tok?.data?.accessToken;
+  if (!token) throw new Error(`token ${String(tok?.message ?? "").slice(0, 80)}`);
+  const from = ddmmyyyy(vnDate(Math.floor(Date.now() / 1000) - Math.ceil(days * 1.6 + 7) * 86400)), to = ddmmyyyy(today());
+  const flows: any[] = [];
+  for (const t of tickers) {
+    const d = await get(`${SSI}/DailyStockPrice?symbol=${t}&fromDate=${from}&toDate=${to}&pageIndex=1&pageSize=1000&market=`, { headers: { Authorization: `Bearer ${token}` } });
+    for (const r of d?.data ?? []) {
+      const date = isoFromSsi(r.TradingDate);
+      if (!date || String(r.Symbol ?? t).toUpperCase() !== t) continue;
+      const bv = num(r.ForeignBuyVolTotal), sv = num(r.ForeignSellVolTotal), bval = num(r.ForeignBuyValTotal), sval = num(r.ForeignSellValTotal);
+      flows.push({ ticker: t, trade_date: date, investor: "foreign", provider_key: "ssi_fastconnect", buy_volume: bv, sell_volume: sv, buy_value: bval, sell_value: sval,
+        net_volume: bv !== null && sv !== null ? bv - sv : null, net_value: bval !== null && sval !== null ? bval - sval : null,
+        extra: { close: num(r.ClosePrice), close_adjusted: num(r.ClosePriceAdjusted), total_volume: num(r.TotalTradedVol), total_value: num(r.TotalTradedValue), foreign_room: num(r.ForeignCurrentRoom) },
+        ingestion_run_id: runId, updated_at: new Date().toISOString() });
+    }
+  }
+  for (let i = 0; i < flows.length; i += 500) {
+    const { error } = await db.from("daily_investor_flows").upsert(flows.slice(i, i + 500), { onConflict: "ticker,trade_date,investor,provider_key" });
+    if (error) throw error;
+  }
+  return { rows: flows.length };
+}
+
 async function sync(db: any, opts: { days: number; tickers?: string[]; trigger: string }) {
   let q = db.from("securities").select("ticker,exchange").eq("is_active", true);
   if (opts.tickers?.length) q = q.in("ticker", opts.tickers);
@@ -89,8 +140,7 @@ async function sync(db: any, opts: { days: number; tickers?: string[]; trigger: 
   if (re) throw re;
 
   const errors: string[] = [];
-  let ref: Record<string, Bar[]> = {};
-  try { ref = await vietcap(tickers, opts.days); } catch (e) { errors.push(`vietcap: ${(e as Error).message}`); }
+  const ref = await vietcap(tickers, opts.days, errors);
 
   const checks: any[] = [];
   const rows: any[] = [];
@@ -103,8 +153,9 @@ async function sync(db: any, opts: { days: number; tickers?: string[]; trigger: 
       // Có sự kiện quyền trong cửa sổ: lấy lại cả năm để giá điều chỉnh của các phiên cũ (dùng cho biểu đồ) được cập nhật theo.
       if (opts.days < 260 && bars.some((b) => b.adj && Math.abs(b.adj / b.close - 1) > 0.005)) bars = await vndirect(t, 260);
     } catch (e) { errors.push(`vndirect ${t}: ${(e as Error).message}`); }
-    if (!bars.length && ref[t]?.length) { bars = ref[t]; provider = "vietcap_public"; }
-    if (!bars.length) { try { bars = await dnse(t, opts.days); provider = "dnse_public"; } catch (e) { errors.push(`dnse ${t}: ${(e as Error).message}`); } }
+    bars = settled(bars);
+    if (!bars.length && ref[t]?.length) { bars = settled(ref[t]); provider = "vietcap_public"; }
+    if (!bars.length) { try { bars = settled(await dnse(t, opts.days)); provider = "dnse_public"; } catch (e) { errors.push(`dnse ${t}: ${(e as Error).message}`); } }
     if (!bars.length) {
       checks.push({ ingestion_run_id: run.id, ticker: t, check_type: "source_available", severity: "error", passed: false, details: { errors: errors.filter((x) => x.includes(t)) } });
       continue;
@@ -142,13 +193,18 @@ async function sync(db: any, opts: { days: number; tickers?: string[]; trigger: 
   }
   if (checks.length) { const { error } = await db.from("market_data_quality_checks").insert(checks); if (error) errors.push(`checks: ${error.message}`); }
 
+  // SSI FastConnect (tắt mặc định): khối ngoại theo ngày + giá SSI để đối chiếu trong admin. Lỗi SSI không làm hỏng lần chạy giá.
+  let ssiInfo: unknown = "disabled";
+  try { ssiInfo = await ssiSync(db, tickers, opts.days, run.id); } catch (e) { errors.push(`ssi: ${(e as Error).message}`); ssiInfo = "error"; }
+
   const missing = tickers.filter((t) => !used[t]);
   const status = !Object.keys(used).length ? "failed" : missing.length || rejected ? "partial" : "succeeded";
   const dates = rows.map((r) => r.trade_date).sort();
   await db.from("market_data_ingestion_runs").update({
     status, finished_at: new Date().toISOString(), records_received: received, records_inserted: inserted, records_rejected: rejected,
     requested_from: dates[0] ?? null, error_summary: errors.length ? errors.join(" | ").slice(0, 2000) : null,
-    metadata: { trigger: opts.trigger, days: opts.days, tickers, providers: used, missing, unofficial_sources: true },
+    metadata: { trigger: opts.trigger, days: opts.days, tickers, providers: used, missing, unofficial_sources: true,
+      vietcap_tickers: Object.keys(ref).length, verified_latest: checks.filter((c) => c.check_type === "cross_source_close" && c.passed).length, ssi: ssiInfo },
   }).eq("id", run.id);
   return { run_id: run.id, status, tickers: tickers.length, providers: used, missing, records: inserted, errors };
 }
@@ -198,6 +254,27 @@ Deno.serve(async (req) => {
       return json({ success: true, ticker: t, unofficial: true, bars: data ?? [] }, 200, { "Cache-Control": "public, max-age=300, s-maxage=1800" });
     }
 
+    if (req.method === "GET" && q.get("action") === "spark") {
+      // Một lần gọi cho cả trang chủ: giá đóng cửa điều chỉnh, cũ → mới. Trang chỉ vẽ khi giá mới nhất của mã đã khớp hai nguồn.
+      const days = Math.min(200, Math.max(20, Number(q.get("days")) || 92));
+      const { data, error } = await db.from("daily_price_bars").select("ticker,trade_date,close,adjusted_close").eq("provider_key", "vndirect_public")
+        .gte("trade_date", vnDate(Math.floor(Date.now() / 1000) - days * 86400)).order("trade_date").limit(10000);
+      if (error) throw error;
+      const series: Record<string, [string, number][]> = {};
+      for (const b of data ?? []) (series[b.ticker] ??= []).push([b.trade_date, Number(b.adjusted_close ?? b.close)]);
+      return json({ success: true, unofficial: true, series }, 200, { "Cache-Control": "public, max-age=300, s-maxage=1800" });
+    }
+
+    if (req.method === "GET" && q.get("action") === "flows") {
+      await requireAdmin(req, svc);
+      const t = String(q.get("ticker") ?? "").toUpperCase();
+      let fq = db.from("daily_investor_flows").select("ticker,trade_date,investor,provider_key,buy_volume,buy_value,sell_volume,sell_value,net_volume,net_value,extra").order("trade_date", { ascending: false }).limit(500);
+      if (/^[A-Z0-9]{2,10}$/.test(t)) fq = fq.eq("ticker", t);
+      const { data, error } = await fq;
+      if (error) throw error;
+      return json({ success: true, flows: data ?? [] }, 200, { "Cache-Control": "no-store" });
+    }
+
     if (req.method === "GET" && q.get("action") === "status") {
       await requireAdmin(req, svc);
       const { data: runs, error } = await db.from("market_data_ingestion_runs").select("id,provider_key,status,started_at,finished_at,records_received,records_inserted,records_rejected,error_summary,metadata")
@@ -213,8 +290,9 @@ Deno.serve(async (req) => {
     if (req.method === "POST") {
       const body = await req.json().catch(() => ({}));
       if (body.action !== "sync") throw new HttpError(400, "unknown_action");
-      const key = Deno.env.get("MARKET_PRICES_CRON_KEY");
-      const cron = Boolean(key) && req.headers.get("x-cron-key") === key;
+      const key = Deno.env.get("MARKET_PRICES_CRON_KEY"), sent = req.headers.get("x-cron-key") ?? "";
+      let cron = Boolean(key) && sent === key;
+      if (!cron && sent) { const { data } = await db.rpc("service_key_ok", { p_name: "market_prices_cron", p_key: sent }); cron = data === true; }
       if (!cron) await requireAdmin(req, svc);
       const days = Math.min(500, Math.max(1, Math.round(Number(body.days) || 10)));
       const tickers = Array.isArray(body.tickers) ? body.tickers.map((x: unknown) => String(x).toUpperCase()).filter((x: string) => /^[A-Z0-9]{2,10}$/.test(x)).slice(0, 100) : undefined;
