@@ -11,7 +11,7 @@ export default async function handler(req, res) {
     urls.push({ loc: href, mod: i.published_at }, { loc: href.replace(/(\?|$)/, '/phien-ban$1'), mod: i.published_at })
   }
   if (arts?.articles?.length) urls.push({ loc: '/bai-viet', mod: arts.articles[0].published_at })
-  for (const a of arts?.articles || []) if (a.visibility === 'public') urls.push({ loc: `/bai-viet/${encodeURIComponent(a.slug)}`, mod: a.updated_at })
+  for (const a of arts?.articles || []) if (a.visibility === 'public' && !a.noindex) urls.push({ loc: `/bai-viet/${encodeURIComponent(a.slug)}`, mod: a.updated_at })
   for (const t of gl?.terms || []) urls.push({ loc: `/thuat-ngu/${encodeURIComponent(t.slug)}`, mod: t.updated_at })
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u =>
     `  <url><loc>${esc(origin + u.loc)}</loc>${u.mod ? `<lastmod>${new Date(u.mod).toISOString().slice(0, 10)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`

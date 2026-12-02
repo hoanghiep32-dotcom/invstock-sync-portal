@@ -25,6 +25,8 @@
 //   POST { action: "delete", slug }                 xóa bài chưa từng xuất bản (và ảnh của nó)
 //   POST { action: "categories_save", categories: [{slug,name,parent_slug?,description?,color?,sort_order?}] }
 //   POST { action: "set_featured", slug, featured }
+//   POST { action: "schedule", slug, at }           hẹn giờ xuất bản (ISO, sau hiện tại ít nhất 1 phút); at rỗng = bỏ hẹn.
+//                                                   pg_cron gọi invstock.lib_articles_publish_due() mỗi 5 phút.
 import { cors, json, serviceClient, callerId, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -34,8 +36,8 @@ const MAX_BODY = 600_000;
 const MAX_IMAGE = 10 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/svg+xml", "application/pdf"];
 const META = "article_id,slug,title,excerpt,cover_image,cover_alt,cover_focus,categories,tags,tickers,author,kind,visibility,status,featured," +
-  "words,reading_minutes,written_at,published_at,first_published_at,updated_at";
-const ADMIN_META = META + ",body_sha256,source,images,uploaded_at,unpublished_at,unpublish_reason";
+  "words,reading_minutes,written_at,published_at,first_published_at,updated_at,seo_title,seo_description,share_image,noindex";
+const ADMIN_META = META + ",body_sha256,source,images,uploaded_at,unpublished_at,unpublish_reason,scheduled_at";
 
 async function viewerScope(db: any, uid: string | null) {
   if (!uid) return ["public"];
@@ -59,12 +61,12 @@ const imageUrls = (md: string) => [...String(md ?? "").matchAll(/!\[[^\]]*\]\((h
 async function variantsFor(svc: any, db: any, urls: string[]) {
   const paths = [...new Set(urls.map(pathOf).filter(Boolean))].slice(0, 400);
   if (!paths.length) return {};
-  const { data } = await db.from("lib_article_media").select("path,variants,width").in("path", paths);
+  const { data } = await db.from("lib_article_media").select("path,variants,width,height").in("path", paths);
   const out: Record<string, Record<string, string | number>> = {};
   for (const r of data ?? []) {
     const v = r.variants ?? {};
     const keys = VARIANT_WIDTHS.filter((w) => typeof v[w] === "string");
-    if (keys.length) out[urlOf(svc, r.path)] = { ...Object.fromEntries(keys.map((w) => [w, urlOf(svc, v[w])])), ...(r.width ? { w: r.width } : {}) };
+    if (keys.length) out[urlOf(svc, r.path)] = { ...Object.fromEntries(keys.map((w) => [w, urlOf(svc, v[w])])), ...(r.width ? { w: r.width } : {}), ...(r.width && r.height ? { h: r.height } : {}) };
   }
   return out;
 }
@@ -363,7 +365,7 @@ Deno.serve(async (req) => {
       const done: string[] = [], skipped: string[] = [];
       for (const a of rows ?? []) {
         let patch: Record<string, unknown> | null = null;
-        if (op === "publish") patch = a.status === "published" ? null : { status: "published", published_by: uid, published_at: now, first_published_at: a.first_published_at ?? now, unpublished_at: null, unpublish_reason: null };
+        if (op === "publish") patch = a.status === "published" ? null : { status: "published", published_by: uid, published_at: now, first_published_at: a.first_published_at ?? now, unpublished_at: null, unpublish_reason: null, scheduled_at: null };
         else if (op === "unpublish") patch = a.status !== "published" ? null : { status: "unpublished", unpublished_at: now, unpublish_reason: reason.slice(0, 500) };
         else if (op === "add_category") patch = (a.categories ?? []).includes(category) ? null : { categories: [...(a.categories ?? []), category] };
         else if (op === "remove_category") patch = !(a.categories ?? []).includes(category) ? null : { categories: (a.categories ?? []).filter((c: string) => c !== category) };
@@ -395,6 +397,10 @@ Deno.serve(async (req) => {
         body_sha256: await sha256Hex(new TextEncoder().encode(md)),
         cover_image: a.cover_image ? String(a.cover_image).slice(0, 600) : null, cover_alt: a.cover_alt ? String(a.cover_alt).slice(0, 300) : null,
         cover_focus: FOCUS.test(String(a.cover_focus ?? "")) ? a.cover_focus : null,
+        seo_title: a.seo_title ? String(a.seo_title).trim().slice(0, 200) || null : null,
+        seo_description: a.seo_description ? String(a.seo_description).trim().slice(0, 400) || null : null,
+        share_image: /^https?:\/\//.test(String(a.share_image ?? "")) ? String(a.share_image).slice(0, 600) : null,
+        noindex: Boolean(a.noindex),
         images: Array.isArray(a.images) ? a.images.slice(0, 300) : [], categories, tags: strList(a.tags, 40),
         tickers: strList(a.tickers, 20, /^[A-Z0-9]{2,10}$/), author: a.author ? String(a.author).slice(0, 120) : null,
         kind: a.kind === "page" ? "page" : "post", visibility: a.visibility === "members" ? "members" : "public",
@@ -429,14 +435,33 @@ Deno.serve(async (req) => {
       if (!cur) return json({ error: "not_found" }, 404);
       const now = new Date().toISOString();
       let patch: Record<string, unknown>;
-      if (action === "publish") patch = { status: "published", published_by: uid, published_at: now, first_published_at: cur.first_published_at ?? now, unpublished_at: null, unpublish_reason: null };
+      if (action === "publish") patch = { status: "published", published_by: uid, published_at: now, first_published_at: cur.first_published_at ?? now, unpublished_at: null, unpublish_reason: null, scheduled_at: null };
       else if (action === "unpublish") {
         const reason = String(body.reason ?? "").trim();
         if (cur.status !== "published") return json({ error: "not_published" }, 409);
         if (reason.length < 3) return json({ error: "reason_required" }, 400);
-        patch = { status: "unpublished", unpublished_at: now, unpublish_reason: reason.slice(0, 500) };
+        patch = { status: "unpublished", unpublished_at: now, unpublish_reason: reason.slice(0, 500), scheduled_at: null };
       } else patch = { featured: Boolean(body.featured) };
       const r = await db.from("lib_articles").update(patch).eq("article_id", cur.article_id).select(ADMIN_META).single();
+      if (r.error) throw r.error;
+      return json({ success: true, article: r.data });
+    }
+
+    if (action === "schedule") {
+      const slug = String(body.slug ?? "").toLowerCase();
+      const { data: cur, error } = await db.from("lib_articles").select("article_id,status").eq("slug", slug).maybeSingle();
+      if (error) throw error;
+      if (!cur) return json({ error: "not_found" }, 404);
+      let at: string | null = null;
+      if (body.at) {
+        const t = Date.parse(String(body.at));
+        if (isNaN(t)) return json({ error: "time_invalid" }, 400);
+        if (t < Date.now() + 60_000) return json({ error: "time_in_past" }, 400);
+        if (t > Date.now() + 366 * 86400_000) return json({ error: "time_too_far" }, 400);
+        if (cur.status === "published") return json({ error: "already_published" }, 409);
+        at = new Date(t).toISOString();
+      }
+      const r = await db.from("lib_articles").update({ scheduled_at: at }).eq("article_id", cur.article_id).select(ADMIN_META).single();
       if (r.error) throw r.error;
       return json({ success: true, article: r.data });
     }
