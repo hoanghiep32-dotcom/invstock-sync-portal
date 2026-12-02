@@ -275,14 +275,14 @@ const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').repla
 
 /* ---------- Nhãn tiếng Việt ---------- */
 
-const DECISION = {
+export const DECISION = {
   WATCH: { vi: 'Theo dõi', tone: 'blue' },
   ACCUMULATE: { vi: 'Tích lũy', tone: 'green' },
   HOLD: { vi: 'Nắm giữ', tone: 'teal' },
   'TAKE PROFIT': { vi: 'Chốt lời', tone: 'amber' },
   'EXIT/RE-EVALUATE': { vi: 'Thoát / đánh giá lại', tone: 'red' }
 }
-const GATE = {
+export const GATE = {
   PASS: { vi: 'Đạt', tone: 'green' },
   CAUTION: { vi: 'Thận trọng', tone: 'amber' },
   RESTRICTED: { vi: 'Hạn chế', tone: 'orange' },
@@ -310,7 +310,7 @@ const DISPOSITION = {
   NOT_CHECKED: { vi: 'Chưa kiểm tra', tone: 'gray' }
 }
 const GROUP = { business: 'Kinh doanh', financial: 'Tài chính', governance: 'Quản trị', valuation: 'Định giá', timing: 'Thời điểm' }
-const MODULES = {
+export const MODULES = {
   executive_summary: 'Tóm tắt điều hành',
   company_intelligence: 'Hiểu doanh nghiệp',
   industry_macro: 'Ngành và vĩ mô',
