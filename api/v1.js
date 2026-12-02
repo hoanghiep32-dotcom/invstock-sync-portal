@@ -55,10 +55,10 @@ const narrSummary = (n, t, origin, q = '') => ({
 // Chạy lần lượt theo nhóm nhỏ để không dồn quá nhiều lời gọi một lúc.
 async function mapLimit(xs, n, f) { const out = []; for (let i = 0; i < xs.length; i += n) out.push(...await Promise.all(xs.slice(i, i + n).map(f))); return out }
 
-const send = (res, status, body, ttl = 300) => {
+const send = (res, status, body, ttl = 300, swr = 86400) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Cache-Control', status === 200 ? `public, max-age=60, s-maxage=${ttl}, stale-while-revalidate=86400` : 'no-store')
+  res.setHeader('Cache-Control', status === 200 ? `public, max-age=60, s-maxage=${ttl}, stale-while-revalidate=${swr}` : 'no-store')
   res.status(status).send(JSON.stringify(status === 200 ? { api_version: VERSION, ...body } : { api_version: VERSION, error: body }, null, 2))
 }
 
@@ -123,7 +123,8 @@ export default async function handler(req, res) {
         out.push({ at: x.published_at, kind: 'narrative_published', ticker: t, exchange: ex, ...narrSummary(x, t, origin, q) })
       return out
     })).flat().sort((a, b) => String(b.at).localeCompare(String(a.at)))
-    return send(res, 200, { since: since.toISOString(), count: events.length, items: events.slice(0, 200), truncated: events.length > 200 })
+    // Trang chủ đọc luồng này: giữ tạm 1 phút để bài vừa xuất bản hiện lên nhanh.
+    return send(res, 200, { since: since.toISOString(), count: events.length, items: events.slice(0, 200), truncated: events.length > 200 }, 60, 60)
   }
 
   if (parts[0] === 'stocks' && !parts[1]) {
