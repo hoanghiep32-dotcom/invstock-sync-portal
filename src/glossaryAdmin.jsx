@@ -27,6 +27,25 @@ export function parseBulk(text) {
   })
 }
 
+// Độ đầy đủ của một thuật ngữ: 5 phần người đọc thấy ở trang Thuật ngữ.
+const PARTS = [
+  ['short_def', 'định nghĩa ngắn', 'thieu-dinh-nghia'],
+  ['body', 'giải thích đầy đủ', 'thieu-giai-thich'],
+  ['formula', 'công thức', 'thieu-cong-thuc'],
+  ['example', 'ví dụ', 'thieu-vi-du'],
+  ['related', 'thuật ngữ liên quan', 'thieu-lien-quan']
+]
+const has = (t, k) => Array.isArray(t[k]) ? t[k].length > 0 : Boolean(String(t[k] || '').trim())
+const FILL = { '': 'Mọi độ đầy đủ', ...Object.fromEntries(PARTS.slice(1).map(([, l, slug]) => [slug, `Thiếu ${l}`])), du: 'Đủ cả 5 phần', an: 'Đang ẩn' }
+const fillFromHash = () => { const s = window.location.hash.slice(1).split('/')[1] || ''; return FILL[s] ? s : '' }
+const fillMatch = (t, k) => k === 'du' ? PARTS.every(([x]) => has(t, x)) : k === 'an' ? !t.is_published : !has(t, PARTS.find(x => x[2] === k)[0])
+
+function Completeness({ t }) {
+  const miss = PARTS.filter(([k]) => !has(t, k)).map(([, l]) => l)
+  return <span className="gla-fill" title={miss.length ? `Còn thiếu: ${miss.join(', ')}` : 'Đủ cả 5 phần'} aria-label={`${5 - miss.length}/5 phần`}>
+    {PARTS.map(([k]) => <i key={k} className={has(t, k) ? 'on' : ''} />)}</span>
+}
+
 const toForm = t => ({ ...EMPTY, ...t, aliases: (t.aliases || []).join(', '), related: (t.related || []).join(', ') })
 
 function TermForm({ initial, busy, onSave, onCancel, onDelete }) {
@@ -80,6 +99,9 @@ export default function GlossaryAdminPanel({ session, callFn }) {
   const [confirmDel, setConfirmDel] = useState(null)
   const [bulk, setBulk] = useState('')
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [fill, setFill] = useState(fillFromHash)
+  useEffect(() => { const on = () => { if (window.location.hash.startsWith('#thuat-ngu')) setFill(fillFromHash()) }; window.addEventListener('hashchange', on); return () => window.removeEventListener('hashchange', on) }, [])
+  const pickFill = v => { setFill(v); try { window.history.replaceState(null, '', `#thuat-ngu${v ? `/${v}` : ''}`) } catch { /* bỏ qua */ } }
 
   const load = useCallback(async () => {
     setError('')
@@ -125,12 +147,13 @@ export default function GlossaryAdminPanel({ session, callFn }) {
   const needle = fold(q.trim())
   const list = useMemo(() => terms
     .filter(t => !ind || t.industry === ind)
+    .filter(t => !fill || fillMatch(t, fill))
     .filter(t => !needle || fold(`${t.term} ${t.full_name || ''} ${t.vi_name || ''} ${(t.aliases || []).join(' ')}`).includes(needle))
-    .sort((a, b) => fold(a.term).localeCompare(fold(b.term))), [terms, needle, ind])
+    .sort((a, b) => fold(a.term).localeCompare(fold(b.term))), [terms, needle, ind, fill])
   const industries = useMemo(() => [...new Set(terms.map(t => t.industry))].sort((a, b) => (INDUSTRIES[a]?.order ?? 50) - (INDUSTRIES[b]?.order ?? 50)), [terms])
 
   return <section className="panel gla">
-    <div className="section-head"><h2>Thư viện thuật ngữ</h2>
+    <div className="section-head"><h2 className="dup-title">Thư viện thuật ngữ</h2>
       <div className="file-row" style={{ margin: 0 }}>
         <a className="button subtle" href="/thuat-ngu" target="_blank" rel="noreferrer">Xem trang công khai ↗</a>
         <button className="button subtle" onClick={() => setBulkOpen(!bulkOpen)}>{bulkOpen ? 'Đóng nhập nhanh' : 'Nhập nhanh nhiều thuật ngữ'}</button>
@@ -149,7 +172,6 @@ export default function GlossaryAdminPanel({ session, callFn }) {
       <button className="button primary" disabled={!parsed.length || !!parseError || busy} onClick={runImport}>Nhập {parsed.length || ''} thuật ngữ</button>
     </div>}
 
-    {editing === 'new' && <div className="gla-editor"><h3>Thuật ngữ mới</h3><TermForm busy={busy} onSave={save} onCancel={() => setEditing(null)} /></div>}
 
     <div className="file-row">
       <input className="gla-search" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm thuật ngữ…" />
@@ -157,29 +179,51 @@ export default function GlossaryAdminPanel({ session, callFn }) {
         <option value="">Mọi nhóm ngành ({terms.length})</option>
         {industries.map(i => <option key={i} value={i}>{industryLabel(i)} ({terms.filter(t => t.industry === i).length})</option>)}
       </select>
+      <select value={fill} onChange={e => pickFill(e.target.value)} aria-label="Lọc theo độ đầy đủ">
+        {Object.entries(FILL).map(([k, l]) => <option key={k} value={k}>{l}{k ? ` (${terms.filter(t => fillMatch(t, k)).length})` : ''}</option>)}
+      </select>
+      <span className="muted">{list.length}/{terms.length} thuật ngữ</span>
     </div>
+    {terms.length > 0 && <div className="gla-coverage">{PARTS.map(([k, l]) => { const n = terms.filter(t => has(t, k)).length; return <span key={k}><b>{n}/{terms.length}</b> có {l}<i style={{ '--p': `${Math.round(n / terms.length * 100)}%` }} /></span> })}</div>}
     <div className="gla-list">
       {list.map(t => <div key={t.term_id} className={`gla-row ${editing === t.term_id ? 'editing' : ''}`}>
-        {editing === t.term_id
-          ? <TermForm initial={t} busy={busy} onSave={save} onCancel={() => setEditing(null)} onDelete={() => setConfirmDel(t)} />
-          : <button type="button" className="gla-row-btn" onClick={() => { setEditing(t.term_id); setMsg('') }}>
+        {<button type="button" className="gla-row-btn" onClick={() => { setEditing(t.term_id); setMsg('') }}>
             <b>{t.term}</b>
             <span className="gla-row-def">{t.short_def}</span>
             <span className="gla-tags">
+              <Completeness t={t} />
               <span>{industryLabel(t.industry)}</span>
               {!t.auto_link && <span className="off">không tự liên kết</span>}
               {!t.is_published && <span className="off">ẩn</span>}
             </span>
           </button>}
-        {confirmDel?.term_id === t.term_id && <div className="approval">
-          Xóa vĩnh viễn thuật ngữ <b>{t.term}</b>? Bài viết sẽ không còn tự liên kết từ này.
-          <div className="file-row">
-            <button className="button danger-button" style={{ width: 'auto', marginTop: 0 }} disabled={busy} onClick={() => remove(t)}>Xóa</button>
-            <button className="button subtle" onClick={() => setConfirmDel(null)}>Giữ lại</button>
-          </div>
-        </div>}
       </div>)}
       {!list.length && <p className="muted">{terms.length ? 'Không có thuật ngữ nào khớp.' : 'Chưa có thuật ngữ nào.'}</p>}
     </div>
+    {editing && <TermDrawer key={editing} term={editing === 'new' ? null : terms.find(t => t.term_id === editing)} busy={busy}
+      onSave={save} onClose={() => { setEditing(null); setConfirmDel(null) }}
+      confirmDel={confirmDel} onAskDelete={t => setConfirmDel(t)} onDelete={remove} onKeep={() => setConfirmDel(null)} />}
   </section>
+}
+
+// Khung sửa trượt từ bên phải: danh sách vẫn nằm yên phía sau, Esc để đóng.
+function TermDrawer({ term, busy, onSave, onClose, confirmDel, onAskDelete, onDelete, onKeep }) {
+  useEffect(() => {
+    const k = e => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+  return <div className="gla-drawer-wrap" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+    <aside className="gla-drawer gla" role="dialog" aria-modal="true" aria-label={term ? `Sửa ${term.term}` : 'Thuật ngữ mới'}>
+      <div className="gla-drawer-head"><h3>{term ? term.term : 'Thuật ngữ mới'}</h3>{term && <Completeness t={term} />}<button type="button" className="button subtle" onClick={onClose}>Đóng</button></div>
+      <TermForm initial={term || undefined} busy={busy} onSave={onSave} onCancel={onClose} onDelete={term ? () => onAskDelete(term) : undefined} />
+      {term && confirmDel?.term_id === term.term_id && <div className="approval">
+        Xóa vĩnh viễn thuật ngữ <b>{term.term}</b>? Bài viết sẽ không còn tự liên kết từ này.
+        <div className="file-row">
+          <button className="button danger-button" style={{ width: 'auto', marginTop: 0 }} disabled={busy} onClick={() => onDelete(term)}>Xóa</button>
+          <button className="button subtle" onClick={onKeep}>Giữ lại</button>
+        </div>
+      </div>}
+    </aside>
+  </div>
 }

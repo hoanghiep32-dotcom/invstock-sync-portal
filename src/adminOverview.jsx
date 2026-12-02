@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { buildTodo, fold } from './adminTodo.jsx'
+import { RowMenu } from './adminUi.jsx'
 
 const DAY = 86400000
 const STALE_DAYS = 190
@@ -21,7 +22,7 @@ const timeVi = d => d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-
 const shortDate = v => v ? new Date(v).toLocaleDateString('vi-VN') : '—'
 const h8 = s => s ? s.slice(-8) : ''
 
-function useNarratives(session) {
+export function useNarratives(session) {
   const [s, set] = useState({ loading: true, error: '', narratives: [] })
   useEffect(() => {
     let on = true
@@ -144,7 +145,7 @@ export default function AdminOverview({ session, lists, onOpen }) {
 
   return <>
     <section className="panel ov-panel">
-      <div className="section-head"><h2>Tổng quan cổ phiếu</h2><span className="muted">{loading ? 'Đang tải…' : `${stocks.length} mã trong thư viện`}</span></div>
+      <div className="section-head"><h2 className="dup-title">Tổng quan cổ phiếu</h2><span className="muted">{loading ? 'Đang tải…' : `${stocks.length} mã trong thư viện`}</span></div>
       {lists.error && <div className="error">{lists.error}</div>}
       {narr.error && <div className="error">Bài đọc: {narr.error}</div>}
       <div className="ov-kpis">
@@ -171,8 +172,10 @@ export default function AdminOverview({ session, lists, onOpen }) {
           <td>{s.narrPub ? `${s.narrPub} đang xuất bản` : <span className="muted-inline">Chưa có</span>}{s.narrDraft > 0 && <small>{s.narrDraft} bản nháp</small>}</td>
           <td>{s.pending ? <span className="ov-pill warn">{s.pending}</span> : <span className="muted-inline">0</span>}</td>
           <td>{s.last ? shortDate(s.last) : '—'}<small>{s.count} sự kiện</small></td>
-          <td className="ov-actions"><button type="button" className="button subtle" onClick={() => onOpen(s.ticker)}>Mở ở Xuất bản</button>
-            <a className="button subtle" href={`/co-phieu/${s.ticker}${s.exchange && s.exchange !== 'HOSE' ? `?san=${s.exchange}` : ''}`} target="_blank" rel="noreferrer">Xem trang</a></td>
+          <td className="ov-actions"><RowMenu label={`Thao tác cho ${s.ticker}`} items={[
+            { label: 'Mở ở Xuất bản', onClick: () => onOpen(s.ticker) },
+            { label: 'Xem lịch sử của mã', onClick: () => pick(s.ticker) },
+            { label: 'Xem trang công khai ↗', href: `/co-phieu/${s.ticker}${s.exchange && s.exchange !== 'HOSE' ? `?san=${s.exchange}` : ''}`, external: true }]} /></td>
         </tr>)}
         {!loading && !shown.length && <tr><td colSpan={8} className="muted-inline">Không có mã nào khớp bộ lọc.</td></tr>}</tbody>
       </table></div>

@@ -1,6 +1,7 @@
 // Admin · Giá thị trường: các lần lấy giá đóng cửa (API công khai không chính thức), kết quả đối chiếu nguồn, và nút chạy ngay.
 import React, { useEffect, useState } from 'react'
 import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
+import { StatCards } from './adminUi.jsx'
 
 const FN = `${SUPABASE_URL}/functions/v1/market-prices`
 const when = v => v ? new Date(v).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '—'
@@ -75,8 +76,24 @@ export default function PricesAdminPanel({ session }) {
   const idx = state.checks.filter(c => c.check_type === 'index_cross_source_close')
   const other = state.checks.filter(c => !['cross_source_close', 'index_cross_source_close', 'proprietary_cross_source'].includes(c.check_type))
   const tickers = state.runs.find(r => r.metadata?.tickers?.length)?.metadata.tickers || []
+  const prop = state.checks.filter(c => c.check_type === 'proprietary_cross_source')
+  const lastRun = state.runs[0]
+  const crossOff = cross.filter(c => !c.passed)
+  const crossOk = cross.length - crossOff.length
+  const idxOk = idx.filter(c => c.passed).length
+  const propOk = prop.filter(c => c.passed && c.severity === 'info').length
+  const crossRow = c => <tr key={c.ticker}>
+    <td>{c.ticker}</td><td>{c.trade_date}</td><td>{SRC[c.details?.provider] || c.details?.provider}</td>
+    <td className="num">{c.details?.close?.toLocaleString('vi-VN') ?? '—'}</td>
+    <td className="num">{c.details?.reference?.toLocaleString('vi-VN') ?? '—'}</td>
+    <td className="num">{c.details?.diff_pct != null ? `${c.details.diff_pct}%` : '—'}</td>
+    <td>{c.passed ? <span className="pill ok">Khớp</span> : <span className="pill warn">{c.details?.reference == null ? 'Chưa đối chiếu' : 'Lệch'}</span>}</td>
+  </tr>
+  const crossTable = rows => <div className="adm-table-wrap scroll"><table className="adm-table">
+    <thead><tr><th>Mã</th><th>Phiên</th><th>Nguồn</th><th className="num">Đóng cửa</th><th className="num">Vietcap</th><th className="num">Lệch</th><th>Kết quả</th></tr></thead>
+    <tbody>{rows.map(crossRow)}</tbody></table></div>
   return <section className="panel">
-    <h2>Giá thị trường</h2>
+    <h2 className="dup-title">Giá thị trường</h2>
     <p className="muted">Giá đóng cửa và chỉ số VN-Index, VN30 hằng ngày lấy từ API công khai <b>không chính thức</b>: VNDirect là nguồn chính, Vietcap để đối chiếu và dự phòng, DNSE dự phòng cuối. Tự doanh lấy từ VNDirect, đối chiếu CafeF.
       Tự chạy lúc 18:00 thứ Hai đến thứ Sáu. Giá chỉ hiện thêm bên cạnh bài, không thay đổi số liệu trong bài.</p>
     {state.error && <div className="error">Lỗi: {state.error}{/404|not.?found|Failed to fetch/i.test(state.error) ? ' (hàm market-prices chưa deploy?)' : ''}</div>}
@@ -87,22 +104,26 @@ export default function PricesAdminPanel({ session }) {
     </div>
     {last && <p className="muted">Vừa chạy: {STATUS[last.status]?.[0] || last.status} · {last.records} dòng giá · {last.tickers} mã{last.proprietary ? ` · tự doanh ${last.proprietary.matched}/${last.proprietary.compared} phiên khớp CafeF` : ''}{last.missing?.length ? ` · thiếu ${last.missing.join(', ')}` : ''}</p>}
     {state.loading ? <p className="muted">Đang tải…</p> : <>
-      {!!cross.length && <><h3>Lần chạy gần nhất: đối chiếu giá đóng cửa</h3>
-        <div className="table-wrap"><table className="readers-table">
-          <thead><tr><th>Mã</th><th>Phiên</th><th>Nguồn</th><th className="num">Đóng cửa</th><th className="num">Vietcap</th><th className="num">Lệch</th><th>Kết quả</th></tr></thead>
-          <tbody>{cross.map(c => <tr key={c.ticker}>
-            <td>{c.ticker}</td><td>{c.trade_date}</td><td>{SRC[c.details?.provider] || c.details?.provider}</td>
-            <td className="num">{c.details?.close?.toLocaleString('vi-VN') ?? '—'}</td>
-            <td className="num">{c.details?.reference?.toLocaleString('vi-VN') ?? '—'}</td>
-            <td className="num">{c.details?.diff_pct != null ? `${c.details.diff_pct}%` : '—'}</td>
-            <td>{c.passed ? <span className="pill ok">Khớp</span> : <span className="pill">{c.details?.reference == null ? 'Chưa đối chiếu' : 'Lệch'}</span>}</td>
-          </tr>)}</tbody>
-        </table></div></>}
-      {!!idx.length && <p className="muted">Chỉ số phiên {idx[0].trade_date}: {idx.map(c => `${c.ticker} ${c.details?.close?.toLocaleString('vi-VN') ?? '—'} (${c.passed ? 'khớp Vietcap' : c.details?.reference == null ? 'chưa đối chiếu' : `Vietcap ${c.details.reference.toLocaleString('vi-VN')}`})`).join(' · ')}. Trang chủ chỉ hiện chỉ số đã khớp.</p>}
-      {!!other.length && <ul className="muted">{other.map((c, i) => <li key={i}>{c.ticker} · {c.check_type === 'corporate_action_adjustment' ? `có sự kiện quyền sau ${c.trade_date}` : c.check_type === 'source_available' ? 'không lấy được từ nguồn nào' : c.check_type}</li>)}</ul>}
+      <StatCards cards={[
+        { label: 'Lần chạy gần nhất', value: lastRun ? (STATUS[lastRun.status]?.[0] || lastRun.status) : 'Chưa chạy', hint: lastRun ? `${when(lastRun.started_at)} · ${lastRun.metadata?.trigger === 'cron' ? 'tự động' : 'admin'}` : '', tone: !lastRun ? '' : lastRun.status === 'succeeded' ? 'ok' : lastRun.status === 'failed' ? 'bad' : 'warn' },
+        { label: cross[0] ? `Giá phiên ${cross[0].trade_date}` : 'Giá đóng cửa', value: cross.length ? `${crossOk}/${cross.length}` : '—', hint: 'mã khớp VNDirect và Vietcap', tone: !cross.length ? '' : crossOff.length ? 'warn' : 'ok' },
+        { label: 'VN-Index, VN30', value: idx.length ? `${idxOk}/${idx.length}` : '—', hint: idx.length ? idx.map(c => `${c.ticker} ${c.details?.close?.toLocaleString('vi-VN') ?? '—'}`).join(' · ') : 'chưa có', tone: !idx.length ? '' : idxOk === idx.length ? 'ok' : 'warn' },
+        { label: 'Tự doanh', value: prop.length ? `${propOk}/${prop.length}` : '—', hint: 'mã khớp giá trị với CafeF', tone: !prop.length ? '' : propOk === prop.length ? 'ok' : 'warn' }
+      ]} />
+      {!!state.runs.length && <div className="run-strip" aria-label="Các lần chạy gần đây, cũ bên trái">
+        <span className="muted">10 lần chạy gần đây</span>
+        {[...state.runs].reverse().map(r => <i key={r.id} className={`run-dot ${STATUS[r.status]?.[1] || ''}`} title={`${when(r.started_at)} · ${STATUS[r.status]?.[0] || r.status} · ${r.records_inserted} dòng`} />)}
+      </div>}
+      {!!cross.length && <>
+        <h3>Đối chiếu giá đóng cửa phiên {cross[0].trade_date}</h3>
+        {crossOff.length ? crossTable(crossOff) : <p className="muted">Cả {cross.length} mã đều khớp hai nguồn: {cross.map(c => c.ticker).join(', ')}.</p>}
+        {crossOk > 0 && crossOff.length > 0 && <details className="adm-details"><summary>Xem {crossOk} mã đã khớp</summary>{crossTable(cross.filter(c => c.passed))}</details>}
+        {!crossOff.length && <details className="adm-details"><summary>Xem bảng đối chiếu</summary>{crossTable(cross)}</details>}
+      </>}
+      {!!other.length && <details className="adm-details"><summary>Ghi chú của lần chạy ({other.length})</summary><ul className="muted">{other.map((c, i) => <li key={i}>{c.ticker} · {c.check_type === 'corporate_action_adjustment' ? `có sự kiện quyền sau ${c.trade_date}` : c.check_type === 'source_available' ? 'không lấy được từ nguồn nào' : c.check_type}</li>)}</ul></details>}
       {!!tickers.length && <ProprietaryTable headers={headers} tickers={tickers} />}
       <h3>Các lần chạy</h3>
-      {!state.runs.length ? <p className="muted">Chưa chạy lần nào.</p> : <div className="table-wrap"><table className="readers-table">
+      {!state.runs.length ? <p className="muted">Chưa chạy lần nào.</p> : <details className="adm-details"><summary>Xem chi tiết {state.runs.length} lần chạy gần nhất</summary><div className="table-wrap"><table className="readers-table">
         <thead><tr><th>Bắt đầu</th><th>Kích hoạt</th><th>Kết quả</th><th className="num">Dòng giá</th><th>Ghi chú</th></tr></thead>
         <tbody>{state.runs.map(r => <tr key={r.id}>
           <td>{when(r.started_at)}</td><td>{r.metadata?.trigger === 'cron' ? 'Tự động' : 'Admin'} · {r.metadata?.days} phiên</td>
@@ -110,7 +131,7 @@ export default function PricesAdminPanel({ session }) {
           <td className="num">{r.records_inserted}</td>
           <td className="muted">{r.metadata?.missing?.length ? `Thiếu ${r.metadata.missing.join(', ')}. ` : ''}{r.error_summary ? r.error_summary.slice(0, 160) : ''}</td>
         </tr>)}</tbody>
-      </table></div>}
+      </table></div></details>}
       {!!state.providers.length && <p className="muted">Nguồn: {state.providers.map(p => `${p.display_name}${p.is_active ? '' : ' (tắt)'}`).join(' · ')}. Chưa có thỏa thuận dữ liệu bằng văn bản với các nguồn này.</p>}
     </>}
   </section>

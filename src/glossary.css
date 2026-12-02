@@ -161,3 +161,19 @@
 .gl-entry-row{grid-template-columns:200px minmax(0,1fr)}
 .gl-entry-head .gl-ind{border-radius:4px;padding:1px 6px;margin-left:-6px}
 @media (max-width:720px){.gl-entry-head .gl-ind{margin-left:0}}
+
+/* Admin · Thuật ngữ: độ đầy đủ và khung sửa bên phải */
+.gla-fill{display:inline-flex;gap:3px;align-items:center;padding:0 2px}
+.gla-tags .gla-fill{background:none;padding:0 4px 0 0}
+.gla-fill i{width:8px;height:8px;border-radius:50%;background:#dfe5ec;display:inline-block}
+.gla-fill i.on{background:var(--c-accent)}
+.gla-coverage{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;margin:4px 0 12px;font-size:var(--fs-xs);color:var(--c-muted)}
+.gla-coverage b{color:var(--c-heading);font-variant-numeric:tabular-nums}
+.gla-coverage i{display:block;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--c-accent) var(--p),#dfe5ec var(--p));margin-top:4px}
+.gla-drawer-wrap{position:fixed;inset:0;z-index:90;background:#0917222e;display:flex;justify-content:flex-end}
+.gla-drawer{width:min(560px,100%);height:100%;overflow-y:auto;background:var(--c-panel);box-shadow:-12px 0 32px #0917221f;padding:18px 22px 28px;border-radius:0}
+.gla-drawer-head{display:flex;align-items:center;gap:10px;position:sticky;top:-18px;background:var(--c-panel);padding:6px 0 10px;margin-top:-6px;z-index:1;border-bottom:1px solid var(--c-line)}
+.gla-drawer-head h3{margin:0;font-size:var(--fs-lg);flex:1;min-width:0;overflow-wrap:anywhere}
+.gla-drawer .gla-long{height:200px}
+@media(max-width:650px){.gla-drawer{padding:14px 16px 24px}}
+.gla-row.editing{padding:0}
