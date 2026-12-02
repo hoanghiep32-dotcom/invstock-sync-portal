@@ -5,12 +5,14 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { NarrativePreview } from './library.jsx'
+import { RowMenu, FilePick, Hash } from './adminUi.jsx'
 import { NARRATIVE_CHECKLIST } from '../supabase/functions/_shared/narrative.js'
 
 const FN = `${SUPABASE_URL}/functions/v1/lib-narratives`
 const when = v => v ? new Date(v).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '—'
 const STATUS = { draft: ['Nháp', 'warn'], published: ['Đang xuất bản', 'ok'], superseded: ['Đã thay bằng bản mới', ''], withdrawn: ['Đã thu hồi', 'bad'] }
 const VIS = { public: 'Công khai', members: 'Chỉ thành viên' }
+const SHOW = { main: 'Theo mã', draft: 'Nháp', published: 'Đang xuất bản', old: 'Bản cũ' }
 const LEVEL = { ok: ['Đạt', 'ok'], warn: ['Cần xem', 'warn'], error: ['Chặn', 'bad'] }
 const PARENT_FK = /parent_narrative_id|lib_narratives_parent_narrative_id_fkey|foreign key/i
 
@@ -148,10 +150,25 @@ export default function NarrativesAdminPanel({ session }) {
       : { tone: 'error', text: `Chưa đổi phạm vi: ${e === 'reason_required' ? 'cần lý do ít nhất 5 ký tự' : e.startsWith('target_not_public') ? 'đích (snapshot/chuyên đề) chưa công khai, cần công khai đích trước' : /lib_narrative_set_visibility|function .* does not exist/i.test(e) ? 'chưa chạy migration 20261201_narr_03' : e}` })
     load()
   }
+  const [show, setShow] = useState('main')
+  const [expanded, setExpanded] = useState({})
+  const counts = { main: 0, draft: list.narratives.filter(n => n.status === 'draft').length, published: list.narratives.filter(n => n.status === 'published').length, old: list.narratives.filter(n => n.status === 'superseded' || n.status === 'withdrawn').length }
+  // Gom theo mã: bản đang xuất bản và nháp luôn hiện; bản đã thay hoặc thu hồi gập vào "N bản cũ".
+  const groups = useMemo(() => {
+    const m = new Map()
+    const rank = { draft: 0, published: 1, superseded: 2, withdrawn: 3 }
+    const keep = n => show === 'main' || (show === 'old' ? n.status === 'superseded' || n.status === 'withdrawn' : n.status === show)
+    for (const n of list.narratives) { if (!keep(n)) continue; if (!m.has(n.ticker)) m.set(n.ticker, []); m.get(n.ticker).push(n) }
+    return [...m.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([ticker, xs]) => {
+      const all = xs.sort((a, b) => rank[a.status] - rank[b.status] || b.version - a.version || String(b.uploaded_at).localeCompare(String(a.uploaded_at)))
+      const main = all.filter(n => n.status === 'draft' || n.status === 'published')
+      return { ticker, all, main: main.length ? main : all.slice(0, 1), old: main.length ? all.filter(n => !main.includes(n)) : all.slice(1) }
+    })
+  }, [list.narratives, show])
   const targetLabel = n => list.targets.find(t => t.id === n.target_id)?.label || `${n.target_type === 'record' ? 'Snapshot' : 'Chuyên đề'} ${n.target_id.slice(0, 8)}`
 
   return <section className="panel">
-    <h2>Bài đọc (Research Narrative)</h2>
+    <h2 className="dup-title">Bài đọc (Research Narrative)</h2>
     <p className="muted">Tải lên file <b>.md</b> đã biên tập. Bài đọc gắn với đúng một snapshot (record + SHA-256) hoặc một chuyên đề (Note Version + SHA-256),
       hiển thị trước phần số liệu trên hồ sơ cổ phiếu. Bài đọc không thay đổi snapshot, Note hay kết luận. Sửa bài ngay tại đây (bấm <b>Sửa</b> ở danh sách, hoặc sửa ngay sau khi chọn file); bản sửa được lưu thành phiên bản mới, bản cũ giữ nguyên.</p>
     {list.error && <div className="error">Lỗi: {list.error}{/404|not.?found|Failed to fetch/i.test(list.error) ? ' (hàm lib-narratives hoặc bảng lib_narratives chưa triển khai?)' : ''}</div>}
@@ -167,7 +184,7 @@ export default function NarrativesAdminPanel({ session }) {
     <div className={`narr-row drop-zone${dragging ? ' over' : ''}`}
       onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)}
       onDrop={e => { e.preventDefault(); setDragging(false); onFile(e) }}>
-      <input type="file" accept=".md,.markdown,text/markdown,text/plain" onChange={onFile} aria-label="Chọn file Markdown" />
+      <FilePick label="Chọn file .md" accept=".md,.markdown,text/markdown,text/plain" onChange={onFile} />
       <span className="muted">hoặc kéo thả file .md vào đây</span>
       {busy === 'inspect' && <span className="muted">Đang đối chiếu…</span>}
     </div>
@@ -221,29 +238,34 @@ export default function NarrativesAdminPanel({ session }) {
         Khi bạn xuất bản bản mới, bản đang xuất bản tự chuyển sang "Đã thay bằng bản mới".</p>}
     </>}
 
-    <h3>Các bài đọc</h3>
-    {list.loading ? <p className="muted">Đang tải…</p> : !list.narratives.length ? <p className="muted">Chưa có bài đọc nào.</p> :
-      <div className="table-wrap"><table className="readers-table">
-        <thead><tr><th>Mã</th><th>Bài đọc</th><th>Gắn với</th><th>Bản</th><th>Trạng thái</th><th>Phạm vi</th><th>Tải lên</th><th></th></tr></thead>
-        <tbody>{list.narratives.map(n => <tr key={n.narrative_id}>
-          <td>{n.ticker}</td>
-          <td><b>{n.title}</b><div className="muted">~{n.reading_minutes} phút · …{n.body_sha256.slice(-8)}{n.source_filename ? ` · ${n.source_filename}` : ''}</div></td>
-          <td>{targetLabel(n)}</td>
-          <td>v{n.version}</td>
-          <td><span className={`pill ${STATUS[n.status]?.[1] || ''}`}>{STATUS[n.status]?.[0] || n.status}</span>{n.published_at && <div className="muted">{when(n.published_at)}</div>}</td>
-          <td>{VIS[n.visibility]}</td>
-          <td>{when(n.uploaded_at)}</td>
-          <td className="narr-actions">
-            <button className="button subtle" onClick={() => openPreview(n)}>Xem</button>
-            <button className="button secondary" onClick={() => editExisting(n)} title="Mở nội dung để sửa, lưu thành phiên bản mới">Sửa</button>
-            {n.status === 'draft' && <button className="button primary" onClick={() => setPublishing(n)}>Duyệt…</button>}
-            {n.status === 'draft' && <button className="button subtle" onClick={() => removeDraft(n)}>Xóa</button>}
-            {n.status === 'published' && n.visibility === 'members' && <button className="button secondary" disabled={targetOf(n)?.visibility !== 'public'}
-              title={targetOf(n)?.visibility === 'public' ? 'Nội dung và mã băm giữ nguyên.' : 'Đích đang chỉ dành cho thành viên. Công khai đích trước.'} onClick={() => changeVisibility(n, 'public')}>Chuyển sang Công khai…</button>}
-            {n.status === 'published' && n.visibility === 'public' && <button className="button subtle" title="Nội dung và mã băm giữ nguyên." onClick={() => changeVisibility(n, 'members')}>Chuyển sang Chỉ thành viên…</button>}
-            {(n.status === 'published' || n.status === 'superseded') && <button className="button subtle" onClick={() => withdraw(n)}>Thu hồi</button>}
-          </td>
-        </tr>)}</tbody>
+    <div className="section-head narr-list-head"><h3>Các bài đọc</h3>
+      <div className="seg" role="group" aria-label="Lọc theo trạng thái">{Object.entries(SHOW).map(([k, l]) => <button key={k} type="button" className={show === k ? 'on' : ''} onClick={() => setShow(k)}>{l}{counts[k] ? ` · ${counts[k]}` : ''}</button>)}</div></div>
+    {list.loading ? <p className="muted">Đang tải…</p> : !list.narratives.length ? <p className="muted">Chưa có bài đọc nào.</p> : !groups.length ? <p className="muted">Không có bài đọc nào ở trạng thái này.</p> :
+      <div className="adm-table-wrap"><table className="adm-table narr-table">
+        <thead><tr><th>Mã</th><th>Bài đọc</th><th>Trạng thái</th><th>Phạm vi</th><th className="acts"><span className="dup-title">Thao tác</span></th></tr></thead>
+        <tbody>{groups.map(g => {
+          const open = expanded[g.ticker] || show !== 'main'
+          const rows = show === 'main' ? (open ? [...g.main, ...g.old] : g.main) : g.all
+          return rows.map((n, k) => <tr key={n.narrative_id} className={show === 'main' && !g.main.includes(n) ? 'sub' : undefined}>
+            {k === 0 ? <th scope="row" rowSpan={rows.length} className="narr-ticker"><b>{g.ticker}</b>
+              {show === 'main' && g.old.length > 0 && <button type="button" className="link-btn" onClick={() => setExpanded({ ...expanded, [g.ticker]: !open })}>{open ? 'Ẩn bản cũ' : `${g.old.length} bản cũ`}</button>}</th> : null}
+            <td><b className="narr-title">{n.title}</b><small>v{n.version} · {targetLabel(n)} · <Hash value={n.body_sha256} />{n.source_filename ? ` · ${n.source_filename}` : ''}</small></td>
+            <td className="nowrap"><span className={`pill ${STATUS[n.status]?.[1] || ''}`}>{STATUS[n.status]?.[0] || n.status}</span><small>{n.status === 'withdrawn' ? `thu hồi ${when(n.withdrawn_at)}` : n.published_at ? `đăng ${when(n.published_at)}` : `tải lên ${when(n.uploaded_at)}`}</small></td>
+            <td className="nowrap">{VIS[n.visibility]}</td>
+            <td className="acts">
+              {n.status === 'draft' && <button className="button primary" onClick={() => setPublishing(n)}>Duyệt…</button>}
+              <button className="button subtle" onClick={() => openPreview(n)}>Xem</button>
+              <button className="button secondary" onClick={() => editExisting(n)} title="Mở nội dung để sửa, lưu thành phiên bản mới">Sửa</button>
+              <RowMenu label={`Thao tác khác cho ${n.ticker} v${n.version}`} items={[
+                n.status === 'published' && n.visibility === 'members' && { label: 'Chuyển sang Công khai…', disabled: targetOf(n)?.visibility !== 'public', title: targetOf(n)?.visibility === 'public' ? 'Nội dung và mã băm giữ nguyên.' : 'Đích đang chỉ dành cho thành viên. Công khai đích trước.', onClick: () => changeVisibility(n, 'public') },
+                n.status === 'published' && n.visibility === 'public' && { label: 'Chuyển sang Chỉ thành viên…', title: 'Nội dung và mã băm giữ nguyên.', onClick: () => changeVisibility(n, 'members') },
+                n.status === 'published' && { label: 'Xem trên trang công khai ↗', href: `/co-phieu/${n.ticker}${n.exchange && n.exchange !== 'HOSE' ? `?san=${n.exchange}` : ''}`, external: true },
+                (n.status === 'published' || n.status === 'superseded') && { label: 'Thu hồi…', tone: 'bad', onClick: () => withdraw(n) },
+                n.status === 'draft' && { label: 'Xóa bản nháp', tone: 'bad', onClick: () => removeDraft(n) }
+              ]} />
+            </td>
+          </tr>)
+        })}</tbody>
       </table></div>}
 
     {publishing && <PublishForm n={publishing} target={targetOf(publishing)} call={call} onClose={() => setPublishing(null)} onDone={text => { setPublishing(null); setMsg({ tone: 'ok', text }); load() }} />}

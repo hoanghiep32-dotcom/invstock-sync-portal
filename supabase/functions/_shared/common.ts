@@ -24,9 +24,21 @@ export async function callerId(req: Request, svc: SupabaseClient): Promise<strin
   return error || !data?.user ? null : data.user.id;
 }
 
+/** Mức xác thực ghi trong JWT (aal1 = mật khẩu, aal2 = đã qua mã 6 số). */
+export function tokenAal(token: string): string {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(part + "===".slice((part.length + 3) % 4))).aal ?? "aal1";
+  } catch { return "aal1"; }
+}
+
 export async function requireAdmin(req: Request, svc: SupabaseClient): Promise<string> {
-  const uid = await callerId(req, svc);
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: u, error: ue } = token ? await svc.auth.getUser(token) : { data: null, error: null };
+  const uid = ue || !u?.user ? null : u.user.id;
   if (!uid) throw new HttpError(401, "not_signed_in");
+  // Tài khoản đã bật xác thực 2 lớp: phiên chỉ qua mật khẩu (aal1) không được dùng hàm admin.
+  if ((u!.user.factors ?? []).some((f: { status?: string }) => f.status === "verified") && tokenAal(token) !== "aal2") throw new HttpError(401, "mfa_required");
   const { data, error } = await svc.schema("invstock").from("research_reviewers")
     .select("user_id").eq("user_id", uid).eq("is_active", true).eq("reviewer_role", "admin").maybeSingle();
   if (error) throw error;

@@ -34,7 +34,7 @@ export default function ReadersAdminPanel({ session }) {
   const shown = state.readers.filter(r => !q || (r.email || '').toLowerCase().includes(q.toLowerCase()))
   const members = state.readers.filter(r => r.member && !r.admin).length
   return <section className="panel">
-    <h2>Người đọc</h2>
+    <h2 className="dup-title">Người đọc</h2>
     <p className="muted">Ai cũng tự đăng nhập được bằng email để đồng bộ danh sách theo dõi. Chỉ người bạn bật "Thành viên" mới xem được bài đặt chế độ Dành cho thành viên. Admin luôn xem được.</p>
     {state.error && <div className="error">Lỗi: {state.error}{/reader_members|relation/.test(state.error) ? ' (chưa chạy migration 20261129_reader_01_accounts.sql?)' : ''}</div>}
     <div className="filter-bar">

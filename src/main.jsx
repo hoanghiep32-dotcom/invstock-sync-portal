@@ -14,7 +14,10 @@ import MediaAdminPanel from './mediaAdmin.jsx'
 import AdminOverview from './adminOverview.jsx'
 import { ACCOUNTS_ENABLED } from './account.jsx'
 import ResearchOpsPanel from './researchOpsAdmin.jsx'
-import { TodoPanel, useAdminLists, matches, countTodo } from './adminTodo.jsx'
+import { useAdminLists, matches, countTodo } from './adminTodo.jsx'
+import TodayPanel from './adminToday.jsx'
+import SecurityPanel, { MfaChallenge, useAal } from './adminMfa.jsx'
+import { Hash } from './adminUi.jsx'
 
 // InvStock Sync Portal – chuẩn v2.0.0
 // Quy trình (file 08): PREVIEW -> duyệt đúng SHA-256 -> SYNC -> VERIFY. Xuất bản là bước riêng của admin.
@@ -99,8 +102,9 @@ function SyncPanel({ session, onSynced, onNext }) {
   }
   const remove = id => setFiles(cur => cur.filter(f => f.id !== id))
   return <section className="panel">
-    <div className="section-head"><h2>Đồng bộ file JSON v2</h2>{files.length > 0 && <button className="button subtle" onClick={() => setFiles([])}>Bỏ tất cả</button>}</div>
-    <p className="muted">Chọn một hoặc nhiều file đã chạy validate.py. Mỗi file được kiểm tra riêng; hash tính trên chính bytes của file, không định dạng lại. Sync vẫn duyệt từng file.</p>
+    <div className="section-head"><h2 className="dup-title">Đồng bộ file JSON v2</h2>{files.length > 0 && <button className="button subtle" onClick={() => setFiles([])}>Bỏ tất cả</button>}</div>
+    <div className="notice">Sync không tự xuất bản. Sau khi sync, bản ghi là bất biến; muốn sửa phải tạo revision mới có parent_id.</div>
+    <p className="muted">Chọn một hoặc nhiều file JSON v2 đã chạy validate.py. Mỗi file được kiểm tra riêng; hash tính trên chính bytes của file, không định dạng lại. Sync vẫn duyệt từng file.</p>
     <div className={`file-row drop-zone${dragging ? ' over' : ''}`}
       onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)}
       onDrop={e => { e.preventDefault(); setDragging(false); pick(e) }}>
@@ -217,6 +221,7 @@ function RecordsPanel({ session, refreshKey, filter = '' }) {
   const [verified, setVerified] = useState(new Set())
   const [vis, setVis] = useState({})
   const [reason, setReason] = useState({})
+  const [asking, setAsking] = useState({})
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
   const load = useCallback(async () => {
@@ -240,7 +245,7 @@ function RecordsPanel({ session, refreshKey, filter = '' }) {
   const revOf = id => rows.find(r => r.record_id === id)?.revision
   const shown = rows.filter(r => matches(filter, r.ticker, r.universe, r.strategy))
   return <section className="panel" id="xuat-ban">
-    <div className="section-head"><h2>Thư viện & xuất bản</h2><button className="button subtle" onClick={load}>Tải lại</button></div>
+    <div className="section-head"><h2 className="dup-title">Thư viện & xuất bản</h2><button className="button subtle" onClick={load}>Tải lại</button></div>
     <p className="muted">Chỉ bản đã VERIFIED mới xuất bản được. Mỗi mã có một bản hiện hành; xuất bản bản mới thì bản cũ chuyển thành bản lịch sử (vẫn đọc được). Đưa bản cũ trở lại, khôi phục hoặc thu hồi đều cần lý do và được ghi nhật ký.</p>
     {error && <div className="error">{error}</div>}
     {msg && <div className="message">{msg}</div>}
@@ -271,7 +276,7 @@ function RecordsPanel({ session, refreshKey, filter = '' }) {
         <span>as_of {row.as_of} · {fmt(row.decision_status)} · {fmt(row.risk_gate)} · {verified.has(row.record_id) ? 'VERIFIED' : 'chưa verified'}
           {role?.superseded_at ? ` · thay thế ${new Date(role.superseded_at).toLocaleString('vi-VN')}` : ''}
           {role?.withdrawn_at ? ` · thu hồi ${new Date(role.withdrawn_at).toLocaleString('vi-VN')}: ${role.withdraw_reason}` : ''}</span>
-        <code>{row.sha256}</code>
+        <span className="rec-hash">SHA-256 <Hash value={row.sha256} /></span>
         <div className="file-row">
           {!isCurrent && <>
             <select value={vis[row.record_id] || role?.visibility || 'public'} onChange={e => setVis({ ...vis, [row.record_id]: e.target.value })}>
@@ -284,10 +289,12 @@ function RecordsPanel({ session, refreshKey, filter = '' }) {
             </button>
           </>}
           {isCurrent && <span className="muted">Đang là bản hiện hành ({role?.visibility || pubs.find(p => p.record_id === row.record_id)?.visibility}).</span>}
-          {role && role.role !== 'withdrawn' && <button className="button subtle" disabled={!why.trim()}
-            onClick={() => act({ action: 'withdraw', record_id: row.record_id, reason: why.trim() }, () => `Đã thu hồi R${row.revision}.${isCurrent ? ' Mã này hiện không có bản hiện hành.' : ''}`)}>Thu hồi</button>}
-          {(role || needsReason) && <input type="text" placeholder="Lý do (bắt buộc khi thu hồi / đưa bản cũ trở lại)" value={why}
-            onChange={e => setReason({ ...reason, [row.record_id]: e.target.value })} style={{ minWidth: 260 }} />}
+          {role && role.role !== 'withdrawn' && !asking[row.record_id] && <button className="button subtle" onClick={() => setAsking({ ...asking, [row.record_id]: true })}>Thu hồi…</button>}
+          {role && role.role !== 'withdrawn' && asking[row.record_id] && <button className="button subtle danger" disabled={!why.trim()}
+            onClick={() => act({ action: 'withdraw', record_id: row.record_id, reason: why.trim() }, () => `Đã thu hồi R${row.revision}.${isCurrent ? ' Mã này hiện không có bản hiện hành.' : ''}`)}>Xác nhận thu hồi</button>}
+          {(needsReason || asking[row.record_id]) && <input type="text" placeholder={needsReason ? 'Lý do đưa bản này trở lại (bắt buộc)' : 'Lý do thu hồi (bắt buộc, ghi nhật ký)'} value={why} autoFocus={Boolean(asking[row.record_id])}
+            onChange={e => setReason({ ...reason, [row.record_id]: e.target.value })} style={{ minWidth: 260, flex: 1 }} />}
+          {asking[row.record_id] && <button className="button subtle" onClick={() => setAsking({ ...asking, [row.record_id]: false })}>Hủy</button>}
         </div>
       </div>
         })}
@@ -337,13 +344,16 @@ function Admin() {
     }
     return () => { subscription.unsubscribe(); window.fetch = realFetch }
   }, [])
-  if (!ready) return <main className="shell"><p className="muted">Đang tải…</p></main>
+  const aal = useAal(session)
+  if (!ready || (session && !aal)) return <main className="shell"><p className="muted">Đang tải…</p></main>
   if (!session) return <SignIn />
+  // Tài khoản đã bật xác thực 2 lớp mà phiên mới qua mật khẩu: hỏi mã 6 số trước khi vào admin.
+  if (aal.next === 'aal2' && aal.current !== 'aal2') return <MfaChallenge email={session.user.email} />
   return <AdminHome session={session} refreshKey={refreshKey} setRefreshKey={setRefreshKey} filter={filter} setFilter={setFilter} />
 }
 
 const ADMIN_TABS = [
-  { id: 'tong-quan', label: 'Việc cần làm', group: 'Hằng ngày', icon: 'M5 12l4 4L19 6' },
+  { id: 'tong-quan', label: 'Hôm nay', group: 'Hằng ngày', icon: 'M5 12l4 4L19 6' },
   { id: 'co-phieu', label: 'Tổng quan cổ phiếu', group: 'Hằng ngày', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
   { id: 'nhap', label: 'Nhập dữ liệu', group: 'Quy trình xuất bản', step: 1, icon: 'M12 4v11M7 10l5 5 5-5M5 20h14' },
   { id: 'xuat-ban', label: 'Xuất bản', group: 'Quy trình xuất bản', step: 2, icon: 'M4 12l16-8-6 16-2-7-8-1z' },
@@ -355,6 +365,7 @@ const ADMIN_TABS = [
   { id: 'anh', label: 'Thư viện ảnh', group: 'Nội dung', icon: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15 9h.01' },
   { id: 'thuat-ngu', label: 'Thuật ngữ', group: 'Tham chiếu', icon: 'M6 4h12v16H6zM9 8h6M9 12h6M9 16h3' },
   { id: 'gia', label: 'Giá thị trường', group: 'Tham chiếu', icon: 'M3 17l6-6 4 4 8-8M15 7h6v6' },
+  { id: 'bao-mat', label: 'Bảo mật', group: 'Tham chiếu', icon: 'M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6zM9 12l2 2 4-4' },
   ...(ACCOUNTS_ENABLED ? [{ id: 'nguoi-doc', label: 'Người đọc', group: 'Tham chiếu', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' }] : [])
 ]
 const ADMIN_GROUPS = [...new Set(ADMIN_TABS.map(t => t.group))]
@@ -439,10 +450,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     </nav>
     <div className="admin-content">
     <h2 className="admin-content-title">{current?.label}{current?.step ? <span className="muted"> · bước {current.step} của quy trình xuất bản</span> : null}</h2>
-    {tab === 'tong-quan' && <>
-      <div className="notice">Sync không tự xuất bản. Sau khi sync, bản ghi là bất biến; muốn sửa phải tạo revision mới có parent_id.</div>
-      <TodoPanel lists={lists} onFilter={t => { setFilter(t); go('xuat-ban') }} />
-    </>}
+    {tab === 'tong-quan' && <TodayPanel session={session} lists={lists} setFilter={setFilter} />}
     {tab === 'co-phieu' && <AdminOverview session={session} lists={lists} onOpen={t => { setFilter(t); go('xuat-ban') }} />}
     {tab === 'nhap' && <SyncPanel session={session} onSynced={() => setRefreshKey(k => k + 1)} onNext={t => { setFilter(t); go('xuat-ban') }} />}
     {(tab === 'xuat-ban' || tab === 'khoi-chuyen-de') && <div className="filter-bar">
@@ -459,6 +467,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab === 'viet-bai' && <ArticleEditor session={session} />}
     {tab === 'anh' && <MediaAdminPanel session={session} />}
     {tab === 'gia' && <PricesAdminPanel session={session} />}
+    {tab === 'bao-mat' && <SecurityPanel session={session} />}
     {ACCOUNTS_ENABLED && tab === 'nguoi-doc' && <ReadersAdminPanel session={session} />}
     </div>
     </div>
