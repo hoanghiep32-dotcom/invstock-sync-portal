@@ -4,18 +4,18 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { buildTodo, fold } from './adminTodo.jsx'
 import { RowMenu } from './adminUi.jsx'
+import { FRESH, freshFlags, useLatestPrices, tickerHref } from './adminFresh.js'
 
 const DAY = 86400000
-const STALE_DAYS = 190
 const VIS = { public: 'công khai', members: 'thành viên' }
-const KIND = {
+export const KIND = {
   upload: ['Tải lên', 'k-upload'],
   review: ['Duyệt', 'k-review'],
   publish: ['Xuất bản', 'k-publish'],
   change: ['Thay bản', 'k-change'],
   withdraw: ['Thu hồi', 'k-withdraw']
 }
-const OBJ = { record: 'Bản research', note: 'Chuyên đề', op: 'Tác vụ', narr: 'Bài đọc' }
+export const OBJ = { record: 'Bản research', note: 'Chuyên đề', op: 'Tác vụ', narr: 'Bài đọc' }
 const dt = v => v ? new Date(v) : null
 const dateVi = d => d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
 const timeVi = d => d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
@@ -36,7 +36,7 @@ export function useNarratives(session) {
 }
 
 // Mọi sự kiện suy ra từ các mốc thời gian đã lưu (nhập, duyệt, xuất bản, thay thế, thu hồi).
-function buildEvents(pub, ops, narratives) {
+export function buildEvents(pub, ops, narratives) {
   const records = pub?.records || []
   const byId = Object.fromEntries(records.map(r => [r.record_id, r]))
   const lab = r => r ? (r.ticker ? `${r.ticker} R${r.revision}` : `Screening ${r.universe || ''} R${r.revision}`) : '—'
@@ -71,7 +71,7 @@ function buildEvents(pub, ops, narratives) {
   return ev.sort((a, b) => b.at - a.at)
 }
 
-function buildStocks(pub, ops, narratives, events) {
+function buildStocks(pub, ops, narratives, events, prices = {}) {
   const m = new Map()
   const get = t => { if (!m.has(t)) m.set(t, { ticker: t, exchange: '', records: [], current: null, notes: 0, notesPub: 0, narrPub: 0, narrDraft: 0, pending: 0, last: null, count: 0 }); return m.get(t) }
   const records = pub?.records || []
@@ -87,7 +87,7 @@ function buildStocks(pub, ops, narratives, events) {
   for (const s of m.values()) {
     s.revisions = s.records.filter(r => r.record_type !== 'screening').length
     s.withdrawn = s.records.filter(r => roles.get(r.record_id)?.role === 'withdrawn').length
-    s.stale = s.current?.as_of && (Date.now() - new Date(s.current.as_of).getTime()) / DAY > STALE_DAYS
+    s.flags = freshFlags(s.current, prices[s.ticker])
   }
   return [...m.values()]
 }
@@ -98,7 +98,8 @@ const STATUS_FILTERS = {
   nonarr: ['Chưa có bài đọc xuất bản', s => s.narrPub === 0],
   unpublished: ['Chưa có bản hiện hành', s => !s.current],
   members: ['Hiện hành chỉ cho thành viên', s => s.current?.visibility === 'members'],
-  stale: [`Đánh giá quá ${STALE_DAYS} ngày`, s => s.stale]
+  fresh: ['Nên đánh giá lại', s => s.flags.length > 0],
+  stale: [`Đánh giá quá ${FRESH.maxAgeDays} ngày`, s => s.flags.some(f => f.key === 'age')]
 }
 const SORTS = {
   recent: ['Hoạt động gần nhất', (a, b) => (b.last || 0) - (a.last || 0)],
@@ -111,7 +112,8 @@ const PERIODS = { 7: '7 ngày', 30: '30 ngày', 90: '90 ngày', 365: '12 tháng'
 export default function AdminOverview({ session, lists, onOpen }) {
   const narr = useNarratives(session)
   const events = useMemo(() => buildEvents(lists.pub, lists.ops, narr.narratives), [lists.pub, lists.ops, narr.narratives])
-  const stocks = useMemo(() => buildStocks(lists.pub, lists.ops, narr.narratives, events), [lists.pub, lists.ops, narr.narratives, events])
+  const latest = useLatestPrices()
+  const stocks = useMemo(() => buildStocks(lists.pub, lists.ops, narr.narratives, events, latest.prices), [lists.pub, lists.ops, narr.narratives, events, latest.prices])
 
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('all')
@@ -139,7 +141,8 @@ export default function AdminOverview({ session, lists, onOpen }) {
     revisions: stocks.reduce((n, s) => n + s.revisions, 0),
     notes: stocks.reduce((n, s) => n + s.notesPub, 0),
     narr: stocks.reduce((n, s) => n + s.narrPub, 0),
-    pending: stocks.reduce((n, s) => n + s.pending, 0)
+    pending: stocks.reduce((n, s) => n + s.pending, 0),
+    fresh: stocks.filter(s => s.flags.length).length
   }
   const loading = lists.loading || narr.loading
 
@@ -154,6 +157,7 @@ export default function AdminOverview({ session, lists, onOpen }) {
         <div><span>Bản research</span><b>{totals.revisions}</b></div>
         <div><span>Chuyên đề đang xuất bản</span><b>{totals.notes}</b></div>
         <div><span>Bài đọc đang xuất bản</span><b>{totals.narr}</b></div>
+        <div className={totals.fresh ? 'warn' : ''}><span>Nên đánh giá lại</span><b>{totals.fresh}</b></div>
         <div className={totals.pending ? 'warn' : ''}><span>Việc đang chờ</span><b>{totals.pending}</b></div>
       </div>
       <div className="ov-filters">
@@ -163,21 +167,23 @@ export default function AdminOverview({ session, lists, onOpen }) {
         <span className="muted">{shown.length}/{stocks.length} mã</span>
       </div>
       <div className="ov-table-wrap"><table className="ov-table">
-        <thead><tr><th>Mã</th><th>Bản hiện hành</th><th>Số bản</th><th>Chuyên đề</th><th>Bài đọc</th><th>Việc chờ</th><th>Hoạt động gần nhất</th><th /></tr></thead>
+        <thead><tr><th>Mã</th><th>Bản hiện hành</th><th>Độ mới</th><th>Số bản</th><th>Chuyên đề</th><th>Bài đọc</th><th>Việc chờ</th><th>Hoạt động gần nhất</th><th /></tr></thead>
         <tbody>{shown.map(s => <tr key={s.ticker} className={ticker === s.ticker ? 'active' : ''}>
-          <th scope="row"><button type="button" className="ov-ticker" onClick={() => pick(s.ticker)} title="Xem lịch sử của mã này">{s.ticker}</button><small>{s.exchange}</small></th>
-          <td>{s.current ? <>R{s.current.revision} · {VIS[s.current.visibility]}<small>đánh giá {shortDate(s.current.as_of)}{s.stale ? ' · cũ' : ''}</small></> : <span className="muted-inline">Chưa xuất bản</span>}</td>
+          <th scope="row"><a className="ov-ticker" href={tickerHref(s.ticker)} title="Mở hồ sơ mã">{s.ticker}</a><small>{s.exchange}</small></th>
+          <td>{s.current ? <>R{s.current.revision} · {VIS[s.current.visibility]}<small>đánh giá {shortDate(s.current.as_of)}</small></> : <span className="muted-inline">Chưa xuất bản</span>}</td>
+          <td className="ov-fresh">{!s.current ? <span className="muted-inline">—</span> : s.flags.length ? s.flags.map(f => <span key={f.key} className="ov-pill warn" title={f.text}>{f.short}</span>) : <span className="muted-inline">Còn mới</span>}</td>
           <td>{s.revisions}{s.withdrawn > 0 && <small>{s.withdrawn} đã thu hồi</small>}</td>
           <td>{s.notes ? `${s.notesPub}/${s.notes}` : '—'}{s.notes > 0 && <small>đang xuất bản / tổng</small>}</td>
           <td>{s.narrPub ? `${s.narrPub} đang xuất bản` : <span className="muted-inline">Chưa có</span>}{s.narrDraft > 0 && <small>{s.narrDraft} bản nháp</small>}</td>
           <td>{s.pending ? <span className="ov-pill warn">{s.pending}</span> : <span className="muted-inline">0</span>}</td>
           <td>{s.last ? shortDate(s.last) : '—'}<small>{s.count} sự kiện</small></td>
           <td className="ov-actions"><RowMenu label={`Thao tác cho ${s.ticker}`} items={[
+            { label: 'Mở hồ sơ mã', href: tickerHref(s.ticker) },
             { label: 'Mở ở Xuất bản', onClick: () => onOpen(s.ticker) },
             { label: 'Xem lịch sử của mã', onClick: () => pick(s.ticker) },
             { label: 'Xem trang công khai ↗', href: `/co-phieu/${s.ticker}${s.exchange && s.exchange !== 'HOSE' ? `?san=${s.exchange}` : ''}`, external: true }]} /></td>
         </tr>)}
-        {!loading && !shown.length && <tr><td colSpan={8} className="muted-inline">Không có mã nào khớp bộ lọc.</td></tr>}</tbody>
+        {!loading && !shown.length && <tr><td colSpan={9} className="muted-inline">Không có mã nào khớp bộ lọc.</td></tr>}</tbody>
       </table></div>
     </section>
 

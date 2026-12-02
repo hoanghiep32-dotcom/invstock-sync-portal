@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import { FRESH } from './adminFresh.js'
 
 // Hộp "Việc cần làm" của admin: gom các việc đang chờ từ hai danh sách lib-publish và lib-research-ops,
 // để không phải cuộn cả trang mới biết còn gì chưa xong. Bấm một mã để lọc toàn trang theo mã đó.
 
 const DAY = 86400000
-const STALE_DAYS = 190
+const STALE_DAYS = FRESH.maxAgeDays
 
 const label = r => r ? (r.ticker ? `${r.ticker} R${r.revision}` : `Screening ${r.universe || ''} R${r.revision}`) : '—'
 

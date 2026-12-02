@@ -6,6 +6,7 @@ import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'r
 import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { NarrativePreview } from './library.jsx'
 import { RowMenu, FilePick, Hash } from './adminUi.jsx'
+import { narrativeStale, tickerHref } from './adminFresh.js'
 import { NARRATIVE_CHECKLIST } from '../supabase/functions/_shared/narrative.js'
 
 const FN = `${SUPABASE_URL}/functions/v1/lib-narratives`
@@ -16,7 +17,7 @@ const SHOW = { main: 'Theo mã', draft: 'Nháp', published: 'Đang xuất bản'
 const LEVEL = { ok: ['Đạt', 'ok'], warn: ['Cần xem', 'warn'], error: ['Chặn', 'bad'] }
 const PARENT_FK = /parent_narrative_id|lib_narratives_parent_narrative_id_fkey|foreign key/i
 
-export default function NarrativesAdminPanel({ session }) {
+export default function NarrativesAdminPanel({ session, lists }) {
   const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` }
   const call = async (body) => {
     const res = await fetch(FN, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -247,10 +248,11 @@ export default function NarrativesAdminPanel({ session }) {
           const open = expanded[g.ticker] || show !== 'main'
           const rows = show === 'main' ? (open ? [...g.main, ...g.old] : g.main) : g.all
           return rows.map((n, k) => <tr key={n.narrative_id} className={show === 'main' && !g.main.includes(n) ? 'sub' : undefined}>
-            {k === 0 ? <th scope="row" rowSpan={rows.length} className="narr-ticker"><b>{g.ticker}</b>
+            {k === 0 ? <th scope="row" rowSpan={rows.length} className="narr-ticker"><a href={tickerHref(g.ticker)} title="Mở hồ sơ mã"><b>{g.ticker}</b></a>
               {show === 'main' && g.old.length > 0 && <button type="button" className="link-btn" onClick={() => setExpanded({ ...expanded, [g.ticker]: !open })}>{open ? 'Ẩn bản cũ' : `${g.old.length} bản cũ`}</button>}</th> : null}
             <td><b className="narr-title">{n.title}</b><small>v{n.version} · {targetLabel(n)} · <Hash value={n.body_sha256} />{n.source_filename ? ` · ${n.source_filename}` : ''}</small></td>
-            <td className="nowrap"><span className={`pill ${STATUS[n.status]?.[1] || ''}`}>{STATUS[n.status]?.[0] || n.status}</span><small>{n.status === 'withdrawn' ? `thu hồi ${when(n.withdrawn_at)}` : n.published_at ? `đăng ${when(n.published_at)}` : `tải lên ${when(n.uploaded_at)}`}</small></td>
+            <td className="nowrap"><span className={`pill ${STATUS[n.status]?.[1] || ''}`}>{STATUS[n.status]?.[0] || n.status}</span>
+              {(() => { const st = narrativeStale(n, lists?.pub, lists?.ops); return st ? <span className="pill warn narr-stale" title={`${st.text}. Đọc lại bài và tải bản mới nếu số liệu đã đổi.`}>Cần xem lại · R{st.from}→R{st.to}</span> : null })()}<small>{n.status === 'withdrawn' ? `thu hồi ${when(n.withdrawn_at)}` : n.published_at ? `đăng ${when(n.published_at)}` : `tải lên ${when(n.uploaded_at)}`}</small></td>
             <td className="nowrap">{VIS[n.visibility]}</td>
             <td className="acts">
               {n.status === 'draft' && <button className="button primary" onClick={() => setPublishing(n)}>Duyệt…</button>}

@@ -6,6 +6,7 @@ import { buildTodo } from './adminTodo.jsx'
 import { useNarratives } from './adminOverview.jsx'
 import { StatCards } from './adminUi.jsx'
 import { useAal } from './adminMfa.jsx'
+import { currentByTicker, freshFlags, narrativeStale, useLatestPrices } from './adminFresh.js'
 
 const DAY = 86400000
 const vnDate = (d = new Date()) => d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'long', day: '2-digit', month: '2-digit' })
@@ -39,7 +40,7 @@ function useGlossary(session) {
 // Giờ Việt Nam hiện tại: dùng để biết lịch giá 18:00 đã chạy hôm nay chưa.
 const vnNow = () => { const d = new Date(Date.now() + 7 * 3600000); return { dow: d.getUTCDay(), hm: d.getUTCHours() * 60 + d.getUTCMinutes(), day: d.toISOString().slice(0, 10) } }
 
-export function buildToday({ pub, ops, narratives, articles, prices, terms, mfaOff }) {
+export function buildToday({ pub, ops, narratives, articles, prices, terms, mfaOff, latest = {} }) {
   const rows = []
   const add = (tone, text, act, go, extra = {}) => rows.push({ tone, text, act, go, ...extra })
 
@@ -54,6 +55,14 @@ export function buildToday({ pub, ops, narratives, articles, prices, terms, mfaO
   const withNarr = new Set(narr.filter(n => n.status === 'published').map(n => n.ticker))
   const noNarr = [...current.keys()].filter(t => !withNarr.has(t)).sort()
   if (noNarr.length) add('look', `${noNarr.join(', ')} chưa có bài đọc đang xuất bản`, 'Tải bài đọc', 'bai-doc')
+  // Bài đọc viết cho bản research cũ (đã có R mới hơn làm hiện hành).
+  for (const n of narr) { const s = narrativeStale(n, pub, ops); if (s) add('todo', `${s.text}: cần xem lại`, 'Mở bài đọc', 'bai-doc', { ticker: n.ticker }) }
+
+  // Độ mới của research (quá hạn ngày đã có trong nhóm việc ở trên): giá vượt giá mua tối đa, giá đi xa, sự kiện quyền.
+  for (const [t, rec] of currentByTicker(pub)) {
+    const flags = freshFlags(rec, latest[t]).filter(f => f.key !== 'age')
+    if (flags.length) add('look', `${t} R${rec.revision} nên đánh giá lại: ${flags.map(f => f.text.replace(/^./, c => c.toLowerCase())).join('; ')}`, 'Hồ sơ mã', `ma/${t}`, { ticker: t })
+  }
 
   // Bài viết
   const arts = articles || []
@@ -100,8 +109,9 @@ export default function TodayPanel({ session, lists, setFilter }) {
   const prices = useGet(session, `${SUPABASE_URL}/functions/v1/market-prices?action=status`, d => d)
   const gl = useGlossary(session)
   const aal = useAal(session)
+  const latest = useLatestPrices()
   const loading = lists.loading || narr.loading || arts.loading || prices.loading || gl.loading
-  const rows = buildToday({ pub: lists.pub, ops: lists.ops, narratives: narr.narratives, articles: arts.data, prices: prices.data, terms: gl.terms, mfaOff: aal?.next === 'aal1' })
+  const rows = buildToday({ pub: lists.pub, ops: lists.ops, narratives: narr.narratives, articles: arts.data, prices: prices.data, terms: gl.terms, mfaOff: aal?.next === 'aal1', latest: latest.prices })
     .sort((a, b) => ORDER.indexOf(a.tone) - ORDER.indexOf(b.tone))
   const todo = rows.filter(r => r.tone === 'todo').length
 

@@ -18,6 +18,9 @@ import { useAdminLists, matches, countTodo } from './adminTodo.jsx'
 import TodayPanel from './adminToday.jsx'
 import SecurityPanel, { MfaChallenge, useAal } from './adminMfa.jsx'
 import { Hash } from './adminUi.jsx'
+import TickerProfile from './adminTicker.jsx'
+import CompareCurrent from './adminCompare.jsx'
+import { currentByTicker, tickerHref } from './adminFresh.js'
 
 // InvStock Sync Portal – chuẩn v2.0.0
 // Quy trình (file 08): PREVIEW -> duyệt đúng SHA-256 -> SYNC -> VERIFY. Xuất bản là bước riêng của admin.
@@ -85,7 +88,7 @@ function FlowSteps({ at, failed = false }) {
     <span>{i < at ? '✓' : i + 1}</span>{label}</li>)}</ol>
 }
 
-function SyncPanel({ session, onSynced, onNext }) {
+function SyncPanel({ session, pub, onSynced, onNext }) {
   const [files, setFiles] = useState([])
   const [viewing, setViewing] = useState(null)
   const [dragging, setDragging] = useState(false)
@@ -111,7 +114,7 @@ function SyncPanel({ session, onSynced, onNext }) {
       <span className="button secondary file-button">Chọn file JSON<input type="file" accept=".json,application/json" multiple onChange={pick} /></span>
       <span className="muted">{files.length ? `${files.length} file trong hàng chờ · kéo thả thêm file vào đây` : 'hoặc kéo thả một hay nhiều file .json vào đây'}</span>
     </div>
-    {files.map(f => <SyncItem key={f.id} item={f} session={session} onSynced={onSynced} onNext={onNext} onRemove={() => remove(f.id)} onView={setViewing} />)}
+    {files.map(f => <SyncItem key={f.id} item={f} session={session} pub={pub} onSynced={onSynced} onNext={onNext} onRemove={() => remove(f.id)} onView={setViewing} />)}
     {viewing && <PreviewOverlay data={viewing} onClose={() => setViewing(null)} />}
   </section>
 }
@@ -129,7 +132,7 @@ function PreviewOverlay({ data, onClose }) {
   </div>
 }
 
-function SyncItem({ item, session, onSynced, onNext, onRemove, onView }) {
+function SyncItem({ item, session, pub, onSynced, onNext, onRemove, onView }) {
   const { file, b64 } = item
   const [preview, setPreview] = useState(null)
   const [hashConfirm, setHashConfirm] = useState('')
@@ -164,6 +167,9 @@ function SyncItem({ item, session, onSynced, onNext, onRemove, onView }) {
   const canSync = preview?.valid && !preview.blockers?.length && tailOk && approvalText.trim().length >= 8 && !result?.success
   const state = result?.success ? ['ok', 'Đã sync'] : busy && !preview ? ['', 'Đang kiểm tra…'] : error && !preview ? ['bad', 'Lỗi'] : !preview ? ['', ''] : !preview.valid ? ['bad', 'Không đạt validator'] : preview.blockers?.length ? ['bad', 'Chưa thể sync'] : ['warn', 'Chờ duyệt']
   const rec = preview?.record
+  // Bản hiện hành của cùng mã (nếu có), để so với bản đang nhập.
+  const cur = local?.ticker ? currentByTicker(pub).get(local.ticker) : null
+  const compareWith = cur && cur.exchange === local.exchange && cur.record_id !== local.record_id ? cur : null
 
   return <details className="sync-item" open>
     <summary>
@@ -188,6 +194,11 @@ function SyncItem({ item, session, onSynced, onNext, onRemove, onView }) {
           <div className="summary-cell"><span>Thao tác dự kiến</span><strong>{preview.intended}</strong></div>
         </>}
       </div>
+      {compareWith && local && <CompareCurrent local={local} current={compareWith} loadPayload={async () => {
+        const r = await callFn('lib-publish', { action: 'get', record_id: compareWith.record_id }, session)
+        if (!r.ok || !r.data.record) throw new Error(r.data.error || `Lỗi ${r.status}`)
+        return r.data.record.payload
+      }} />}
       {!!preview.errors?.length && <div className="error"><b>Lỗi kiểm tra:</b><ul>{preview.errors.map((e, i) => <li key={i}>{e}</li>)}</ul></div>}
       {!!preview.blockers?.length && <div className="error"><b>Chưa thể sync:</b><ul>{preview.blockers.map(b => <li key={b}>{b}</li>)}</ul></div>}
       {preview.valid && !preview.blockers?.length && !result?.success && <div className="approval">
@@ -263,6 +274,7 @@ function RecordsPanel({ session, refreshKey, filter = '' }) {
           <span className="muted">{g.rows.length} bản{gCurRow ? ` · hiện hành R${gCurRow.revision}` : ' · chưa có bản hiện hành'}</span>
           {pending > 0 && <span className="pill warn">{pending} chờ xuất bản</span>}
           {unverified > 0 && <span className="pill">{unverified} chưa verified</span>}
+          {first.ticker && <a className="link-btn rec-profile" href={tickerHref(first.ticker)} onClick={e => e.stopPropagation()}>Hồ sơ mã →</a>}
         </summary>
         {g.rows.map(row => {
       const role = roles[row.record_id]
@@ -355,6 +367,8 @@ function Admin() {
 const ADMIN_TABS = [
   { id: 'tong-quan', label: 'Hôm nay', group: 'Hằng ngày', icon: 'M5 12l4 4L19 6' },
   { id: 'co-phieu', label: 'Tổng quan cổ phiếu', group: 'Hằng ngày', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
+  // Hồ sơ một mã (#ma/HPG): trang con của Tổng quan cổ phiếu, mở bằng cách bấm vào mã ở bất cứ đâu.
+  { id: 'ma', label: 'Hồ sơ mã', group: 'Hằng ngày', parent: 'co-phieu', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
   { id: 'nhap', label: 'Nhập dữ liệu', group: 'Quy trình xuất bản', step: 1, icon: 'M12 4v11M7 10l5 5 5-5M5 20h14' },
   { id: 'xuat-ban', label: 'Xuất bản', group: 'Quy trình xuất bản', step: 2, icon: 'M4 12l16-8-6 16-2-7-8-1z' },
   { id: 'khoi-chuyen-de', label: 'Khối & chuyên đề', group: 'Quy trình xuất bản', step: 3, icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
@@ -379,8 +393,9 @@ function AdminPalette({ open, onClose, tickers, go, setFilter }) {
   const n = q.trim().toLowerCase()
   const fold = v => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase()
   const items = [
-    ...ADMIN_TABS.filter(t => !n || fold(t.label).includes(fold(n))).map(t => ({ key: `t-${t.id}`, label: t.label, hint: t.group, run: () => go(t.id) })),
+    ...ADMIN_TABS.filter(t => !t.parent || t.id === 'viet-bai').filter(t => !n || fold(t.label).includes(fold(n))).map(t => ({ key: `t-${t.id}`, label: t.label, hint: t.group, run: () => go(t.id) })),
     ...tickers.filter(t => n && t.toLowerCase().startsWith(n)).flatMap(t => [
+      { key: `m-${t}`, label: `${t} · Hồ sơ mã`, hint: 'mọi thứ của mã này', run: () => { window.location.hash = `ma/${t}` } },
       { key: `x-${t}`, label: `${t} · Xuất bản`, hint: 'lọc theo mã', run: () => { setFilter(t); go('xuat-ban') } },
       { key: `k-${t}`, label: `${t} · Khối & chuyên đề`, hint: 'lọc theo mã', run: () => { setFilter(t); go('khoi-chuyen-de') } }])
   ].slice(0, 12)
@@ -449,10 +464,11 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
       </div>)}
     </nav>
     <div className="admin-content">
-    <h2 className="admin-content-title">{current?.label}{current?.step ? <span className="muted"> · bước {current.step} của quy trình xuất bản</span> : null}</h2>
+    {tab !== 'ma' && <h2 className="admin-content-title">{current?.label}{current?.step ? <span className="muted"> · bước {current.step} của quy trình xuất bản</span> : null}</h2>}
     {tab === 'tong-quan' && <TodayPanel session={session} lists={lists} setFilter={setFilter} />}
     {tab === 'co-phieu' && <AdminOverview session={session} lists={lists} onOpen={t => { setFilter(t); go('xuat-ban') }} />}
-    {tab === 'nhap' && <SyncPanel session={session} onSynced={() => setRefreshKey(k => k + 1)} onNext={t => { setFilter(t); go('xuat-ban') }} />}
+    {tab === 'ma' && <TickerProfile session={session} lists={lists} setFilter={setFilter} />}
+    {tab === 'nhap' && <SyncPanel session={session} pub={lists.pub} onSynced={() => setRefreshKey(k => k + 1)} onNext={t => { setFilter(t); go('xuat-ban') }} />}
     {(tab === 'xuat-ban' || tab === 'khoi-chuyen-de') && <div className="filter-bar">
       <label htmlFor="admin-filter">Lọc theo mã</label>
       <input id="admin-filter" type="search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Ví dụ: FPT" />
@@ -462,7 +478,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab === 'xuat-ban' && <RecordsPanel session={session} refreshKey={refreshKey} filter={filter} />}
     {tab === 'khoi-chuyen-de' && <ResearchOpsPanel session={session} callFn={callFn} refreshKey={refreshKey} filter={filter} />}
     {tab === 'thuat-ngu' && <GlossaryAdminPanel session={session} callFn={callFn} />}
-    {tab === 'bai-doc' && <NarrativesAdminPanel session={session} />}
+    {tab === 'bai-doc' && <NarrativesAdminPanel session={session} lists={lists} />}
     {tab === 'bai-viet' && <ArticlesAdminPanel session={session} />}
     {tab === 'viet-bai' && <ArticleEditor session={session} />}
     {tab === 'anh' && <MediaAdminPanel session={session} />}
