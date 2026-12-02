@@ -2669,13 +2669,16 @@ const IMPACT = { CHANGE: { vi: 'Cần thay đổi', tone: 'blue' }, NO_CHANGE: {
 // Theo đặc tả "Một chuyên đề – một bài đọc chính – một lớp dữ liệu kiểm chứng":
 // bài đọc chính = Narrative đã công bố gắn đúng Note Version (server chỉ trả bản đã công bố, đủ quyền); nếu không có thì dùng body của Note.
 // Phần dữ liệu bên dưới là lớp kiểm chứng của cùng bài, không render lại toàn văn, không hiện Operation hay đánh giá tác động nội bộ.
-const LEAD_RE = /^Chuyên đề\s+0*(\d+)\s*[—–-]\s*([^.]+)\.\s*(.*)$/i
+// Dòng in nghiêng đầu bài: "Chuyên đề 02 — phụ đề. Ghi chú…" hoặc "Chuyên đề 01 | Phạm vi… | Thông tin… ". Tách số chuyên đề và phụ đề lên đầu trang.
 function splitLead(lead) {
-  const m = LEAD_RE.exec(lead || '')
-  if (!m) return { no: null, sub: null, rest: lead || '' }
-  // Bỏ câu nhắc lại ngày dữ liệu (đã có ở dòng metadata), giữ ghi chú đơn vị.
-  const rest = m[3].split(/(?<=\.)\s+/).filter(x => !/^Thông tin nghiên cứu đến ngày/i.test(x)).join(' ').trim()
-  return { no: m[1].padStart(2, '0'), sub: m[2].trim(), rest }
+  const text = String(lead || '').trim()
+  const head = /^Chuyên đề\s+0*(\d+)\s*([—–|-])\s*/i.exec(text)
+  if (!head) return { no: null, sub: null, rest: text }
+  let body = text.slice(head[0].length), sub = null
+  if (head[2] !== '|') { const m = /^([^.|]+)[.|]\s*/.exec(body); if (m) { sub = m[1].trim(); body = body.slice(m[0].length) } }
+  // Câu nhắc lại ngày dữ liệu đã có ở dòng metadata nên bỏ; phần còn lại (phạm vi, đơn vị) giữ làm ghi chú biên tập.
+  const rest = body.split(/\s*\|\s*|(?<=\.)\s+/).filter(x => x && !/^Thông tin nghiên cứu đến ngày/i.test(x)).map(x => /[.!?:;]$/.test(x) ? x : `${x}.`).join(' ').trim()
+  return { no: head[1].padStart(2, '0'), sub, rest }
 }
 const QUALITY_SCOPE = { SCOPED_PARTIAL: 'Nghiên cứu trong phạm vi đã nêu, còn phần chưa xác minh', FULL: 'Đầy đủ trong phạm vi đã nêu' }
 
@@ -2703,7 +2706,7 @@ function NotePage({ ticker, exchange, id }) {
   const noteRefs = useNarrativeRefContext({ payload: baseRec.data?.payload, revision: baseRec.data?.revision, asOf: baseRec.data?.cutoff, extraSources: p.sources })
   const active = useScrollSpy(sections.map(s => s.id), Boolean(parsed))
   const [size, setSize] = useReaderSize()
-  const articleMeta = narrOk ? narr.data : { title: n?.title, target_type: 'note_version', cutoff: n?.cutoff, published_at: n?.published_at, visibility: n?.visibility }
+  const articleMeta = narrOk ? { ...narr.data, subtitle: null } : { title: n?.title, target_type: 'note_version', cutoff: n?.cutoff, published_at: n?.published_at, visibility: n?.visibility }
   const ev = p.evidence || [], src = p.sources || []
   return <SourcesContext.Provider value={sourceMap}>
     <div className="rl rl-reader" style={{ '--reader-scale': size }}>
@@ -2717,7 +2720,7 @@ function NotePage({ ticker, exchange, id }) {
           <ReportHeader back={<a className="rl-back" href={profileHref(item, 'chuyen-de')}>← Chuyên đề của {ticker}</a>}
             kicker={<>InvStock / <a href={researchHref(item)}>{ticker}</a> / Chuyên đề</>} title={title}
             sub={<>
-              {lead.sub && <p className="rl-note-sub">{lead.sub}</p>}
+              {(parsed?.subtitle || lead.sub) && <p className="rl-note-sub">{parsed?.subtitle || lead.sub}</p>}
               <p className="rl-note-line">{lead.no ? `Chuyên đề ${lead.no} · ` : ''}{NOTE_TOPIC[n.topic] || 'Chuyên đề'} · Dữ liệu đến {dateText(n.cutoff)} · Công bố {dateText(n.published_at)}{n.note_version > 1 ? ` · Phiên bản ${n.note_version}` : ''}</p>
             </>} />
           <div className="rl-status-line">
