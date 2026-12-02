@@ -50,7 +50,7 @@
   .rl-idx{justify-content:space-between;overflow-x:auto;scrollbar-width:none}
   .rl-idx::-webkit-scrollbar{display:none}
 }
-@media (max-width:520px){.rl-idx .rl-spark{display:none}.rl-idx{gap:12px;padding:0 14px}}
+@media (max-width:520px){.rl-idx .rl-spark,.rl-idx small{display:none}.rl-idx{gap:10px;padding:0 14px;font-size:12.5px;justify-content:space-around}.rl-idx-i{gap:5px}}
 
 /* Kệ (một phần của trang chủ) */
 .rl-shelf{margin:30px 0 8px}
