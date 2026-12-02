@@ -2662,10 +2662,23 @@ function Markdown({ text }) {
 }
 
 const EVIDENCE_KIND = { FACT: 'Dữ kiện', METRIC: 'Chỉ số', ASSUMPTION: 'Giả định', EXTERNAL_VIEW: 'Quan điểm bên ngoài', COUNTEREVIDENCE: 'Phản chứng' }
-const EVIDENCE_STATUS = { VERIFIED: 'Đã xác minh', REPORTED: 'Theo công bố', ESTIMATED: 'Ước tính', UNVERIFIED: 'Chưa xác minh' }
+const EVIDENCE_STATUS = { VERIFIED: 'Đã đối chiếu', REPORTED: 'Được công bố', ESTIMATED: 'Ước tính', UNVERIFIED: 'Chưa xác minh' }
 const IMPACT = { CHANGE: { vi: 'Cần thay đổi', tone: 'blue' }, NO_CHANGE: { vi: 'Không đổi', tone: 'gray' }, NEEDS_REVIEW: { vi: 'Cần rà soát', tone: 'amber' } }
 
 // Trang đọc một chuyên đề (đường dẫn cố định theo note_version_id).
+// Theo đặc tả "Một chuyên đề – một bài đọc chính – một lớp dữ liệu kiểm chứng":
+// bài đọc chính = Narrative đã công bố gắn đúng Note Version (server chỉ trả bản đã công bố, đủ quyền); nếu không có thì dùng body của Note.
+// Phần dữ liệu bên dưới là lớp kiểm chứng của cùng bài, không render lại toàn văn, không hiện Operation hay đánh giá tác động nội bộ.
+const LEAD_RE = /^Chuyên đề\s+0*(\d+)\s*[—–-]\s*([^.]+)\.\s*(.*)$/i
+function splitLead(lead) {
+  const m = LEAD_RE.exec(lead || '')
+  if (!m) return { no: null, sub: null, rest: lead || '' }
+  // Bỏ câu nhắc lại ngày dữ liệu (đã có ở dòng metadata), giữ ghi chú đơn vị.
+  const rest = m[3].split(/(?<=\.)\s+/).filter(x => !/^Thông tin nghiên cứu đến ngày/i.test(x)).join(' ').trim()
+  return { no: m[1].padStart(2, '0'), sub: m[2].trim(), rest }
+}
+const QUALITY_SCOPE = { SCOPED_PARTIAL: 'Nghiên cứu trong phạm vi đã nêu, còn phần chưa xác minh', FULL: 'Đầy đủ trong phạm vi đã nêu' }
+
 function NotePage({ ticker, exchange, id }) {
   const item = { ticker, exchange }
   const res = useApi({ action: 'note', id }, [id])
@@ -2673,78 +2686,123 @@ function NotePage({ ticker, exchange, id }) {
   const p = n?.payload || {}
   const sourceMap = useMemo(() => Object.fromEntries((p.sources || []).map(s => [s.id, s])), [p.sources])
   const path = noteHref(item, id)
-  const title = n ? n.title : `${ticker} · chuyên đề`
-  useEffect(() => { document.title = `${title} · InvStock` }, [title])
-  useEffect(() => { if (n) upsertTab({ path, kind: 'note', title: `${ticker} · ${NOTE_TOPIC[n.topic] || 'Chuyên đề'}`, sub: n.title }) }, [path, n?.title]) // eslint-disable-line react-hooks/exhaustive-deps
-  const primary = (n?.links || []).find(l => l.role === 'PRIMARY')
-  // Bài đọc của chuyên đề (nếu có) hiện trước; phần dữ liệu có cấu trúc của chuyên đề chuyển sang mục "Dữ liệu chuyên đề".
   const narrList = useApi({ _fn: 'narr', action: 'list', ticker, exchange }, [ticker, exchange])
-  const nm = (narrList.data?.narratives || []).find(x => x.note_version_id === id) || null
+  // Chỉ Narrative gắn đúng phiên bản chuyên đề này (không lấy bài đọc Full Research, không lấy bản mới nhất của cả mã).
+  const nm = (narrList.data?.narratives || []).find(x => x.target_type === 'note_version' && x.note_version_id === id) || null
   const narr = useApi(nm ? { _fn: 'narr', action: 'get', id: nm.narrative_id } : null, [nm?.narrative_id])
-  const parsed = useMemo(() => narr.data?.body_md ? parseNarrative(narr.data.body_md) : null, [narr.data])
-  const narrSections = useMemo(() => parsed ? narrativeSections(parsed.body) : [], [parsed])
-  // Bài đọc chuyên đề tra số liệu trong bản Full Research làm nền của chuyên đề.
+  const narrOk = Boolean(nm && narr.data?.body_md)
+  const waitingNarr = narrList.loading || (nm && narr.loading)
+  const source = narrOk ? narr.data.body_md : (!waitingNarr && p.body?.text) || ''
+  const parsed = useMemo(() => source ? parseNarrative(source) : null, [source])
+  const lead = splitLead(parsed?.lead)
+  const sections = useMemo(() => parsed ? narrativeSections(parsed.body) : [], [parsed])
+  const title = (narrOk && narr.data.title) || n?.title || `${ticker} · chuyên đề`
+  useEffect(() => { document.title = `${title} · InvStock` }, [title])
+  useEffect(() => { if (n) upsertTab({ path, kind: 'note', title: `${ticker} · ${NOTE_TOPIC[n.topic] || 'Chuyên đề'}`, sub: title }) }, [path, title]) // eslint-disable-line react-hooks/exhaustive-deps
   const baseRec = useApi(parsed && n?.base_record_id ? { action: 'record', id: n.base_record_id } : null, [Boolean(parsed), n?.base_record_id])
   const noteRefs = useNarrativeRefContext({ payload: baseRec.data?.payload, revision: baseRec.data?.revision, asOf: baseRec.data?.cutoff, extraSources: p.sources })
-  const [view, setView] = useState(() => window.location.hash === '#du-lieu' ? 'data' : 'doc')
-  const showDoc = Boolean(nm) && view === 'doc'
-  const active = useScrollSpy(narrSections.map(s => s.id), showDoc && Boolean(parsed))
+  const active = useScrollSpy(sections.map(s => s.id), Boolean(parsed))
   const [size, setSize] = useReaderSize()
-  const switchView = v => { setView(v); window.scrollTo({ top: 0 }) }
+  const articleMeta = narrOk ? narr.data : { title: n?.title, target_type: 'note_version', cutoff: n?.cutoff, published_at: n?.published_at, visibility: n?.visibility }
+  const ev = p.evidence || [], src = p.sources || []
   return <SourcesContext.Provider value={sourceMap}>
     <div className="rl rl-reader" style={{ '--reader-scale': size }}>
       <TopBar>{n && <div className="rl-topbar-title"><b>{ticker}</b><span>{NOTE_TOPIC[n.topic] || 'Chuyên đề'}</span></div>}
-        {showDoc && <SizeControl size={size} setSize={setSize} />}</TopBar>
+        {parsed && <SizeControl size={size} setSize={setSize} />}</TopBar>
       <main className="rl-main rl-note-page">
         {!n && <a className="rl-back" href={profileHref(item, 'chuyen-de')}>← Chuyên đề của {ticker}</a>}
         {res.loading && <Skeleton rows={4} />}
         {res.error && <Empty tone="error">Không mở được chuyên đề ({res.error}). Chuyên đề có thể đã thu hồi hoặc chỉ dành cho thành viên.</Empty>}
         {n && <>
           <ReportHeader back={<a className="rl-back" href={profileHref(item, 'chuyen-de')}>← Chuyên đề của {ticker}</a>}
-            kicker={`${NOTE_TOPIC[n.topic] || 'Chuyên đề'} · ${ticker} · Dữ liệu đến ${dateText(n.cutoff)}`} title={nm ? nm.title : n.title}
-            sub={`Thời điểm đánh giá ${dateText(n.as_of)} · Công bố ${dateText(n.published_at)}${n.note_version > 1 ? ` · Phiên bản ${n.note_version}` : ''}`} />
+            kicker={<>InvStock / <a href={researchHref(item)}>{ticker}</a> / Chuyên đề</>} title={title}
+            sub={<>
+              {lead.sub && <p className="rl-note-sub">{lead.sub}</p>}
+              <p className="rl-note-line">{lead.no ? `Chuyên đề ${lead.no} · ` : ''}{NOTE_TOPIC[n.topic] || 'Chuyên đề'} · Dữ liệu đến {dateText(n.cutoff)} · Công bố {dateText(n.published_at)}{n.note_version > 1 ? ` · Phiên bản ${n.note_version}` : ''}</p>
+            </>} />
           <div className="rl-status-line">
             <Badge map={NOTE_OUTCOME} value={n.outcome} code={false} />
-            {primary && <span>Mục chính <b>{MODULES[primary.module_key] || primary.module_key}</b></span>}
             {p.base && <span>Viết trên <a href={recordHref(item, p.base.record_id)}>R{p.base.revision}</a></span>}
             {!p.base && <span className="rl-muted">Chưa có bản Full Research làm cơ sở</span>}
+            <span className="rl-muted">Chuyên đề là nghiên cứu bổ sung, không tự thay đổi định giá, điểm hay quyết định của bản hiện hành.</span>
           </div>
-          <div className="rl-note-notice">Chuyên đề là nghiên cứu bổ sung. Nó không tự thay đổi định giá, điểm hay quyết định của bản hiện hành.</div>
-          {nm && <nav className="rl-nv-switch" aria-label="Cách đọc chuyên đề">
-            <button type="button" className={showDoc ? 'active' : ''} aria-pressed={showDoc} onClick={() => switchView('doc')}>Bài đọc<small>văn bản liền mạch</small></button>
-            <button type="button" className={!showDoc ? 'active' : ''} aria-pressed={!showDoc} onClick={() => switchView('data')}>Dữ liệu chuyên đề<small>câu hỏi, bằng chứng, nguồn</small></button>
-          </nav>}
-          {showDoc && narr.loading && <Skeleton rows={6} />}
-          {showDoc && narr.error && <Empty tone="error">Chưa tải được bài đọc ({narr.error}).</Empty>}
-          {showDoc && narr.data && parsed && <div className="rl-layout rl-nv-layout">
-            <SectionNav sections={narrSections} active={active} />
-            <NarrativeArticle n={narr.data} parsed={parsed} revision={null} refs={noteRefs} cite={`${narr.data?.title || ''}, chuyên đề ${ticker}`} kicker={`Bài đọc chuyên đề · ${ticker}`} compact>
-              <div className="rl-nv-next"><button type="button" className="rl-nv-more" onClick={() => switchView('data')}>Xem dữ liệu chuyên đề: câu hỏi nghiên cứu, bằng chứng, rủi ro và nguồn →</button></div>
-            </NarrativeArticle>
+          <nav className="rl-note-tabs" aria-label="Phần của chuyên đề">
+            <a href="#bai-nghien-cuu">Bài nghiên cứu</a>
+            <a href="#du-lieu">Dữ liệu và bằng chứng <small>{ev.length}</small></a>
+            <a href="#nguon">Nguồn <small>{src.length}</small></a>
+          </nav>
+          <div id="bai-nghien-cuu" className="rl-anchor" />
+          {waitingNarr && <Skeleton rows={6} />}
+          {parsed && <div className="rl-layout rl-nv-layout">
+            <SectionNav sections={sections} active={active} />
+            <NarrativeArticle n={articleMeta} parsed={{ ...parsed, lead: lead.rest || '' }} revision={null} refs={noteRefs}
+              cite={`${title}, chuyên đề ${ticker}`} kicker={narrOk ? `Bài nghiên cứu · ${ticker}` : `Bài nghiên cứu · ${ticker} · toàn văn chuyên đề`} compact />
           </div>}
-          {!showDoc && <>
-          {nm && n.title !== nm.title && <p className="rl-muted rl-small">Tên chuyên đề trong dữ liệu: {n.title}</p>}
-          <section className="rl-section"><h2>Câu hỏi nghiên cứu</h2><p><Term>{p.research_question}</Term></p><p className="rl-muted rl-small">Phạm vi: <Term>{p.scope}</Term></p></section>
-          <section className="rl-section"><Markdown text={p.body?.text} /></section>
-          {p.evidence?.length > 0 && <section className="rl-section"><h2>Bằng chứng</h2>
-            <div className="rl-table-wrap"><table className="rl-table"><thead><tr><th>Loại</th><th>Nội dung</th><th className="num">Giá trị</th><th>Kỳ</th><th>Trạng thái</th><th>Nguồn</th></tr></thead>
-              <tbody>{p.evidence.map((e, k) => <tr key={k}><td>{EVIDENCE_KIND[e.kind] || e.kind}</td><td><Term>{e.statement}</Term></td>
-                <td className="num">{e.value == null ? '—' : typeof e.value === 'number' ? num(e.value) : e.value}{e.unit ? ` ${e.unit}` : ''}</td>
-                <td>{e.period || '—'}</td><td>{EVIDENCE_STATUS[e.status] || e.status}</td><td><Refs ids={e.source_ids} /></td></tr>)}</tbody></table></div>
-          </section>}
-          {p.risks?.length > 0 && <section className="rl-section"><h2>Rủi ro</h2><BulletList items={p.risks} /></section>}
-          {p.gaps?.length > 0 && <section className="rl-section"><Gaps title="Còn thiếu" items={p.gaps.map(g => `${g.description} (${g.materiality === 'MATERIAL' ? 'trọng yếu' : 'nhỏ'}): ${g.impact}`)} /></section>}
-          {p.impact_review?.length > 0 && <section className="rl-section"><h2>Tác động tới bài chính</h2>
-            <ul className="rl-impact">{p.impact_review.map((r, k) => <li key={k}><b title={r.path}>{blockTitle(r.path)}</b> <Badge map={IMPACT} value={r.result} code={false} /> <Term>{r.reason}</Term></li>)}</ul>
-          </section>}
-          {p.sources?.length > 0 && <SourcesBlock sources={p.sources} />}
-          </>}
+          {!waitingNarr && !parsed && <Empty>Chuyên đề này chưa có toàn văn. Phần dữ liệu và bằng chứng ở bên dưới.</Empty>}
+          <NoteEvidence item={item} n={n} p={p} />
         </>}
       </main>
-      {showDoc && <BackToTop />}
+      {parsed && <BackToTop />}
       <Footer />
     </div>
   </SourcesContext.Provider>
+}
+
+// Lớp kiểm chứng của chuyên đề: mặc định hiện câu hỏi, phạm vi và số lượng; độc giả mở từng nhóm để xem đủ.
+function NoteEvidence({ item, n, p }) {
+  const ev = p.evidence || [], src = p.sources || [], risks = p.risks || [], gaps = p.gaps || []
+  const [q, setQ] = useState(''), [kind, setKind] = useState(''), [status, setStatus] = useState(''), [period, setPeriod] = useState('')
+  const count = (list, key) => list.reduce((m, x) => (m[x[key]] = (m[x[key]] || 0) + 1, m), {})
+  const kinds = count(ev, 'kind'), statuses = count(ev, 'status'), periods = count(ev, 'period')
+  const nq = normRef(q)
+  const shown = ev.filter(e => (!kind || e.kind === kind) && (!status || e.status === status) && (!period || e.period === period) && (!nq || normRef(e.statement).includes(nq)))
+  const material = gaps.filter(g => g.materiality === 'MATERIAL').length
+  const links = [...(n.links || p.module_links || [])].sort((a, b) => (a.role === 'PRIMARY' ? -1 : 0) - (b.role === 'PRIMARY' ? -1 : 0))
+  const summary = (m, map) => Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${(map[k] || k).toLowerCase()}`).join(' · ')
+  return <section className="rl-note-data" id="du-lieu" aria-labelledby="du-lieu-h">
+    <h2 id="du-lieu-h">Dữ liệu và bằng chứng của chuyên đề</h2>
+    <p className="rl-muted">Phần kiểm chứng cho bài nghiên cứu phía trên, không phải một bài viết khác.</p>
+    <div className="rl-note-facts">
+      <div><b>Câu hỏi nghiên cứu</b><p><Term>{p.research_question}</Term></p></div>
+      <div><b>Phạm vi, kỳ dữ liệu và phương pháp</b>
+        <p><Term>{p.scope}</Term></p>
+        <p className="rl-small">Dữ liệu đến <b>{dateText(p.cutoff || n.cutoff)}</b>{p.base ? <> · Nền: <a href={recordHref(item, p.base.record_id)}>Full Research R{p.base.revision}</a></> : null}{p.quality?.scope_level ? <> · Mức độ: {QUALITY_SCOPE[p.quality.scope_level] || p.quality.scope_level}</> : null}</p>
+        {p.quality?.notes && <p className="rl-small rl-muted"><Term>{p.quality.notes}</Term></p>}
+      </div>
+    </div>
+    {ev.length > 0 && <details className="rl-note-group">
+      <summary><b>Bằng chứng định lượng</b><span>{ev.length} mục · {summary(statuses, EVIDENCE_STATUS)}</span></summary>
+      <div className="rl-ev-filters" role="search">
+        <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm trong bằng chứng…" aria-label="Tìm trong bằng chứng" />
+        <select value={kind} onChange={e => setKind(e.target.value)} aria-label="Loại bằng chứng"><option value="">Mọi loại</option>{Object.keys(kinds).map(k => <option key={k} value={k}>{EVIDENCE_KIND[k] || k} ({kinds[k]})</option>)}</select>
+        <select value={period} onChange={e => setPeriod(e.target.value)} aria-label="Kỳ"><option value="">Mọi kỳ</option>{Object.keys(periods).map(k => <option key={k} value={k}>{k} ({periods[k]})</option>)}</select>
+        <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Trạng thái"><option value="">Mọi trạng thái</option>{Object.keys(statuses).map(k => <option key={k} value={k}>{EVIDENCE_STATUS[k] || k} ({statuses[k]})</option>)}</select>
+        <span className="rl-muted rl-small" aria-live="polite">{shown.length}/{ev.length}</span>
+      </div>
+      <div className="rl-table-wrap"><table className="rl-table rl-ev-table"><thead><tr><th>Loại</th><th>Nội dung</th><th className="num">Giá trị</th><th>Kỳ</th><th>Trạng thái</th><th>Nguồn</th></tr></thead>
+        <tbody>{shown.map((e, k) => <tr key={k}><td>{EVIDENCE_KIND[e.kind] || e.kind}</td><td><Term>{e.statement}</Term></td>
+          <td className="num">{e.value == null ? '—' : typeof e.value === 'number' ? num(e.value) : e.value}{e.unit ? ` ${e.unit}` : ''}</td>
+          <td>{e.period || '—'}</td><td><span className={`rl-ev-st st-${String(e.status).toLowerCase()}`}>{EVIDENCE_STATUS[e.status] || e.status}</span></td><td><Refs ids={e.source_ids} /></td></tr>)}</tbody></table></div>
+    </details>}
+    <details className="rl-note-group" id="nguon">
+      <summary><b>Nguồn tài liệu</b><span>{src.length} tài liệu</span></summary>
+      <SourcesBlock sources={src} />
+    </details>
+    {(risks.length > 0 || gaps.length > 0) && <details className="rl-note-group">
+      <summary><b>Rủi ro và vấn đề chưa được giải quyết</b><span>{risks.length} rủi ro · {gaps.length} vấn đề còn mở{material ? `, ${material} trọng yếu` : ''}</span></summary>
+      {risks.length > 0 && <><h3>Rủi ro</h3><BulletList items={risks} /></>}
+      {gaps.length > 0 && <><h3>Vấn đề chưa xác minh</h3><ul className="rl-gap-list">{gaps.map((g, k) => <li key={k}>
+        <span className={`rl-ev-st ${g.materiality === 'MATERIAL' ? 'st-material' : ''}`}>{g.materiality === 'MATERIAL' ? 'Trọng yếu' : 'Nhỏ'}</span> <Term>{g.description}</Term>
+        {g.impact && <div className="rl-muted rl-small">Ảnh hưởng: <Term>{g.impact}</Term></div>}</li>)}</ul></>}
+    </details>}
+    {(links.length > 0 || p.base) && <details className="rl-note-group">
+      <summary><b>Nội dung nghiên cứu liên quan</b><span>{links.length} mục của bài chính{p.base ? ` · R${p.base.revision}` : ''}</span></summary>
+      <ul className="rl-note-links">
+        {p.base && <li><a href={recordHref(item, p.base.record_id)}>Full Research {item.ticker} R{p.base.revision}</a> <span className="rl-muted rl-small">bản làm nền của chuyên đề</span></li>}
+        {links.map(l => <li key={l.module_key}>{MODULES[l.module_key] || l.module_key}{l.role === 'PRIMARY' && <span className="rl-ev-st st-verified"> Mục chính</span>}</li>)}
+      </ul>
+    </details>}
+  </section>
 }
 
 function HistoryState({ history }) {
