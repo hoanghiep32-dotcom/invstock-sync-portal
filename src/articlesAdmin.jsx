@@ -371,8 +371,9 @@ function Categories({ server, call, reload, say }) {
 
 function Published({ server, call, reload, say, headers, onPreview }) {
   const [filter, setFilter] = useState('')
+  const [tab, setTab] = useState('all')
   const cats = Object.fromEntries(server.categories.map(c => [c.slug, c]))
-  const shown = server.articles.filter(a => !filter.trim() || `${a.title} ${a.slug} ${(a.categories || []).join(' ')}`.toLowerCase().includes(filter.trim().toLowerCase()))
+  const shown = server.articles.filter(a => (tab === 'all' || a.status === tab) && (!filter.trim() || `${a.title} ${a.slug} ${(a.categories || []).map(c => cats[c]?.name || c).join(' ')}`.toLowerCase().includes(filter.trim().toLowerCase())))
   const act = async (body, done) => {
     const r = await call(body)
     if (!r.ok) { say('error', `Chưa thực hiện: ${r.data.error}`); return }
@@ -388,7 +389,10 @@ function Published({ server, call, reload, say, headers, onPreview }) {
   return <>
     <h3>3. Bài trên Library ({server.articles.length}{server.articles.length ? `: ${counts.published || 0} đang xuất bản, ${counts.draft || 0} nháp${counts.unpublished ? `, ${counts.unpublished} đã gỡ` : ''}` : ''})</h3>
     {server.loading && <p className="muted">Đang tải…</p>}
-    {server.articles.length > 0 && <div className="filter-bar"><label htmlFor="art-filter">Lọc</label><input id="art-filter" type="search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Tên bài, chuyên mục…" /></div>}
+    {server.articles.length > 0 && <div className="filter-bar art-filter">
+      <span className="art-tabs" role="group" aria-label="Trạng thái">{[['all', 'Tất cả', server.articles.length], ['published', 'Đang xuất bản', counts.published || 0], ['draft', 'Nháp', counts.draft || 0], ['unpublished', 'Đã gỡ', counts.unpublished || 0]]
+        .filter(([k, , n]) => k === 'all' || n > 0).map(([k, l, n]) => <button key={k} type="button" className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} <small>{n}</small></button>)}</span>
+      <input id="art-filter" type="search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Lọc theo tên bài, chuyên mục…" aria-label="Lọc" /></div>}
     {server.articles.length > 0 && <div className="art-table-wrap"><table className="art-table">
       <thead><tr><th>Bài</th><th>Ngày</th><th>Chuyên mục</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
       <tbody>{shown.map(a => <tr key={a.slug}>
@@ -400,11 +404,16 @@ function Published({ server, call, reload, say, headers, onPreview }) {
         <td className="art-actions">
           <a className="button secondary" href={`#viet-bai/${a.slug}`}>Sửa</a>
           <button className="button subtle" type="button" onClick={() => open(a)}>Xem</button>
-          {a.status === 'published' && <a className="button subtle" href={`/bai-viet/${a.slug}`} target="_blank" rel="noreferrer">Mở</a>}
           {a.status !== 'published' && <button className="button secondary" type="button" onClick={() => act({ action: 'publish', slug: a.slug }, `Đã xuất bản “${a.title}”.`)}>Xuất bản</button>}
-          {a.status === 'published' && <button className="button subtle" type="button" onClick={() => { const reason = window.prompt('Lý do gỡ bài xuống (người đọc sẽ không thấy bài):'); if (reason) act({ action: 'unpublish', slug: a.slug, reason }, `Đã gỡ “${a.title}”.`) }}>Gỡ xuống</button>}
-          <button className="button subtle" type="button" onClick={() => act({ action: 'set_featured', slug: a.slug, featured: !a.featured }, a.featured ? 'Đã bỏ nổi bật.' : 'Đã đặt nổi bật (lên đầu trang Bài viết).')}>{a.featured ? 'Bỏ nổi bật' : 'Nổi bật'}</button>
-          {!a.first_published_at && <button className="button subtle" type="button" onClick={() => { if (window.confirm(`Xóa bản nháp “${a.title}” và ảnh của nó?`)) act({ action: 'delete', slug: a.slug }, 'Đã xóa bản nháp.') }}>Xóa</button>}
+          <details className="art-more" onToggle={e => { if (e.currentTarget.open) document.querySelectorAll('.art-more[open]').forEach(d => { if (d !== e.currentTarget) d.open = false }) }}>
+            <summary aria-label="Thao tác khác" title="Thao tác khác">⋯</summary>
+            <div className="art-more-menu">
+              {a.status === 'published' && <a href={`/bai-viet/${a.slug}`} target="_blank" rel="noreferrer">Mở trang bài ↗</a>}
+              <button type="button" onClick={() => act({ action: 'set_featured', slug: a.slug, featured: !a.featured }, a.featured ? 'Đã bỏ nổi bật.' : 'Đã đặt nổi bật (lên đầu trang Bài viết).')}>{a.featured ? 'Bỏ nổi bật' : 'Đặt nổi bật'}</button>
+              {a.status === 'published' && <button type="button" onClick={() => { const reason = window.prompt('Lý do gỡ bài xuống (người đọc sẽ không thấy bài):'); if (reason) act({ action: 'unpublish', slug: a.slug, reason }, `Đã gỡ “${a.title}”.`) }}>Gỡ xuống</button>}
+              {!a.first_published_at && <button type="button" className="danger" onClick={() => { if (window.confirm(`Xóa bản nháp “${a.title}” và ảnh của nó?`)) act({ action: 'delete', slug: a.slug }, 'Đã xóa bản nháp.') }}>Xóa bản nháp</button>}
+            </div>
+          </details>
         </td>
       </tr>)}</tbody>
     </table></div>}

@@ -313,7 +313,7 @@ export function stripCssJunk(md = '') {
   return out.join('\n').replace(/^(?:\s*>\s*\n)+(?=\s*\n|$)/gm, '').replace(/\n{3,}/g, '\n\n')
 }
 
-export function ArticleView({ a, related = [], cats = {}, sections = [], preview = false }) {
+export function ArticleView({ a, related = [], cats = {}, sections = [], preview = false, onImage }) {
   const [copied, setCopied] = useState(false)
   const copy = () => { navigator.clipboard?.writeText(window.location.origin + articleHref(a.slug)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600) }) }
   // Ảnh đại diện đã hiện ở đầu bài thì bỏ ảnh trùng ở dòng đầu thân bài.
@@ -339,7 +339,7 @@ export function ArticleView({ a, related = [], cats = {}, sections = [], preview
       {sections.length >= 3 && <nav className="ar-toc" aria-label="Mục lục"><b>Nội dung chính</b>{sections.map(s => <a key={s.id} href={`#${s.id}`} className={`l${s.level}`}>{s.title}</a>)}</nav>}
       <article className="ar-body">
         {a.cover_image && <figure className="ar-hero-img"><img src={a.cover_image} alt={a.cover_alt || ''} />{a.cover_alt && <figcaption>{a.cover_alt}</figcaption>}</figure>}
-        <NarrativeBody text={body} />
+        <NarrativeBody text={body} onImage={onImage} />
         {(a.tags?.length > 0 || a.tickers?.length > 0) && <div className="ar-foot-tags">
           {a.tickers?.map(t => <a key={t} className="ar-ticker" href={`/co-phieu/${t}`}>{t}</a>)}
           {a.tags?.map(t => <a key={t} href={tagHref(t)}>#{t}</a>)}
