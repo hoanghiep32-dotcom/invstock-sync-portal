@@ -5,8 +5,10 @@ import { parseDirective } from './narrative.jsx'
 
 const IMG_RE = /^\s*!\[([^\]]*)\]\(((?:https?:\/\/|blob:)[^)\s]+)(?:\s+"([^"]*)")?\)(?:\{([^{}]*)\})?\s*$/
 const CAP_RE = /^\s*(?:\*([^*].*)\*|_([^_].*)_)\s*$/
-const OPEN_RE = /^\s*:::\s*(gallery|slider)\b\s*(.*)$/
-export const GROUP_KINDS = { gallery: 'Gallery (lưới ảnh)', slider: 'Slider (băng ảnh vuốt)' }
+const OPEN_RE = /^\s*:::\s*(gallery|slider|canh-nhau|so-sanh)(?![a-z-])\s*(.*)$/
+export const GROUP_KINDS = { gallery: 'Gallery (lưới ảnh)', slider: 'Slider (băng ảnh vuốt)', 'canh-nhau': 'Ảnh cạnh nhau (2–3 ảnh)', 'so-sanh': 'So sánh trước / sau (2 ảnh)' }
+// Số ảnh hợp lệ cho từng kiểu khối.
+export const GROUP_LIMITS = { gallery: [2, 60], slider: [2, 60], 'canh-nhau': [2, 3], 'so-sanh': [2, 2] }
 
 export function scanImages(md) {
   const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n')
@@ -141,7 +143,13 @@ export function updateGroup(md, g, { kind, opts, caption }) {
 }
 
 // Khối mới từ các ảnh vừa tải lên.
+// items: [{ url, alt, caption?, credit? }] (ảnh vừa tải lên hoặc chọn từ thư viện).
 export function newGroupText(kind, items, opts = {}) {
   const o = optsText(kind === 'gallery' ? { cot: Math.min(4, Math.max(2, items.length >= 4 ? 3 : items.length)), ...opts } : opts)
-  return `\n:::${kind}${o ? ` ${o}` : ''}\n${items.map(x => imageLine({ alt: x.alt, src: x.url, opts: {} })).join('\n')}\n:::\n`
+  const lines = items.flatMap(x => unitText({ alt: x.alt || '', src: x.url, title: '', opts: x.credit ? { nguon: x.credit } : {}, caption: x.caption || '' }))
+  return `\n:::${kind}${o ? ` ${o}` : ''}\n${lines.join('\n')}\n:::\n`
+}
+// Một ảnh đứng riêng kèm chú thích (nếu có).
+export function singleImageText(x) {
+  return `\n${unitText({ alt: x.alt || '', src: x.url, title: '', opts: x.credit ? { nguon: x.credit } : {}, caption: x.caption || '' }).join('\n')}\n`
 }

@@ -8,7 +8,7 @@
 //   /bai-viet/<slug>              một bài
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
-import { NarrativeBody, narrativeSections } from './narrative.jsx'
+import { NarrativeBody, narrativeSections, srcSetOf } from './narrative.jsx'
 import './articles.css'
 
 const API = `${SUPABASE_URL}/functions/v1/lib-articles`
@@ -66,9 +66,11 @@ function CatLabel({ slug, cats, small = false }) {
   return <a className={`ar-label${small ? ' small' : ''}`} href={catHref(slug)} style={c?.color ? { '--lab': c.color } : undefined}>{c?.name || slug}</a>
 }
 
+// Ảnh đại diện trong thẻ bài: cắt quanh điểm lấy nét (cover_focus) nếu có; dùng bản nhỏ 800 / 1.600 px khi đã tạo.
 function Cover({ a, className = '' }) {
   return a.cover_image
-    ? <img className={`ar-cover ${className}`} src={a.cover_image} alt={a.cover_alt || ''} loading="lazy" decoding="async" />
+    ? <img className={`ar-cover ${className}`} src={a.cover_image} srcSet={a.cover_variants ? srcSetOf({ [a.cover_image]: a.cover_variants }, a.cover_image) : undefined}
+      sizes="(max-width: 720px) 100vw, 640px" style={a.cover_focus ? { objectPosition: a.cover_focus } : undefined} alt={a.cover_alt || ''} loading="lazy" decoding="async" />
     : <div className={`ar-cover ar-cover-empty ${className}`} aria-hidden="true"><span>{(a.title || '?').slice(0, 1)}</span></div>
 }
 
@@ -313,6 +315,29 @@ export function stripCssJunk(md = '') {
   return out.join('\n').replace(/^(?:\s*>\s*\n)+(?=\s*\n|$)/gm, '').replace(/\n{3,}/g, '\n\n')
 }
 
+// Loạt bài: hộp "Bài k/n" ở đầu bài (mở ra để xem cả loạt) và bài trước / bài sau ở cuối bài. Bài dự kiến chỉ có tên.
+function SeriesBox({ s }) {
+  const n = s.items.length, k = s.items.findIndex(x => x.current)
+  return <details className="ar-series">
+    <summary><span className="ar-series-kicker">Loạt bài</span><b>{s.title}</b><span className="ar-series-pos">{k >= 0 ? `Bài ${k + 1}/${n}` : `${n} bài`}</span></summary>
+    {s.description && <p className="ar-series-desc">{s.description}</p>}
+    <ol>{s.items.map((x, j) => <li key={x.slug || `p${j}`} className={x.current ? 'on' : x.planned ? 'planned' : ''}>
+      {x.current ? <b>{x.title}</b> : x.planned ? <span>{x.title} <small>sắp ra</small></span> : <a href={articleHref(x.slug)}>{x.title}</a>}</li>)}</ol>
+  </details>
+}
+function SeriesNav({ s }) {
+  const k = s.items.findIndex(x => x.current)
+  if (k < 0) return null
+  const prev = s.items.slice(0, k).reverse().find(x => x.slug), next = s.items.slice(k + 1).find(x => x.slug)
+  const soon = !next && s.items.slice(k + 1).find(x => x.planned)
+  if (!prev && !next && !soon) return null
+  return <nav className="ar-series-nav" aria-label={`Loạt bài ${s.title}`}>
+    {prev ? <a href={articleHref(prev.slug)} className="prev"><small>← Bài trước</small><b>{prev.title}</b></a> : <span />}
+    {next ? <a href={articleHref(next.slug)} className="next"><small>Bài tiếp theo →</small><b>{next.title}</b></a>
+      : soon ? <span className="next soon"><small>Bài tiếp theo (sắp ra)</small><b>{soon.title}</b></span> : <span />}
+  </nav>
+}
+
 export function ArticleView({ a, related = [], cats = {}, sections = [], preview = false, onImage }) {
   const [copied, setCopied] = useState(false)
   const copy = () => { navigator.clipboard?.writeText(window.location.origin + articleHref(a.slug)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600) }) }
@@ -338,8 +363,10 @@ export function ArticleView({ a, related = [], cats = {}, sections = [], preview
     <div className={`ar-article${sections.length >= 3 ? ' with-toc' : ''}`}>
       {sections.length >= 3 && <nav className="ar-toc" aria-label="Mục lục"><b>Nội dung chính</b>{sections.map(s => <a key={s.id} href={`#${s.id}`} className={`l${s.level}`}>{s.title}</a>)}</nav>}
       <article className="ar-body">
-        {a.cover_image && <figure className="ar-hero-img"><img src={a.cover_image} alt={a.cover_alt || ''} />{a.cover_alt && <figcaption>{a.cover_alt}</figcaption>}</figure>}
-        <NarrativeBody text={body} onImage={onImage} />
+        {a.series?.items?.length > 0 && <SeriesBox s={a.series} />}
+        {a.cover_image && <figure className="ar-hero-img"><img src={a.cover_image} srcSet={srcSetOf(a.variants, a.cover_image)} sizes="(max-width: 760px) 100vw, 760px" alt={a.cover_alt || ''} />{a.cover_alt && <figcaption>{a.cover_alt}</figcaption>}</figure>}
+        <NarrativeBody text={body} onImage={onImage} variants={a.variants} />
+        {a.series?.items?.length > 0 && <SeriesNav s={a.series} />}
         {(a.tags?.length > 0 || a.tickers?.length > 0) && <div className="ar-foot-tags">
           {a.tickers?.map(t => <a key={t} className="ar-ticker" href={`/co-phieu/${t}`}>{t}</a>)}
           {a.tags?.map(t => <a key={t} href={tagHref(t)}>#{t}</a>)}
@@ -352,7 +379,7 @@ export function ArticleView({ a, related = [], cats = {}, sections = [], preview
     </div>
     {related.length > 0 && <section className="ar-related">
       <h2 className="ar-h2">Bài liên quan</h2>
-      <div className="ar-related-grid">{related.slice(0, 3).map(r => <TileCard key={r.slug} a={r} cats={cats} />)}</div>
+      <div className="ar-related-grid">{related.slice(0, 3).map(r => <TileCard key={r.slug} a={a.variants?.[r.cover_image] ? { ...r, cover_variants: a.variants[r.cover_image] } : r} cats={cats} />)}</div>
     </section>}
   </>
 }
