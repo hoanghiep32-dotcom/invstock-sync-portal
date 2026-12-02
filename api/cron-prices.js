@@ -1,4 +1,5 @@
-// Vercel Cron (vercel.json "crons"): 18:00 giờ Việt Nam, thứ Hai đến thứ Sáu → gọi Edge Function market-prices để lấy giá đóng cửa.
+// KHÔNG còn dùng làm lịch chính (12/2026): lịch chạy trong Supabase (pg_cron job invstock_market_prices_eod, migration 20261202_prices_03).
+// Giữ lại để gọi tay khi cần, nếu đặt CRON_SECRET và MARKET_PRICES_CRON_KEY trên Vercel.
 // Vercel tự gửi "Authorization: Bearer $CRON_SECRET". Hàm chuyển tiếp bằng header x-cron-key = MARKET_PRICES_CRON_KEY.
 // Cả hai là biến môi trường trên Vercel (không nằm trong repo). MARKET_PRICES_CRON_KEY cũng phải đặt làm secret của Supabase.
 export default async function handler(req, res) {
