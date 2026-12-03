@@ -23,6 +23,7 @@ import CompareCurrent from './adminCompare.jsx'
 import { currentByTicker, tickerHref } from './adminFresh.js'
 import { toast, Toaster } from './adminToast.jsx'
 import LogPanel from './adminLog.jsx'
+import TranslationsAdminPanel from './translationsAdmin.jsx'
 
 // InvStock Sync Portal – chuẩn v2.0.0
 // Quy trình (file 08): PREVIEW -> duyệt đúng SHA-256 -> SYNC -> VERIFY. Xuất bản là bước riêng của admin.
@@ -379,6 +380,7 @@ const ADMIN_TABS = [
   { id: 'bai-viet', label: 'Bài viết', group: 'Nội dung', icon: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5' },
   // Trình soạn là trang con của Bài viết: không có mục riêng trên thanh bên (vào bằng "Viết bài mới" hoặc bấm tên bài).
   { id: 'viet-bai', label: 'Soạn bài viết', group: 'Nội dung', parent: 'bai-viet', icon: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4' },
+  { id: 'tieng-anh', label: 'English', group: 'Nội dung', icon: 'M4 5h9M8.5 5c0 6-2.5 9-5 10.5M6 9c1.5 3 4 5 6.5 6M13 20l4-9 4 9M14.3 17h5.4' },
   { id: 'anh', label: 'Thư viện ảnh', group: 'Nội dung', icon: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15 9h.01' },
   { id: 'thuat-ngu', label: 'Thuật ngữ', group: 'Tham chiếu', icon: 'M6 4h12v16H6zM9 8h6M9 12h6M9 16h3' },
   { id: 'gia', label: 'Giá thị trường', group: 'Tham chiếu', icon: 'M3 17l6-6 4 4 8-8M15 7h6v6' },
@@ -485,6 +487,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab === 'bai-doc' && <NarrativesAdminPanel session={session} lists={lists} />}
     {tab === 'bai-viet' && <ArticlesAdminPanel session={session} />}
     {tab === 'viet-bai' && <ArticleEditor session={session} />}
+    {tab === 'tieng-anh' && <TranslationsAdminPanel session={session} />}
     {tab === 'anh' && <MediaAdminPanel session={session} />}
     {tab === 'gia' && <PricesAdminPanel session={session} />}
     {tab === 'bao-mat' && <SecurityPanel session={session} />}

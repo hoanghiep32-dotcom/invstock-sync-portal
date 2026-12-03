@@ -9,6 +9,9 @@ import { AccountButton, queuePrefsSync, useAccount, PREFS_EVENT } from './accoun
 import { NarrativeBody, narrativeSections, NarrativeRefs, narrativeRefs } from './narrative.jsx'
 import { parseNarrative } from '../supabase/functions/_shared/narrative.js'
 import ArticlesRoute, { useStockArticles, StockArticles, ArticlesShowcase, seededShuffle, noOrphan } from './articles.jsx'
+import EnglishRoutes from './english.jsx'
+import { EN, isEnPath, enPathFor, viPathFor } from './i18n.js'
+import EnglishLink from './enLink.jsx'
 import './landing.css'
 
 // Thư viện công khai v2 – giao diện đọc.
@@ -395,7 +398,19 @@ function useHeadHeight(ref) {
   }, [ref])
 }
 
-function TopBar({ children, progress }) {
+// Nút chuyển ngôn ngữ: trang tiếng Việt ↔ trang /en tương ứng (trang /en tự báo khi chưa có bản tiếng Anh).
+function LangSwitch() {
+  const here = currentPath()
+  const en = isEnPath(here)
+  const vi = en ? viPathFor(here) : here
+  const enHref = en ? here : enPathFor(here)
+  return <span className="rl-lang" role="group" aria-label="Ngôn ngữ / Language">
+    <a href={vi} hrefLang="vi" lang="vi" className={en ? '' : 'on'} aria-current={en ? undefined : 'true'} title="Tiếng Việt">VI</a>
+    <a href={enHref} hrefLang="en" lang="en" className={en ? 'on' : ''} aria-current={en ? 'true' : undefined} title="English">EN</a>
+  </span>
+}
+
+function TopBar({ children, progress, lang }) {
   const ref = useRef(null)
   useHeadHeight(ref)
   return <header className="rl-topbar" ref={ref}>
@@ -405,7 +420,10 @@ function TopBar({ children, progress }) {
         <span className="rl-brand-text"><strong>InvStock</strong><em>Tracker</em></span>
       </a>
       <div className="rl-topbar-mid">{children}</div>
-      <nav className="rl-topbar-nav"><a href={LIB}>Stock Tracker</a><a href="/bai-viet">Bài viết</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a>
+      <nav className="rl-topbar-nav">{lang === 'en'
+        ? <><a href={EN}>English</a><a href={LIB} lang="vi">Stock Tracker</a><a href="/bai-viet" lang="vi">Bài viết</a></>
+        : <><a href={LIB}>Stock Tracker</a><a href="/bai-viet">Bài viết</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a></>}
+        <LangSwitch />
         <button type="button" className="rl-find rl-icon-btn" onClick={openPalette} title="Tìm kiếm (Ctrl/⌘ K)" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></button>
         <ThemeToggle /><AccountButton /></nav>
     </div>
@@ -449,7 +467,10 @@ function TabStrip() {
   </div>
 }
 
-function Footer() {
+function Footer({ lang }) {
+  if (lang === 'en') return <footer className="rl-footer" lang="en">
+    InvStock Tracker · For research and reference only; not a recommendation to buy or sell securities. Vietnamese is the original language of this library.
+  </footer>
   return <footer className="rl-footer">
     InvStock Tracker · Nội dung chỉ phục vụ nghiên cứu và tham khảo, không phải khuyến nghị mua bán chứng khoán. · <a href="/api/v1">API công khai</a>
   </footer>
@@ -1353,7 +1374,7 @@ function useReaderSize() {
   return [size, setSize]
 }
 
-function SectionNav({ sections, active }) {
+function SectionNav({ sections, active, label = 'Mục lục' }) {
   const listRef = useRef(null)
   useEffect(() => {
     const el = listRef.current?.querySelector(`[data-id="${active}"]`)
@@ -1362,8 +1383,8 @@ function SectionNav({ sections, active }) {
       box.scrollTo({ left: el.offsetLeft - box.clientWidth / 2 + el.clientWidth / 2, behavior: 'smooth' })
     }
   }, [active])
-  return <nav className="rl-toc" aria-label="Mục lục">
-    <div className="rl-toc-title">Mục lục</div>
+  return <nav className="rl-toc" aria-label={label}>
+    <div className="rl-toc-title">{label}</div>
     <div className="rl-toc-list" ref={listRef}>
       {sections.map(s => <a key={s.id} data-id={s.id} href={`#${s.id}`} className={[active === s.id ? 'active' : '', s.level === 1 ? 'rl-toc-major' : ''].join(' ').trim() || undefined}>{s.title}</a>)}
     </div>
@@ -2529,6 +2550,7 @@ function NarrativeView({ item, data, meta, narr, parsed, sections, active, histo
   return <>
     <DecisionStrip item={item} data={data} />
     <VersionRail item={item} items={history?.items} currentId={data.record_id} readingId={meta.record_id} />
+    {!older && <EnglishLink path={profileHref(item)} />}
     {narr.loading && <Skeleton rows={6} />}
     {narr.error && <Empty tone="error">Chưa tải được bài đọc ({narr.error}). <a href={profileHref(item, 'du-lieu')}>Mở Dữ liệu & định giá</a>.</Empty>}
     {n && parsed && <div className="rl-layout rl-nv-layout">
@@ -2735,6 +2757,7 @@ function NotePage({ ticker, exchange, id }) {
             <a href="#bai-nghien-cuu">Bài nghiên cứu</a>
             <a href="#du-lieu">Dữ liệu và bằng chứng <small>{ev.length}</small></a>
             <a href="#nguon">Nguồn <small>{src.length}</small></a>
+            {narrOk && <EnglishLink path={path} />}
           </nav>
           <div id="bai-nghien-cuu" className="rl-anchor" />
           {waitingNarr && <Skeleton rows={6} />}
@@ -3561,6 +3584,7 @@ function LibraryRoutes() {
   if (path[0] === 'screening' && path[1]) return <ScreeningPage key={loc} lineageKey={decodeURIComponent(path[1])} />
   if (path[0] === 'compare') return <ComparePage search={url.search} />
   if (path[0] === 'nganh') return <SectorPage key={url.pathname} code={path[1] && /^\d{2}(\d{2})?$/.test(path[1]) ? path[1] : ''} />
+  if (path[0] === 'en') return <EnglishRoutes key={url.pathname + url.search} path={path} search={url.search} TopBar={TopBar} Footer={Footer} SectionNav={SectionNav} />
   if (path[0] === 'bai-viet') return <ArticlesRoute key={url.pathname + url.search} path={path} search={url.search} TopBar={TopBar} Footer={Footer} openTab={upsertTab} />
   if (path[0] === 'thuat-ngu') return <GlossaryPage key={url.pathname} slug={path[1] ? decodeURIComponent(path[1]) : ''} TopBar={TopBar} Footer={Footer} />
   if (path[0] === 'thu-vien') return <LibraryHome key={loc} />
