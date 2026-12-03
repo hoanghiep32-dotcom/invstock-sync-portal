@@ -247,10 +247,10 @@ function TranslationEditor({ target, get, post, onClose }) {
     </div>}
     <div className={`tr-grid ${mode}`}>
       {mode !== 'write' && <div className="tr-col" lang="vi"><div className="tr-col-head">Tiếng Việt (bản gốc, chỉ đọc)</div>
-        {mode === 'split' ? <textarea readOnly value={viBody} className="tr-text mono" /> : <div className="tr-render"><NarrativeBody text={isNarr ? parseNarrative(viBody).body : viBody} /></div>}</div>}
+        {mode === 'split' ? <textarea readOnly value={viBody} className="tr-text" /> : <div className="tr-render"><NarrativeBody text={isNarr ? parseNarrative(viBody).body : viBody} /></div>}</div>}
       <div className="tr-col" lang="en"><div className="tr-col-head">English {dirty && <span className="pill warn">chưa lưu</span>}</div>
         {mode === 'preview' ? <div className="tr-render">{!isNarr && <h1>{form.title}</h1>}<NarrativeBody text={isNarr ? parseNarrative(form.body_md).body : form.body_md} /></div>
-          : <textarea value={form.body_md} onChange={e => setForm({ ...form, body_md: e.target.value })} className="tr-text mono" spellCheck lang="en" placeholder="Markdown tiếng Anh…" />}</div>
+          : <textarea value={form.body_md} onChange={e => setForm({ ...form, body_md: e.target.value })} className="tr-text" spellCheck lang="en" placeholder="Markdown tiếng Anh…" />}</div>
     </div>
 
     <div className="tr-actions">
