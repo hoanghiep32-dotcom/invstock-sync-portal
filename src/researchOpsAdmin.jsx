@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { matches } from './adminTodo.jsx'
 import { noteStale } from './adminFresh.js'
+import { Hash } from './adminUi.jsx'
 
 // GĐ 3–5 (tài liệu 13): manifest khối, chuyên đề (Research Note), tác vụ (Research Operation) và tích hợp.
 // Mọi bước đều qua Edge Function lib-research-ops (chỉ admin). Không bước nào đổi bản hiện hành: tích hợp tạo bản mới chưa xuất bản.
@@ -155,73 +156,98 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
     {error && <div className="error">{error}</div>}
     {msg && <div className="message">{msg}</div>}
 
-    <h3>Manifest theo bản</h3>
-    {shownRecords.map(r => {
-      const m = manifestOf(r.record_id)
-      const v = verify[r.record_id]
-      return <div className="summary-cell" key={r.record_id} style={{ margin: '8px 0' }}>
-        <strong>{r.ticker} · R{r.revision} · {m ? `có manifest (${m.provenance_kind === 'LEGACY_BACKFILL' ? 'backfill' : 'builder'})` : 'chưa có manifest'}</strong>
-        {m && <span>manifest <code>{m.manifest_sha256.slice(0, 16)}…</code></span>}
-        <div className="file-row">
-          {!m && <button className="button secondary" onClick={() => act({ action: 'build_manifest', record_id: r.record_id }, res => `Đã đăng ký manifest R${r.revision} (${res.entries || 27} khối).`)}>Dựng manifest</button>}
-          {m && <button className="button subtle" onClick={async () => {
-            const res = await callFn('lib-research-ops', { action: 'verify_manifest', record_id: r.record_id }, session)
-            setVerify({ ...verify, [r.record_id]: res.data })
-          }}>Kiểm tra lại từ bytes gốc</button>}
-          {v && <span className={v.success ? 'muted' : 'error'}>{v.success ? `Khớp: ${v.result.entries} khối, ${v.result.changed} khối đổi so với bản cha.` : `Không khớp: ${errText(v)}${v.result ? ` (bytes ${v.result.bytes_match ? 'khớp' : 'lệch'})` : ''}`}</span>}
-        </div>
-      </div>
-    })}
-
-    <h3>Chuyên đề</h3>
-    <ImportBox kind="note" session={session} callFn={callFn} onDone={load} />
+    <div className="ops-sec-head"><h3>Chuyên đề</h3><span className="muted">{shownNotes.length} chuyên đề</span></div>
+    <details className="import-fold"><summary>+ Nhập chuyên đề mới (JSON)</summary><ImportBox kind="note" session={session} callFn={callFn} onDone={load} /></details>
     {shownNotes.map(n => {
       const pub = pubOf(n.note_version_id)
       const primary = (n.links || []).find(l => l.role === 'PRIMARY')?.module_key
-      return <div className="summary-cell" key={n.note_version_id} style={{ margin: '8px 0' }}>
-        <strong>{n.title}</strong>
-        <span>{TOPIC_VI[n.topic] || n.topic} · v{n.note_version} · mục chính {primary} · dữ liệu đến {n.cutoff} · {STATUS_VI[n.status]}
-          {pub ? ` · ${pub.role === 'published' ? `đã xuất bản (${pub.visibility})` : `đã thu hồi: ${pub.withdraw_reason}`}` : ''}
-          {n.review_note ? ` · ghi chú duyệt: ${n.review_note}` : ''}</span>
-        <code>{n.sha256}</code>
-        {(() => { const st = noteStale(n, pubList, pub); return st && <p className="note-stale">Chuyên đề này viết trên <b>R{st.from}</b>, bản hiện hành đã là <b>R{st.to}</b>. Người đọc vẫn thấy chuyên đề kèm dòng “Viết trên một bản trước bản hiện hành”. Xem lại nội dung; nếu không còn đúng thì thu hồi.</p> })()}
-        <div className="file-row">
+      const base = records.find(r => r.record_id === n.base_record_id)
+      const id = n.note_version_id
+      const stt = n.status === 'rejected' ? 'rejected' : n.status === 'draft' ? 'draft' : pub?.role === 'published' ? 'current' : pub?.role === 'withdrawn' ? 'withdrawn' : 'approved'
+      const label = { current: `Đang xuất bản · ${pub?.visibility === 'public' ? 'công khai' : 'thành viên'}`, withdrawn: 'Đã thu hồi', draft: 'Chờ duyệt', approved: 'Đã duyệt, chưa xuất bản', rejected: 'Từ chối' }[stt]
+      const st = noteStale(n, pubList, pub)
+      const asking = input(id, 'ask')
+      return <div className={`rec-card note-card is-${stt === 'current' ? 'current' : stt}`} key={id}>
+        <div className="rec-head">
+          {base?.ticker && <span className="note-ticker">{base.ticker}</span>}
+          <strong className="rec-title">{n.title}</strong>
+          <span className={`rec-state s-${stt === 'current' ? 'current' : stt === 'rejected' ? 'withdrawn' : stt === 'draft' ? 'unpub' : stt === 'approved' ? 'historical' : 'withdrawn'}`}>{label}</span>
+          {pub?.role === 'published' && !asking && <button className="rec-withdraw" onClick={() => setInput(id, 'ask', '1')}>Thu hồi…</button>}
+        </div>
+        <div className="rec-meta">
+          <span>{TOPIC_VI[n.topic] || n.topic}</span><span>v{n.note_version}</span>
+          {base && <span>viết trên R{base.revision}</span>}
+          {primary && <span>mục chính {primary}</span>}<span>dữ liệu đến {n.cutoff}</span>
+          <span className="rec-hash">SHA-256 <Hash value={n.sha256} /></span>
+        </div>
+        {(pub?.role === 'withdrawn' || n.review_note) && <div className="rec-hist">
+          {pub?.role === 'withdrawn' && <>Thu hồi{pub.withdrawn_at ? ` ${new Date(pub.withdrawn_at).toLocaleString('vi-VN')}` : ''}: <i>{pub.withdraw_reason}</i></>}
+          {pub?.role === 'withdrawn' && n.review_note ? ' · ' : ''}{n.review_note && <>Ghi chú duyệt: <i>{n.review_note}</i></>}</div>}
+        {st && <p className="note-stale">Viết trên <b>R{st.from}</b>, bản hiện hành đã là <b>R{st.to}</b>. Người đọc vẫn thấy chuyên đề kèm dòng “Viết trên một bản trước bản hiện hành”. Xem lại nội dung; nếu không còn đúng thì thu hồi.</p>}
+        {(n.status === 'draft' || (n.status === 'approved' && pub?.role !== 'published') || asking || (n.status === 'approved' && n.requested_visibility !== 'public' && pub?.role === 'published' && pub.visibility !== 'public')) && <div className="rec-acts">
           {n.status === 'draft' && <>
-            <button className="button secondary" onClick={() => act({ action: 'review_note', note_version_id: n.note_version_id, expected_sha256: n.sha256, decision: 'approved', note: input(n.note_version_id, 'why') || undefined }, () => 'Đã duyệt chuyên đề.')}>Duyệt đúng SHA-256 này</button>
-            <button className="button subtle" disabled={!input(n.note_version_id, 'why').trim()} onClick={() => act({ action: 'review_note', note_version_id: n.note_version_id, expected_sha256: n.sha256, decision: 'rejected', note: input(n.note_version_id, 'why') }, () => 'Đã từ chối.')}>Từ chối</button>
+            <input type="text" placeholder="Ghi chú duyệt (bắt buộc khi từ chối)" value={input(id, 'why')} onChange={e => setInput(id, 'why', e.target.value)} />
+            <button className="button secondary" onClick={() => act({ action: 'review_note', note_version_id: id, expected_sha256: n.sha256, decision: 'approved', note: input(id, 'why') || undefined }, () => 'Đã duyệt chuyên đề.')}>Duyệt đúng SHA-256 này</button>
+            <button className="button subtle" disabled={!input(id, 'why').trim()} onClick={() => act({ action: 'review_note', note_version_id: id, expected_sha256: n.sha256, decision: 'rejected', note: input(id, 'why') }, () => 'Đã từ chối.')}>Từ chối</button>
           </>}
           {n.status === 'approved' && pub?.role !== 'published' && <>
-            <select value={input(n.note_version_id, 'vis') || 'members'} onChange={e => setInput(n.note_version_id, 'vis', e.target.value)}>
+            <select value={input(id, 'vis') || 'members'} onChange={e => setInput(id, 'vis', e.target.value)} aria-label="Phạm vi">
               <option value="members">Chỉ người đăng nhập</option>
               {n.requested_visibility === 'public' && <option value="public">Công khai</option>}
             </select>
-            <button className="button secondary" onClick={() => act({ action: 'publish_note', note_version_id: n.note_version_id, expected_sha256: n.sha256, visibility: input(n.note_version_id, 'vis') || 'members' }, res => `Đã xuất bản (${res.visibility}).`)}>Xuất bản chuyên đề</button>
+            <button className="button secondary" onClick={() => act({ action: 'publish_note', note_version_id: id, expected_sha256: n.sha256, visibility: input(id, 'vis') || 'members' }, res => `Đã xuất bản (${res.visibility}).`)}>{pub?.role === 'withdrawn' ? 'Xuất bản lại' : 'Xuất bản chuyên đề'}</button>
           </>}
-          {n.status === 'approved' && n.requested_visibility !== 'public' && !(pub?.role === 'published' && pub.visibility === 'public') && <>
-            <input type="text" placeholder="Lý do công khai (bắt buộc, lưu vào nhật ký)" value={input(n.note_version_id, 'pubwhy')} onChange={e => setInput(n.note_version_id, 'pubwhy', e.target.value)} style={{ minWidth: 260 }} />
-            <button className="button secondary" disabled={input(n.note_version_id, 'pubwhy').trim().length < 5}
+          {n.status === 'approved' && n.requested_visibility !== 'public' && !(pub?.role === 'published' && pub.visibility === 'public') && !asking && <>
+            <input type="text" placeholder="Lý do công khai (bắt buộc, lưu vào nhật ký)" value={input(id, 'pubwhy')} onChange={e => setInput(id, 'pubwhy', e.target.value)} />
+            <button className="button secondary" disabled={input(id, 'pubwhy').trim().length < 5}
               title="Note tự ghi phạm vi thành viên. Admin vẫn có thể công khai; nội dung và SHA-256 của Note không đổi."
-              onClick={() => act({ action: 'publish_note_public_override', note_version_id: n.note_version_id, expected_sha256: n.sha256, reason: input(n.note_version_id, 'pubwhy').trim() }, res => res.status === 'unchanged' ? 'Chuyên đề đã công khai từ trước.' : 'Đã công khai chuyên đề (ghi lý do vào nhật ký).')}>Công khai (ghi lý do)</button>
+              onClick={() => act({ action: 'publish_note_public_override', note_version_id: id, expected_sha256: n.sha256, reason: input(id, 'pubwhy').trim() }, res => res.status === 'unchanged' ? 'Chuyên đề đã công khai từ trước.' : 'Đã công khai chuyên đề (ghi lý do vào nhật ký).')}>Công khai (ghi lý do)</button>
           </>}
-          {pub?.role === 'published' && <button className="button subtle" disabled={!input(n.note_version_id, 'why').trim()} onClick={() => act({ action: 'withdraw_note', note_version_id: n.note_version_id, reason: input(n.note_version_id, 'why') }, () => 'Đã thu hồi chuyên đề.')}>Thu hồi</button>}
-          {(n.status === 'draft' || pub?.role === 'published') && <input type="text" placeholder="Lý do / ghi chú (bắt buộc khi từ chối hoặc thu hồi)" value={input(n.note_version_id, 'why')} onChange={e => setInput(n.note_version_id, 'why', e.target.value)} style={{ minWidth: 260 }} />}
-        </div>
+          {asking && pub?.role === 'published' && <>
+            <input type="text" autoFocus placeholder="Lý do thu hồi (bắt buộc, ghi nhật ký)" value={input(id, 'why')} onChange={e => setInput(id, 'why', e.target.value)} />
+            <button className="button danger-solid" disabled={!input(id, 'why').trim()} onClick={async () => { await act({ action: 'withdraw_note', note_version_id: id, reason: input(id, 'why') }, () => 'Đã thu hồi chuyên đề.'); setInput(id, 'ask', '') }}>Xác nhận thu hồi</button>
+            <button className="button subtle" onClick={() => setInput(id, 'ask', '')}>Hủy</button>
+          </>}
+        </div>}
       </div>
     })}
     {state && !state.notes?.length && <p className="muted">Chưa có chuyên đề nào.</p>}
 
-    <h3>Tác vụ nghiên cứu</h3>
-    <ImportBox kind="operation" session={session} callFn={callFn} onDone={load} />
-    {shownOps.map(o => {
+    <div className="ops-sec-head"><h3>Tác vụ nghiên cứu</h3><span className="muted">{shownOps.length} tác vụ</span></div>
+    <details className="import-fold"><summary>+ Nhập tác vụ mới (JSON)</summary><ImportBox kind="operation" session={session} callFn={callFn} onDone={load} /></details>
+    <div className="ops-grid">{shownOps.map(o => {
       const integ = state?.integrations?.find(g => g.operation_id === o.operation_id)
       const made = integ && records.find(r => r.record_id === integ.record_id)
-      return <div className="summary-cell" key={o.operation_id} style={{ margin: '8px 0' }}>
-        <strong>{o.operation_type} · {o.outcome}</strong>
-        <span>dữ liệu đến {o.cutoff} · nhập {new Date(o.created_at).toLocaleString('vi-VN')}
-          {integ ? ` · đã tích hợp thành ${made ? `R${made.revision}` : integ.record_id} (${new Date(integ.created_at).toLocaleString('vi-VN')})` : ''}</span>
-        <code>{o.sha256}</code>
-        {o.outcome === 'CANDIDATE_SNAPSHOT' && !integ && <IntegrationBox op={o} session={session} callFn={callFn} onDone={m => { setError(''); setMsg(m); load() }} />}
+      const t = tickerOf(o.base_record_id)
+      const waiting = o.outcome === 'CANDIDATE_SNAPSHOT' && !integ
+      return <div className={`rec-card op-card${waiting ? ' wide' : ''}`} key={o.operation_id}>
+        <div className="rec-head">
+          {t && <span className="note-ticker">{t}</span>}
+          <strong className="rec-title">{o.operation_type}</strong>
+          <span className={`rec-state ${integ ? 's-current' : waiting ? 's-unpub' : 's-historical'}`}>{integ ? `Đã tích hợp${made ? ` → R${made.revision}` : ''}` : waiting ? 'Chờ tích hợp' : o.outcome === 'NOTE_ONLY' ? 'Chỉ ghi chú' : o.outcome}</span>
+        </div>
+        <div className="rec-meta"><span>dữ liệu đến {o.cutoff}</span><span>nhập {new Date(o.created_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</span>
+          <span className="rec-hash"><Hash value={o.sha256} /></span></div>
+        {waiting && <IntegrationBox op={o} session={session} callFn={callFn} onDone={m => { setError(''); setMsg(m); load() }} />}
       </div>
-    })}
+    })}</div>
+
+    <div className="ops-sec-head"><h3>Manifest theo bản</h3><span className="muted">27 khối mỗi bản, dựng từ bytes gốc</span></div>
+    <div className="man-grid">{shownRecords.map(r => {
+      const m = manifestOf(r.record_id)
+      const v = verify[r.record_id]
+      return <div className={`man-cell${m ? '' : ' missing'}`} key={r.record_id}>
+        <div className="man-top"><b>{r.ticker} · R{r.revision}</b>
+          <span className={`man-kind${m ? '' : ' warn'}`}>{m ? (m.provenance_kind === 'LEGACY_BACKFILL' ? 'backfill' : 'builder') : 'chưa có'}</span></div>
+        {m ? <div className="man-row"><Hash value={m.manifest_sha256} />
+          <button type="button" className="man-check" title="Đọc lại bytes gốc, dựng lại manifest và so mã băm" onClick={async () => {
+            setVerify({ ...verify, [r.record_id]: { busy: true } })
+            const res = await callFn('lib-research-ops', { action: 'verify_manifest', record_id: r.record_id }, session)
+            setVerify(x => ({ ...x, [r.record_id]: res.data }))
+          }}>{v?.busy ? 'Đang kiểm…' : 'Kiểm tra'}</button></div>
+          : <button className="button secondary man-build" onClick={() => act({ action: 'build_manifest', record_id: r.record_id }, res => `Đã đăng ký manifest R${r.revision} (${res.entries || 27} khối).`)}>Dựng manifest</button>}
+        {v && !v.busy && <div className={v.success ? 'man-ok' : 'man-bad'}>{v.success ? `✓ Khớp ${v.result.entries} khối, ${v.result.changed} khối đổi` : `✗ Không khớp: ${errText(v)}${v.result ? ` (bytes ${v.result.bytes_match ? 'khớp' : 'lệch'})` : ''}`}</div>}
+      </div>
+    })}</div>
   </section>
 }

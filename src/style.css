@@ -853,3 +853,30 @@ a.ov-ticker{text-decoration:none}a.ov-ticker:hover{text-decoration:underline}.na
 @media(max-width:600px){.rec-card{margin:8px 6px}.rec-withdraw{margin-left:0}.rec-acts input{min-width:0;flex-basis:100%}}
 .note-stale{margin:8px 0 2px;padding:7px 10px;border-radius:8px;background:#fffaeb;border:1px solid #f5cf9a;color:#7a4b05;font-size:var(--fs-xs);line-height:1.5}
 @media(max-width:600px){.rec-meta{gap:4px 12px}.rec-meta>span+span::before{display:none}}
+/* Tab Khối & chuyên đề */
+#khoi-chuyen-de .rec-card{margin:8px 0}
+.ops-sec-head{display:flex;align-items:baseline;gap:10px;margin:22px 0 6px}
+.ops-sec-head h3{margin:0}
+.import-fold{border:1px dashed #c9d3de;border-radius:10px;margin:6px 0 10px;background:#fbfcfd}
+.import-fold>summary{cursor:pointer;padding:8px 12px;font-size:13px;font-weight:600;color:var(--c-accent);list-style:none}
+.import-fold>summary::-webkit-details-marker{display:none}
+.import-fold[open]>summary{border-bottom:1px dashed #c9d3de}
+.import-fold>:not(summary){margin:10px}
+.note-ticker{font-family:var(--f-mono,ui-monospace,monospace);font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;background:#eef3f8;color:#1d3b5a}
+.note-card .rec-title{font-size:15px}
+.rec-card.is-draft{border-color:#f5cf9a}
+.rec-card.is-rejected{background:#fbfbfc}
+.ops-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px}
+.ops-grid .rec-card{margin:0}
+.ops-grid .op-card.wide{grid-column:1/-1}
+.man-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.man-cell{border:1px solid var(--c-line);border-radius:10px;background:#fff;padding:9px 11px;font-size:13px;display:grid;gap:6px}
+.man-cell.missing{border-color:#f5cf9a;background:#fffaeb}
+.man-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.man-kind{font-size:11px;font-weight:600;color:#475467;background:#f2f4f7;border-radius:999px;padding:1px 8px}
+.man-kind.warn{color:#b54708;background:#fef0c7}
+.man-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.man-check{border:1px solid var(--c-line);background:#fff;border-radius:7px;font:inherit;font-size:12px;padding:2px 9px;color:var(--c-accent);cursor:pointer;white-space:nowrap}
+.man-check:hover{border-color:var(--c-accent)}
+.man-build{height:30px;font-size:12.5px;padding:0 10px}
+.man-ok{font-size:12px;color:#157347}.man-bad{font-size:12px;color:#b42318}
