@@ -171,8 +171,7 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
         <div className="rec-head">
           {base?.ticker && <span className="note-ticker">{base.ticker}</span>}
           <strong className="rec-title">{n.title}</strong>
-          <span className={`rec-state s-${stt === 'current' ? 'current' : stt === 'rejected' ? 'withdrawn' : stt === 'draft' ? 'unpub' : stt === 'approved' ? 'historical' : 'withdrawn'}`}>{label}</span>
-          {pub?.role === 'published' && !asking && <button className="rec-withdraw" onClick={() => setInput(id, 'ask', '1')}>Thu hồi…</button>}
+          <span className="rec-end"><span className={`rec-state s-${stt === 'current' ? 'current' : stt === 'rejected' ? 'withdrawn' : stt === 'draft' ? 'unpub' : stt === 'approved' ? 'historical' : 'withdrawn'}`}>{label}</span>{pub?.role === 'published' && !asking && <button className="rec-withdraw" onClick={() => setInput(id, 'ask', '1')}>Thu hồi…</button>}</span>
         </div>
         <div className="rec-meta">
           <span>{TOPIC_VI[n.topic] || n.topic}</span><span>v{n.note_version}</span>
@@ -224,7 +223,7 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
         <div className="rec-head">
           {t && <span className="note-ticker">{t}</span>}
           <strong className="rec-title">{o.operation_type}</strong>
-          <span className={`rec-state ${integ ? 's-current' : waiting ? 's-unpub' : 's-historical'}`}>{integ ? `Đã tích hợp${made ? ` → R${made.revision}` : ''}` : waiting ? 'Chờ tích hợp' : o.outcome === 'NOTE_ONLY' ? 'Chỉ ghi chú' : o.outcome}</span>
+          <span className="rec-end"><span className={`rec-state ${integ ? 's-current' : waiting ? 's-unpub' : 's-historical'}`}>{integ ? `Đã tích hợp${made ? ` → R${made.revision}` : ''}` : waiting ? 'Chờ tích hợp' : o.outcome === 'NOTE_ONLY' ? 'Chỉ ghi chú' : o.outcome}</span></span>
         </div>
         <div className="rec-meta"><span>dữ liệu đến {o.cutoff}</span><span>nhập {new Date(o.created_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</span>
           <span className="rec-hash"><Hash value={o.sha256} /></span></div>

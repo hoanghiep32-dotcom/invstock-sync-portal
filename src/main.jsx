@@ -292,8 +292,7 @@ function RecordsPanel({ session, refreshKey, filter = '' }) {
       return <div className={`rec-card is-${state}`} key={row.record_id}>
         <div className="rec-head">
           <strong className="rec-title">{row.ticker ? row.ticker : `Screening · ${row.universe}`} · R{row.revision}</strong>
-          <span className={`rec-state s-${state}`}>{state === 'current' ? 'Hiện hành' : state === 'unpub' ? 'Chưa xuất bản' : ROLE_VI[role.role]}{visNow && state !== 'unpub' ? ` · ${visNow === 'public' ? 'công khai' : 'thành viên'}` : ''}</span>
-          {canWithdraw && !asking[row.record_id] && <button className="rec-withdraw" onClick={() => setAsking({ ...asking, [row.record_id]: true })}>Thu hồi…</button>}
+          <span className="rec-end"><span className={`rec-state s-${state}`}>{state === 'current' ? 'Hiện hành' : state === 'unpub' ? 'Chưa xuất bản' : ROLE_VI[role.role]}{visNow && state !== 'unpub' ? ` · ${visNow === 'public' ? 'công khai' : 'thành viên'}` : ''}</span>{canWithdraw && !asking[row.record_id] && <button className="rec-withdraw" onClick={() => setAsking({ ...asking, [row.record_id]: true })}>Thu hồi…</button>}</span>
         </div>
         <div className="rec-meta">
           <span>as_of {row.as_of}</span><span>{fmt(row.decision_status)}</span><span>{fmt(row.risk_gate)}</span>
