@@ -8,7 +8,7 @@ import { StatCards, RowMenu } from './adminUi.jsx'
 import { toast } from './adminToast.jsx'
 import { useReads, ReadsPanel } from './adminReads.jsx'
 import { useAal } from './adminMfa.jsx'
-import { currentByTicker, freshFlags, narrativeStale, useLatestPrices, FRESH, dmy } from './adminFresh.js'
+import { currentByTicker, freshFlags, narrativeStale, noteStale, useLatestPrices, FRESH, dmy } from './adminFresh.js'
 
 const DAY = 86400000
 const vnDate = (d = new Date()) => d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'long', day: '2-digit', month: '2-digit' })
@@ -60,6 +60,12 @@ export function buildToday({ pub, ops, narratives, articles, prices, terms, mfaO
   if (noNarr.length) add('look', `${noNarr.join(', ')} chưa có bài đọc đang xuất bản`, 'Tải bài đọc', 'bai-doc', { key: 'no-narr', sig: noNarr.join(',') })
   // Bài đọc viết cho bản research cũ (đã có R mới hơn làm hiện hành).
   for (const n of narr) { const s = narrativeStale(n, pub, ops); if (s) add('todo', `${s.text}: cần xem lại`, 'Mở bài đọc', 'bai-doc', { ticker: n.ticker, key: `narr-stale:${n.narrative_id}`, sig: s.text }) }
+
+  // Chuyên đề viết trên bản cũ: không tự ẩn, chỉ nhắc xem lại hoặc thu hồi.
+  for (const note of ops?.notes || []) {
+    const st = noteStale(note, pub, (ops?.note_publications || []).find(p => p.note_version_id === note.note_version_id))
+    if (st) add('look', `${st.text}: xem lại nội dung hoặc thu hồi`, 'Mở chuyên đề', 'khoi-chuyen-de', { ticker: st.ticker, key: `note-stale:${note.note_version_id}`, sig: `R${st.to}` })
+  }
 
   // Độ mới của research (quá hạn ngày đã có trong nhóm việc ở trên): giá vượt giá mua tối đa, giá đi xa, sự kiện quyền.
   for (const [t, rec] of currentByTicker(pub)) {

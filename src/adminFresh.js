@@ -52,6 +52,17 @@ export function narrativeStale(n, pub, ops) {
   return { from: base.revision, to: cur.revision, text: `Bài đọc ${n.ticker} v${n.version} viết cho R${base.revision}${via}, bản hiện hành đã là R${cur.revision}` }
 }
 
+// Chuyên đề đang xuất bản nhưng viết trên một bản research không còn là bản hiện hành (có R mới hơn, hoặc bản gốc đã thu hồi).
+// Chuyên đề không tự ẩn khi có R mới: chỉ nhắc admin xem lại hoặc thu hồi.
+export function noteStale(note, pub, notePub) {
+  if (!note || !pub || notePub?.role !== 'published') return null
+  const base = (pub.records || []).find(r => r.record_id === note.base_record_id)
+  if (!base?.ticker) return null
+  const cur = currentByTicker(pub).get(base.ticker)
+  if (!cur || cur.record_id === base.record_id) return null
+  return { ticker: base.ticker, from: base.revision, to: cur.revision, text: `Chuyên đề ${base.ticker} “${note.title}” viết trên R${base.revision}, bản hiện hành đã là R${cur.revision}` }
+}
+
 // Giá đóng cửa mới nhất (công khai, đã khớp Vietcap) của mọi mã đang theo dõi.
 export function useLatestPrices() {
   const [s, set] = useState({ loading: true, prices: {} })

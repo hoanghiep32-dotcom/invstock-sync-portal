@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { matches } from './adminTodo.jsx'
+import { noteStale } from './adminFresh.js'
 
 // GĐ 3–5 (tài liệu 13): manifest khối, chuyên đề (Research Note), tác vụ (Research Operation) và tích hợp.
 // Mọi bước đều qua Edge Function lib-research-ops (chỉ admin). Không bước nào đổi bản hiện hành: tích hợp tạo bản mới chưa xuất bản.
@@ -118,6 +119,7 @@ function IntegrationBox({ op, session, callFn, onDone }) {
 export default function ResearchOpsPanel({ session, callFn, refreshKey, filter = '' }) {
   const [state, setState] = useState(null)
   const [records, setRecords] = useState([])
+  const [pubList, setPubList] = useState(null)
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
   const [inputs, setInputs] = useState({})
@@ -127,6 +129,7 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
     const [a, b] = await Promise.all([callFn('lib-research-ops', { action: 'list' }, session), callFn('lib-publish', { action: 'list' }, session)])
     if (!a.ok) { setError(errText(a.data)); return }
     setState(a.data)
+    if (b.ok) setPubList(b.data)
     if (b.ok) setRecords(b.data.records.filter(r => r.record_type === 'research').sort((x, y) => (x.ticker || '').localeCompare(y.ticker || '') || x.revision - y.revision))
   }, [session, callFn])
   useEffect(() => { load() }, [load, refreshKey])
@@ -181,6 +184,7 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
           {pub ? ` · ${pub.role === 'published' ? `đã xuất bản (${pub.visibility})` : `đã thu hồi: ${pub.withdraw_reason}`}` : ''}
           {n.review_note ? ` · ghi chú duyệt: ${n.review_note}` : ''}</span>
         <code>{n.sha256}</code>
+        {(() => { const st = noteStale(n, pubList, pub); return st && <p className="note-stale">Chuyên đề này viết trên <b>R{st.from}</b>, bản hiện hành đã là <b>R{st.to}</b>. Người đọc vẫn thấy chuyên đề kèm dòng “Viết trên một bản trước bản hiện hành”. Xem lại nội dung; nếu không còn đúng thì thu hồi.</p> })()}
         <div className="file-row">
           {n.status === 'draft' && <>
             <button className="button secondary" onClick={() => act({ action: 'review_note', note_version_id: n.note_version_id, expected_sha256: n.sha256, decision: 'approved', note: input(n.note_version_id, 'why') || undefined }, () => 'Đã duyệt chuyên đề.')}>Duyệt đúng SHA-256 này</button>
