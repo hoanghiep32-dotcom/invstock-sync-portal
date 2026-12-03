@@ -880,3 +880,9 @@ a.ov-ticker{text-decoration:none}a.ov-ticker:hover{text-decoration:underline}.na
 .man-check:hover{border-color:var(--c-accent)}
 .man-build{height:30px;font-size:12.5px;padding:0 10px}
 .man-ok{font-size:12px;color:#157347}.man-bad{font-size:12px;color:#b42318}
+.rec-head{flex-wrap:nowrap;align-items:flex-start}
+.rec-head .rec-title{flex:1;min-width:0;line-height:1.35;padding-top:2px}
+.rec-head .note-ticker{flex-shrink:0;margin-top:2px}
+.rec-end{margin-left:auto;display:flex;align-items:center;gap:8px;flex-shrink:0}
+.rec-end .rec-withdraw{margin-left:0}
+@media(max-width:600px){.rec-head{flex-wrap:wrap}.rec-end{margin-left:0;width:100%;justify-content:space-between}}
