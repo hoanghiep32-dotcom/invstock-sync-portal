@@ -21,6 +21,7 @@ export const INDUSTRIES = {
   consumer: { vi: 'Bán lẻ và tiêu dùng', order: 10, hint: /bán lẻ|tiêu dùng|thực phẩm|đồ uống|retail|consumer/i },
   technology: { vi: 'Công nghệ và viễn thông', order: 11, hint: /công nghệ|phần mềm|viễn thông|tech|software|telecom/i },
   market: { vi: 'Thị trường và giao dịch', order: 12 },
+  macro: { vi: 'Kinh tế vĩ mô', order: 13 },
   other: { vi: 'Khác', order: 99 }
 }
 export const industryLabel = code => INDUSTRIES[code]?.vi || code
