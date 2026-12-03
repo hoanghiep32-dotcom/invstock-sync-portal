@@ -286,15 +286,27 @@ function RecordsPanel({ session, refreshKey, filter = '' }) {
       const isCurrent = cur === row.record_id
       const needsReason = role?.role === 'withdrawn' || (cur && !isCurrent && revOf(cur) > row.revision)
       const why = reason[row.record_id] || ''
-      return <div className="summary-cell" key={row.record_id} style={{ margin: '10px 0' }}>
-        <strong>{row.ticker ? `${row.ticker} (${row.exchange})` : `Screening · ${row.universe}`} · R{row.revision}{role ? ` · ${ROLE_VI[role.role]} (${role.visibility})` : ' · chưa xuất bản'}</strong>
-        <span>as_of {row.as_of} · {fmt(row.decision_status)} · {fmt(row.risk_gate)} · {verified.has(row.record_id) ? 'VERIFIED' : 'chưa verified'}
-          {role?.superseded_at ? ` · thay thế ${new Date(role.superseded_at).toLocaleString('vi-VN')}` : ''}
-          {role?.withdrawn_at ? ` · thu hồi ${new Date(role.withdrawn_at).toLocaleString('vi-VN')}: ${role.withdraw_reason}` : ''}</span>
-        <span className="rec-hash">SHA-256 <Hash value={row.sha256} /></span>
-        <div className="file-row">
+      const state = isCurrent ? 'current' : role?.role || 'unpub'
+      const visNow = role?.visibility || pubs.find(p => p.record_id === row.record_id)?.visibility
+      const canWithdraw = role && role.role !== 'withdrawn'
+      return <div className={`rec-card is-${state}`} key={row.record_id}>
+        <div className="rec-head">
+          <strong className="rec-title">{row.ticker ? row.ticker : `Screening · ${row.universe}`} · R{row.revision}</strong>
+          <span className={`rec-state s-${state}`}>{state === 'current' ? 'Hiện hành' : state === 'unpub' ? 'Chưa xuất bản' : ROLE_VI[role.role]}{visNow && state !== 'unpub' ? ` · ${visNow === 'public' ? 'công khai' : 'thành viên'}` : ''}</span>
+          {canWithdraw && !asking[row.record_id] && <button className="rec-withdraw" onClick={() => setAsking({ ...asking, [row.record_id]: true })}>Thu hồi…</button>}
+        </div>
+        <div className="rec-meta">
+          <span>as_of {row.as_of}</span><span>{fmt(row.decision_status)}</span><span>{fmt(row.risk_gate)}</span>
+          <span className={verified.has(row.record_id) ? 'ok' : 'warn'}>{verified.has(row.record_id) ? 'VERIFIED' : 'chưa verified'}</span>
+          <span className="rec-hash">SHA-256 <Hash value={row.sha256} /></span>
+        </div>
+        {(role?.superseded_at || role?.withdrawn_at) && <div className="rec-hist">
+          {role?.superseded_at ? `Thay thế ${new Date(role.superseded_at).toLocaleString('vi-VN')}` : ''}
+          {role?.superseded_at && role?.withdrawn_at ? ' · ' : ''}
+          {role?.withdrawn_at ? <>Thu hồi {new Date(role.withdrawn_at).toLocaleString('vi-VN')}: <i>{role.withdraw_reason}</i></> : ''}</div>}
+        {(!isCurrent || asking[row.record_id]) && <div className="rec-acts">
           {!isCurrent && <>
-            <select value={vis[row.record_id] || role?.visibility || 'public'} onChange={e => setVis({ ...vis, [row.record_id]: e.target.value })}>
+            <select value={vis[row.record_id] || role?.visibility || 'public'} onChange={e => setVis({ ...vis, [row.record_id]: e.target.value })} aria-label="Phạm vi">
               <option value="public">Công khai</option><option value="members">Chỉ người đăng nhập</option>
             </select>
             <button className="button secondary" disabled={!verified.has(row.record_id) || (needsReason && !why.trim())}
@@ -303,14 +315,14 @@ function RecordsPanel({ session, refreshKey, filter = '' }) {
               {role?.role === 'withdrawn' ? 'Khôi phục' : needsReason ? `Đưa R${row.revision} trở lại` : 'Xuất bản làm bản hiện hành'}
             </button>
           </>}
-          {isCurrent && <span className="muted">Đang là bản hiện hành ({role?.visibility || pubs.find(p => p.record_id === row.record_id)?.visibility}).</span>}
-          {role && role.role !== 'withdrawn' && !asking[row.record_id] && <button className="button subtle" onClick={() => setAsking({ ...asking, [row.record_id]: true })}>Thu hồi…</button>}
-          {role && role.role !== 'withdrawn' && asking[row.record_id] && <button className="button subtle danger" disabled={!why.trim()}
-            onClick={() => act({ action: 'withdraw', record_id: row.record_id, reason: why.trim() }, () => `Đã thu hồi R${row.revision}.${isCurrent ? ' Mã này hiện không có bản hiện hành.' : ''}`)}>Xác nhận thu hồi</button>}
-          {(needsReason || asking[row.record_id]) && <input type="text" placeholder={needsReason ? 'Lý do đưa bản này trở lại (bắt buộc)' : 'Lý do thu hồi (bắt buộc, ghi nhật ký)'} value={why} autoFocus={Boolean(asking[row.record_id])}
-            onChange={e => setReason({ ...reason, [row.record_id]: e.target.value })} style={{ minWidth: 260, flex: 1 }} />}
-          {asking[row.record_id] && <button className="button subtle" onClick={() => setAsking({ ...asking, [row.record_id]: false })}>Hủy</button>}
-        </div>
+          {(needsReason || asking[row.record_id]) && <input type="text" placeholder={asking[row.record_id] ? 'Lý do thu hồi (bắt buộc, ghi nhật ký)' : 'Lý do đưa bản này trở lại (bắt buộc)'} value={why} autoFocus={Boolean(asking[row.record_id])}
+            onChange={e => setReason({ ...reason, [row.record_id]: e.target.value })} />}
+          {canWithdraw && asking[row.record_id] && <>
+            <button className="button danger-solid" disabled={!why.trim()}
+              onClick={() => act({ action: 'withdraw', record_id: row.record_id, reason: why.trim() }, () => `Đã thu hồi R${row.revision}.${isCurrent ? ' Mã này hiện không có bản hiện hành.' : ''}`)}>Xác nhận thu hồi</button>
+            <button className="button subtle" onClick={() => setAsking({ ...asking, [row.record_id]: false })}>Hủy</button>
+          </>}
+        </div>}
       </div>
         })}
       </details>
