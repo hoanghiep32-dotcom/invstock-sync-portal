@@ -842,7 +842,7 @@ function pricePoints(bars, range) {
   return all.map((p, i) => ({ ...p, up: i === 0 || p.v >= all[i - 1].v })).filter(p => p.d >= from)
 }
 
-function PricePlot({ ticker, pts, H, refs = [], big = false }) {
+function PricePlot({ ticker, pts, H, refs = [], big = false, note = null }) {
   const box = useRef(null)
   const w = useWidth(box, pts.length)
   const [hover, setHover] = useState(null)
@@ -862,7 +862,7 @@ function PricePlot({ ticker, pts, H, refs = [], big = false }) {
   const yt = niceTicks(lo, hi, big ? 5 : 3).filter(v => y(v) >= T - 1 && y(v) <= pBottom + 1)
   const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('')
   const area = `${path}L${x(pts.length - 1).toFixed(1)},${pBottom}L${x(0).toFixed(1)},${pBottom}Z`
-  const nTicks = big && iw > 480 ? 5 : 3
+  const nTicks = note ? 2 : big && iw > 480 ? 5 : 3
   const ticks = [...new Set(Array.from({ length: nTicks }, (_, k) => Math.round(k * (pts.length - 1) / (nTicks - 1))))]
   const onMove = e => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -892,6 +892,7 @@ function PricePlot({ ticker, pts, H, refs = [], big = false }) {
       {!hp && <circle cx={x(pts.length - 1)} cy={y(last.v)} r={big ? 4 : 3} className="dot" />}
       {hp && <g><line className="cross" x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} /><circle cx={x(hover)} cy={y(hp.v)} r={big ? 4 : 3} className="dot" /></g>}
     </svg>}
+    {note && !hp && <div className="rl-px-plotnote">{note}</div>}
     {hp && <div className="rl-px-tip" style={{ left: Math.min(Math.max(x(hover), 70), w - 70) }}>
       <b>{price(hp.v)} đ</b><span>{dateText(hp.d)}</span>{hp.vol > 0 && <span>KL {hp.vol.toLocaleString('vi-VN')}</span>}
     </div>}
@@ -920,14 +921,13 @@ function HeaderPrice({ data, p }) {
   const fv = v.fair_value ?? data.fair_value, maxBuy = v.max_buy ?? data.max_buy
   return <div className="rl-px" aria-label={`Giá cổ phiếu ${data.ticker}`}>
     <div className="rl-px-head">
-      <span className="rl-px-now"><b>{price(q.close)}</b><small> đ</small>{isNum(q.change) && <em className={q.change > 0 ? 'up' : q.change < 0 ? 'down' : ''}>{signedPct(q.change)}</em>}</span>
+      <span className="rl-px-now" title={`Giá đóng cửa phiên ${dateText(q.trade_date)}`}><b>{price(q.close)}</b><small> đ</small>{isNum(q.change) && <em className={q.change > 0 ? 'up' : q.change < 0 ? 'down' : ''}>{signedPct(q.change)}</em>}</span>
       <RangeToggle range={range} setRange={setRange} />
       <button type="button" className="rl-px-zoom" onClick={() => setOpen(true)} aria-label="Phóng to biểu đồ giá" title="Phóng to biểu đồ">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
     </div>
-    <PricePlot ticker={data.ticker} pts={pts} H={124} />
-    <div className="rl-px-foot"><span>Phiên {dateText(q.trade_date)}</span><span>{rangeName(range)} <ChangeText pts={pts} range={range} /></span></div>
+    <PricePlot ticker={data.ticker} pts={pts} H={104} note={<>{rangeName(range)} <ChangeText pts={pts} range={range} /></>} />
     {open && <PriceDialog ticker={data.ticker} company={data.company} bars={bars} range={range} setRange={setRange} fv={fv} maxBuy={maxBuy} q={q} onClose={() => setOpen(false)} />}
   </div>
 }
@@ -1998,9 +1998,10 @@ function ReportHeader({ kicker, title, sub, chips, back, aside }) {
     {sub && <div className="rl-report-sub">{sub}</div>}
     {chips}
   </>
+  const backLink = back || <a className="rl-back" href={LIB}>← Stock Tracker</a>
+  // Có ô giá bên phải: liên kết quay lại nằm trong cột trái để hai cột cao bằng nhau, không để khoảng trống dưới tên.
   return <section className={`rl-report-head${aside ? ' has-aside' : ''}`}>
-    {back || <a className="rl-back" href={LIB}>← Stock Tracker</a>}
-    {aside ? <div className="rl-report-cols"><div className="rl-report-main">{main}</div>{aside}</div> : main}
+    {aside ? <div className="rl-report-cols"><div className="rl-report-main">{backLink}{main}</div>{aside}</div> : <>{backLink}{main}</>}
   </section>
 }
 
