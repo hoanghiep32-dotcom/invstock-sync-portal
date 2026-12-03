@@ -35,8 +35,51 @@ const MOD_VI = { executive_summary: 'Tóm tắt điều hành', company_intellig
 const ORDER = Object.keys(MOD_VI)
 const num1 = v => typeof v === 'number' ? v.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : v
 
+// Trang tiếng Anh (/en/...): chỉ có nội dung khi bản dịch đã duyệt và còn khớp bản gốc tiếng Việt; không thì noindex + link về bản tiếng Việt.
+async function buildEn(parts, search) {
+  const san = (search.get('san') || 'HOSE').toUpperCase()
+  const qs = san === 'HOSE' ? '' : `?san=${san}`
+  const en = { title: `Research and articles in English · ${SITE}`, desc: 'English editions of selected InvStock stock research readings and articles. Vietnamese is the original language of this library.',
+    body: '', type: 'website', robots: 'index, follow', lang: 'en' }
+  const missing = (vi, title) => ({ ...en, title: `No English version yet${title ? `: ${clip(title, 70)}` : ''} · ${SITE}`, desc: 'This page is available in Vietnamese only.', robots: 'noindex, follow',
+    body: `<section><h1>No English version yet</h1><p>Chưa có bản tiếng Anh cho trang này.</p><p><a href="${esc(vi)}">Read the Vietnamese original</a></p></section>`, alt: null })
+  const note = vi => `<p><em>English translation of the Vietnamese original. The Vietnamese text is authoritative.</em> <a href="${esc(vi)}" hreflang="vi">Đọc bản tiếng Việt</a></p>`
+  const plain = md => String(md || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#*_>|`]/g, '')
+  if (!parts.length || (parts[0] === 'bai-viet' && !parts[1])) {
+    const r = await fnGet('lib-translations', { action: 'list' })
+    const items = (r?.items || []).filter(i => parts[0] !== 'bai-viet' || i.type === 'article')
+    return { ...en, alt: { vi: parts[0] === 'bai-viet' ? '/bai-viet' : '/', en: parts[0] === 'bai-viet' ? '/en/bai-viet' : '/en' },
+      body: `<h1>Research and articles in English</h1><ul>${items.map(i => `<li><a href="/en${esc(i.path)}">${esc(i.title)}</a>${i.excerpt ? `: ${esc(clip(i.excerpt, 200))}` : ''}</li>`).join('')}</ul>` }
+  }
+  if (parts[0] === 'bai-viet' && parts[1]) {
+    const slug = parts[1].toLowerCase(), vi = `/bai-viet/${slug}`
+    const r = await fnGet('lib-translations', { action: 'get', type: 'article', slug })
+    if (!r?.available) return missing(vi, r?.source?.title)
+    const t = r.translation, a = r.source
+    return { ...en, type: 'article', title: `${clip(t.title, 90)} · ${SITE}`, desc: clip(t.excerpt || plain(t.body_md)), image: a.cover_image, robots: a.noindex ? 'noindex, follow' : en.robots,
+      alt: { vi, en: `/en${vi}` }, body: `<article><p><a href="/en">English</a></p><h1>${esc(t.title)}</h1>${note(vi)}<p>${esc(clip(plain(t.body_md), 900))}</p></article>`,
+      ld: { '@type': 'Article', headline: clip(t.title, 110), datePublished: a.written_at || t.published_at, dateModified: t.updated_at, inLanguage: 'en', image: a.cover_image || undefined,
+        translationOfWork: { '@type': 'Article', inLanguage: 'vi', headline: clip(a.title, 110) } } }
+  }
+  if (parts[0] === 'co-phieu' && parts[1]) {
+    const t = parts[1].toUpperCase()
+    const id = parts[2] === 'chuyen-de' && parts[3] ? parts[3].toLowerCase() : ''
+    const vi = id ? `/co-phieu/${encodeURIComponent(t)}/chuyen-de/${id}${qs}` : `/co-phieu/${encodeURIComponent(t)}${qs}`
+    const r = await fnGet('lib-translations', { action: 'ticker', ticker: t, exchange: san })
+    let pack = id ? (r?.notes || []).find(x => x.source?.note_version_id === id) : r?.main
+    if (pack?.available && id) pack = await fnGet('lib-translations', { action: 'get', type: 'narrative', id: pack.source.narrative_id })
+    if (!pack?.available) return missing(vi, pack?.source?.title)
+    const tr = pack.translation
+    return { ...en, type: 'article', title: `${clip(tr.title, 90)} · ${t} · ${SITE}`, desc: clip(plain(tr.body_md).replace(/^\s*[^\n]*\n/, '')),
+      alt: { vi, en: `/en${vi}` }, body: `<article><p><a href="/en">English</a> › ${esc(t)}</p><h1>${esc(tr.title)}</h1>${note(vi)}<p>${esc(clip(plain(tr.body_md), 900))}</p></article>`,
+      ld: { '@type': 'Article', headline: clip(tr.title, 110), datePublished: tr.published_at, inLanguage: 'en', about: t } }
+  }
+  return missing(`/${parts.join('/')}${qs}`)
+}
+
 async function build(path, search, origin) {
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
+  if (parts[0] === 'en') return buildEn(parts.slice(1), search)
   const san = (search.get('san') || 'HOSE').toUpperCase()
   const base = { title: `Thư viện nghiên cứu cổ phiếu · ${SITE}`, desc: 'Báo cáo phân tích cổ phiếu Việt Nam có phiên bản: luận điểm, định giá, điểm chất lượng, rủi ro và lịch sử thay đổi của từng mã.', body: '', type: 'website', robots: 'index, follow', canonical: path, ld: null }
 
@@ -130,16 +173,24 @@ export default async function handler(req, res) {
   try { m = await build(path, u.searchParams, origin) } catch { m = { title: `Thư viện nghiên cứu · ${SITE}`, desc: '', body: '', type: 'website', robots: 'index, follow', canonical: path } }
   const qs = u.searchParams.get('san') ? `?san=${encodeURIComponent(u.searchParams.get('san'))}` : ''
   const canonical = `${origin}${m.canonical || path}${qs}`
+  // Bản tiếng Anh song song: trang tiếng Việt có bản dịch đã duyệt thì khai báo hreflang cho cả hai chiều.
+  if (!m.lang && !m.alt && /^\/(bai-viet\/[^/]+|co-phieu\/[^/]+(\/chuyen-de\/[^/]+)?)$/.test(m.canonical || path)) {
+    const list = await fnGet('lib-translations', { action: 'list' }, 600000).catch(() => null)
+    const key = `${decodeURIComponent(m.canonical || path).toUpperCase()}${qs.toUpperCase()}`
+    const hit = (list?.items || []).find(i => decodeURIComponent(i.path).toUpperCase() === key)
+    if (hit) m.alt = { vi: `${m.canonical || path}${qs}`, en: `/en${hit.path}` }
+  }
+  const alt = m.alt ? `\n    <link rel="alternate" hreflang="vi" href="${esc(origin + m.alt.vi)}" /><link rel="alternate" hreflang="en" href="${esc(origin + m.alt.en)}" /><link rel="alternate" hreflang="x-default" href="${esc(origin + m.alt.vi)}" />` : ''
   const ld = m.ld ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...m.ld, url: canonical }).replace(/</g, '\\u003c')}</script>` : ''
   const head = `<title>${esc(m.title)}</title>
     <meta name="description" content="${esc(m.desc)}" />
     <meta name="robots" content="${m.robots}" />
     <link rel="canonical" href="${esc(canonical)}" />
-    <meta property="og:site_name" content="${SITE}" /><meta property="og:locale" content="vi_VN" />
+    <meta property="og:site_name" content="${SITE}" /><meta property="og:locale" content="${m.lang === 'en' ? 'en_US' : 'vi_VN'}" />${m.alt ? `<meta property="og:locale:alternate" content="${m.lang === 'en' ? 'vi_VN' : 'en_US'}" />` : ''}${alt}
     <meta property="og:type" content="${m.type}" /><meta property="og:title" content="${esc(m.title)}" />
     <meta property="og:description" content="${esc(m.desc)}" /><meta property="og:url" content="${esc(canonical)}" />
     <meta property="og:image" content="${esc(m.image || `${origin}/og-default.png`)}" /><meta name="twitter:card" content="summary_large_image" />${ld}`
-  const out = html.replace(/\s*<meta (name="description"|property="og:[a-z_]+")[^>]*>/g, '').replace(/<title>[\s\S]*?<\/title>/, head)
+  const out = (m.lang === 'en' ? html.replace('<html lang="vi">', '<html lang="en">') : html).replace(/\s*<meta (name="description"|property="og:[a-z_]+")[^>]*>/g, '').replace(/<title>[\s\S]*?<\/title>/, head)
     .replace('<div id="root"></div>', `<div id="root"><div style="max-width:860px;margin:0 auto;padding:24px;font-family:system-ui,sans-serif;line-height:1.6">${m.body || ''}</div></div>`)
   res.setHeader('Content-Type', 'text/html; charset=utf-8')
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400')
