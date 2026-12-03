@@ -810,3 +810,13 @@ a.ov-ticker{text-decoration:none}a.ov-ticker:hover{text-decoration:underline}.na
 .reads-tops li{display:grid;grid-template-columns:1fr auto;gap:0 8px;font-size:13.5px}
 .reads-tops li a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .reads-tops li small{grid-column:1/-1;color:var(--c-muted,#5b6575);font-size:11.5px}
+.today-acts{display:flex;align-items:center;gap:10px;justify-self:end}
+.today-done{border:1px solid var(--c-line,#d8dde5);background:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:var(--fs-xs);color:var(--c-muted,#5b6575);cursor:pointer;white-space:nowrap}
+.today-done:hover{border-color:var(--c-accent);color:var(--c-accent)}
+.today-why{margin-top:4px;font-size:var(--fs-xs);color:var(--c-muted,#5b6575)}
+.today-why summary{cursor:pointer;width:max-content}
+.today-hidden{padding:10px 20px;border-top:1px solid #e9eef3}
+.today-hidden ul{margin-top:6px}
+.today-hidden li{grid-template-columns:minmax(0,1fr) auto;padding:8px 0}
+.today-hidden small{display:block;font-size:var(--fs-xs)}
+@media(max-width:600px){.today-acts{grid-column:1/-1;justify-self:start}.today-hidden{padding:10px 14px}}

@@ -4,10 +4,11 @@ import React, { useEffect, useState } from 'react'
 import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { buildTodo } from './adminTodo.jsx'
 import { useNarratives } from './adminOverview.jsx'
-import { StatCards } from './adminUi.jsx'
+import { StatCards, RowMenu } from './adminUi.jsx'
+import { toast } from './adminToast.jsx'
 import { useReads, ReadsPanel } from './adminReads.jsx'
 import { useAal } from './adminMfa.jsx'
-import { currentByTicker, freshFlags, narrativeStale, useLatestPrices } from './adminFresh.js'
+import { currentByTicker, freshFlags, narrativeStale, useLatestPrices, FRESH, dmy } from './adminFresh.js'
 
 const DAY = 86400000
 const vnDate = (d = new Date()) => d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'long', day: '2-digit', month: '2-digit' })
@@ -43,63 +44,96 @@ const vnNow = () => { const d = new Date(Date.now() + 7 * 3600000); return { dow
 
 export function buildToday({ pub, ops, narratives, articles, prices, terms, mfaOff, latest = {} }) {
   const rows = []
-  const add = (tone, text, act, go, extra = {}) => rows.push({ tone, text, act, go, ...extra })
+  // key: lời nhắc nào (cố định); sig: dữ liệu đang nhắc. Ẩn một lời nhắc là nhớ cặp key + sig; sig đổi thì nhắc lại.
+  const add = (tone, text, act, go, extra = {}) => rows.push({ tone, text, act, go, key: extra.key || text, sig: '', ...extra })
 
   // Research và chuyên đề: dùng lại các nhóm việc của hộp "Việc cần làm" cũ.
-  for (const g of buildTodo(pub, ops)) for (const i of g.items) add('todo', `${g.title}: ${i.text}`, 'Mở', g.where.slice(1), { ticker: i.ticker })
+  for (const g of buildTodo(pub, ops)) for (const i of g.items) add('todo', `${g.title}: ${i.text}`, 'Mở', g.where.slice(1), { ticker: i.ticker, key: `todo:${g.title}:${i.text}` })
 
   // Bài đọc
   const narr = narratives || []
-  for (const n of narr.filter(n => n.status === 'draft')) add('todo', `Bài đọc nháp chờ duyệt: ${n.ticker} v${n.version} · ${n.title}`, 'Duyệt', 'bai-doc')
+  for (const n of narr.filter(n => n.status === 'draft')) add('todo', `Bài đọc nháp chờ duyệt: ${n.ticker} v${n.version} · ${n.title}`, 'Duyệt', 'bai-doc', { key: `narr-draft:${n.narrative_id}` })
   const current = new Map()
   for (const p of pub?.record_publications || []) if (p.role === 'current') { const r = (pub.records || []).find(x => x.record_id === p.record_id); if (r?.ticker) current.set(r.ticker, r) }
   const withNarr = new Set(narr.filter(n => n.status === 'published').map(n => n.ticker))
   const noNarr = [...current.keys()].filter(t => !withNarr.has(t)).sort()
-  if (noNarr.length) add('look', `${noNarr.join(', ')} chưa có bài đọc đang xuất bản`, 'Tải bài đọc', 'bai-doc')
+  if (noNarr.length) add('look', `${noNarr.join(', ')} chưa có bài đọc đang xuất bản`, 'Tải bài đọc', 'bai-doc', { key: 'no-narr', sig: noNarr.join(',') })
   // Bài đọc viết cho bản research cũ (đã có R mới hơn làm hiện hành).
-  for (const n of narr) { const s = narrativeStale(n, pub, ops); if (s) add('todo', `${s.text}: cần xem lại`, 'Mở bài đọc', 'bai-doc', { ticker: n.ticker }) }
+  for (const n of narr) { const s = narrativeStale(n, pub, ops); if (s) add('todo', `${s.text}: cần xem lại`, 'Mở bài đọc', 'bai-doc', { ticker: n.ticker, key: `narr-stale:${n.narrative_id}`, sig: s.text }) }
 
   // Độ mới của research (quá hạn ngày đã có trong nhóm việc ở trên): giá vượt giá mua tối đa, giá đi xa, sự kiện quyền.
   for (const [t, rec] of currentByTicker(pub)) {
     const flags = freshFlags(rec, latest[t]).filter(f => f.key !== 'age')
-    if (flags.length) add('look', `${t} R${rec.revision} nên đánh giá lại: ${flags.map(f => f.text.replace(/^./, c => c.toLowerCase())).join('; ')}`, 'Hồ sơ mã', `ma/${t}`, { ticker: t })
+    // Đã xem rồi thì chỉ nhắc lại khi có bản research mới, xuất hiện dấu hiệu khác, hoặc giá đổi từ 10% so với lúc ẩn.
+    if (flags.length) add('look', `${t} R${rec.revision} nên đánh giá lại: ${flags.map(f => f.text.replace(/^./, c => c.toLowerCase())).join('; ')}`, 'Hồ sơ mã', `ma/${t}`,
+      { ticker: t, key: `fresh:${t}`, sig: `R${rec.revision}|${flags.map(f => f.key).sort().join(',')}`, num: latest[t]?.close || 0,
+        why: `Quy tắc: so giá đóng cửa mới nhất (VNDirect, đã khớp Vietcap) với bản research hiện hành R${rec.revision} (đánh giá ${dmy(rec.as_of)}). Nhắc khi giá cao hơn giá mua tối đa, khi giá đi quá ±${FRESH.moveLimit * 100}% so với giá lúc đánh giá, hoặc khi có sự kiện quyền sau ngày đánh giá.` })
   }
 
   // Bài viết
   const arts = articles || []
   const soon = arts.filter(a => a.scheduled_at && a.status !== 'published' && new Date(a.scheduled_at) - Date.now() < 7 * DAY && new Date(a.scheduled_at) > Date.now() - DAY)
-  for (const a of soon) add('plan', `Bài viết hẹn đăng ${vnShort(a.scheduled_at)}: ${a.title}`, 'Xem', 'bai-viet')
+  for (const a of soon) add('plan', `Bài viết hẹn đăng ${vnShort(a.scheduled_at)}: ${a.title}`, 'Xem', 'bai-viet', { key: `sched:${a.slug}`, sig: a.scheduled_at })
   const drafts = arts.filter(a => a.status !== 'published' && !soon.includes(a))
-  if (drafts.length) add('look', `${drafts.length} bài viết chưa đăng${drafts.length <= 3 ? `: ${drafts.map(a => a.title).join('; ')}` : ''}`, 'Xem', 'bai-viet')
+  if (drafts.length) add('look', `${drafts.length} bài viết chưa đăng${drafts.length <= 3 ? `: ${drafts.map(a => a.title).join('; ')}` : ''}`, 'Xem', 'bai-viet', { key: 'art-drafts', sig: drafts.map(a => a.slug).sort().join(',') })
 
   // Giá
   // Lần nhập giá tay (CSV) không phải lần lấy giá tự động: bỏ ra khi xét lịch và kết quả đối chiếu.
   const runs = (prices?.runs || []).filter(r => r.provider_key !== 'manual_csv')
   const last = runs[0]
-  if (last && (last.status === 'failed' || last.status === 'partial')) add('todo', `Lần lấy giá ${vnShort(last.started_at)} ${last.status === 'failed' ? 'bị lỗi' : 'thiếu một phần'}${last.metadata?.missing?.length ? ` (thiếu ${last.metadata.missing.join(', ')})` : ''}`, 'Xem', 'gia')
+  if (last && (last.status === 'failed' || last.status === 'partial')) add('todo', `Lần lấy giá ${vnShort(last.started_at)} ${last.status === 'failed' ? 'bị lỗi' : 'thiếu một phần'}${last.metadata?.missing?.length ? ` (thiếu ${last.metadata.missing.join(', ')})` : ''}`, 'Xem', 'gia', { key: `run:${last.started_at}` })
   const cross = (prices?.checks || []).filter(c => c.check_type === 'cross_source_close')
   const off = cross.filter(c => !c.passed)
-  if (off.length) add('todo', `Giá chưa khớp Vietcap: ${off.map(c => c.ticker).join(', ')} (người đọc chưa thấy giá các mã này)`, 'Xem', 'gia')
+  if (off.length) add('todo', `Giá chưa khớp Vietcap: ${off.map(c => c.ticker).join(', ')} (người đọc chưa thấy giá các mã này)`, 'Xem', 'gia', { key: 'px-off', sig: `${cross[0]?.trade_date}|${off.map(c => c.ticker).join(',')}` })
   const priced = runs.find(r => r.metadata?.tickers?.length)?.metadata.tickers || []
   const noResearch = priced.filter(t => !current.has(t))
-  if (noResearch.length) add('look', `${noResearch.join(', ')} có giá hằng ngày nhưng chưa có bản research`, 'Nhập dữ liệu', 'nhap')
+  if (noResearch.length) add('look', `${noResearch.join(', ')} có giá hằng ngày nhưng chưa có bản research`, 'Nhập dữ liệu', 'nhap', { key: 'no-research', sig: noResearch.join(',') })
   const now = vnNow()
   if (now.dow >= 1 && now.dow <= 5) {
     const ranToday = runs.some(r => r.metadata?.trigger === 'cron' && new Date(new Date(r.started_at).getTime() + 7 * 3600000).toISOString().slice(0, 10) === now.day && new Date(new Date(r.started_at).getTime() + 7 * 3600000).getUTCHours() >= 18)
-    if (now.hm < 18 * 60) add('plan', 'Giá đóng cửa tự cập nhật lúc 18:00 hôm nay', 'Xem lần chạy', 'gia')
-    else if (now.hm > 18 * 60 + 30 && !ranToday && runs.length) add('todo', 'Đã quá 18:30 mà lịch lấy giá hôm nay chưa chạy', 'Chạy ngay', 'gia')
+    if (now.hm < 18 * 60) add('plan', 'Giá đóng cửa tự cập nhật lúc 18:00 hôm nay', 'Xem lần chạy', 'gia', { key: 'plan-1800', sig: now.day })
+    else if (now.hm > 18 * 60 + 30 && !ranToday && runs.length) add('todo', 'Đã quá 18:30 mà lịch lấy giá hôm nay chưa chạy', 'Chạy ngay', 'gia', { key: 'cron-miss', sig: now.day })
   }
 
-  if (mfaOff) add('look', 'Tài khoản admin chưa bật xác thực 2 lớp', 'Bật', 'bao-mat')
+  if (mfaOff) add('look', 'Tài khoản admin chưa bật xác thực 2 lớp', 'Bật', 'bao-mat', { key: 'mfa' })
 
   // Thuật ngữ
   const t = terms || []
   const noBody = t.filter(x => !String(x.body || '').trim()).length
-  if (noBody) add('data', `${noBody}/${t.length} thuật ngữ chưa có phần giải thích đầy đủ`, 'Lọc', 'thuat-ngu/thieu-giai-thich')
+  if (noBody) add('data', `${noBody}/${t.length} thuật ngữ chưa có phần giải thích đầy đủ`, 'Lọc', 'thuat-ngu/thieu-giai-thich', { key: 'terms-body' })
   const hidden = t.filter(x => !x.is_published).length
-  if (hidden) add('data', `${hidden} thuật ngữ đang ẩn`, 'Xem', 'thuat-ngu')
+  if (hidden) add('data', `${hidden} thuật ngữ đang ẩn`, 'Xem', 'thuat-ngu', { key: 'terms-hidden', sig: String(hidden) })
 
   return rows
+}
+
+// Lời nhắc đã xử lý: nhớ trong trình duyệt này { key: { sig, num, until, forever, at } }.
+//   Đã xem       → ẩn đến khi dữ liệu của lời nhắc đổi (sig khác, hoặc giá đổi từ 10%)
+//   Nhắc lại sau → ẩn tới hạn, hoặc sớm hơn nếu dữ liệu đổi
+//   Không nhắc   → ẩn hẳn lời nhắc này, kể cả khi dữ liệu đổi (bật lại ở mục "Đã ẩn")
+const HIDE_KEY = 'invstock_today_hidden'
+const readHidden = () => { try { return JSON.parse(localStorage.getItem(HIDE_KEY) || '{}') } catch { return {} } }
+export function isHidden(row, h, now = Date.now()) {
+  const d = h[row.key]
+  if (!d) return false
+  if (d.forever) return true
+  if (d.sig !== row.sig) return false
+  if (d.until && now >= d.until) return false
+  if (row.num && d.num && Math.abs(row.num / d.num - 1) >= 0.1) return false
+  return true
+}
+function useHidden() {
+  const [h, set] = useState(readHidden)
+  const save = next => { set(next); try { localStorage.setItem(HIDE_KEY, JSON.stringify(next)) } catch { /* bỏ qua */ } }
+  const hide = (row, how) => {
+    const prev = h[row.key]
+    const days = how === 'snooze1' ? 1 : how === 'snooze7' ? 7 : 0
+    save({ ...h, [row.key]: { sig: row.sig, num: row.num || 0, at: Date.now(), until: days ? Date.now() + days * DAY : null, forever: how === 'forever', text: row.text } })
+    const msg = how === 'forever' ? 'Đã tắt lời nhắc này. Bật lại ở mục "Đã ẩn" cuối danh sách.' : days ? `Sẽ nhắc lại sau ${days} ngày, hoặc sớm hơn nếu dữ liệu đổi.` : 'Đã xem. Lời nhắc sẽ hiện lại khi dữ liệu đổi.'
+    toast(msg, { undo: () => { const n = readHidden(); if (prev) n[row.key] = prev; else delete n[row.key]; save(n) } })
+  }
+  const show = key => { const n = { ...h }; delete n[key]; save(n) }
+  return { h, hide, show }
 }
 
 const TONE = { todo: ['Cần làm', 'warn'], look: ['Nên xem', 'info'], plan: ['Lịch', ''], data: ['Dữ liệu', ''] }
@@ -116,7 +150,11 @@ export default function TodayPanel({ session, lists, setFilter }) {
   const loading = lists.loading || narr.loading || arts.loading || prices.loading || gl.loading
   const rows = buildToday({ pub: lists.pub, ops: lists.ops, narratives: narr.narratives, articles: arts.data, prices: prices.data, terms: gl.terms, mfaOff: aal?.next === 'aal1', latest: latest.prices })
     .sort((a, b) => ORDER.indexOf(a.tone) - ORDER.indexOf(b.tone))
-  const todo = rows.filter(r => r.tone === 'todo').length
+  const hidden = useHidden()
+  const [showHidden, setShowHidden] = useState(false)
+  const visible = rows.filter(r => !isHidden(r, hidden.h))
+  const hiddenRows = rows.filter(r => isHidden(r, hidden.h))
+  const todo = visible.filter(r => r.tone === 'todo').length
 
   const p = prices.data
   const cross = (p?.checks || []).filter(c => c.check_type === 'cross_source_close')
@@ -137,12 +175,27 @@ export default function TodayPanel({ session, lists, setFilter }) {
     ]} />
     {lists.error && <div className="error">{lists.error}</div>}
     <div className="panel today-list">
-      {loading && !rows.length ? <p className="muted">Đang gom việc…</p> : !rows.length ? <p className="muted">Mọi thứ đều ổn. Không có việc nào đang chờ.</p> :
-        <ul>{rows.map((r, i) => <li key={i} className={`t-${r.tone}`}>
+      {loading && !rows.length ? <p className="muted">Đang gom việc…</p> : !visible.length ? <p className="muted">{rows.length ? 'Đã xử lý hết lời nhắc. Lời nhắc sẽ hiện lại khi dữ liệu đổi.' : 'Mọi thứ đều ổn. Không có việc nào đang chờ.'}</p> :
+        <ul>{visible.map(r => <li key={r.key} className={`t-${r.tone}`}>
           <span className={`pill ${TONE[r.tone][1]}`}>{TONE[r.tone][0]}</span>
-          <span className="today-text">{r.text}</span>
-          <button type="button" className="link-btn" onClick={() => { setFilter(r.ticker || ''); window.location.hash = r.go }}>{r.act} →</button>
+          <span className="today-text">{r.text}{r.why && <details className="today-why"><summary>Vì sao nhắc?</summary>{r.why}</details>}</span>
+          <span className="today-acts">
+            <button type="button" className="link-btn" onClick={() => { setFilter(r.ticker || ''); window.location.hash = r.go }}>{r.act} →</button>
+            <button type="button" className="today-done" title="Ẩn đến khi dữ liệu của lời nhắc này đổi" onClick={() => hidden.hide(r, 'seen')}>Đã xem</button>
+            <RowMenu label="Bỏ qua lời nhắc" items={[
+              { label: 'Nhắc lại ngày mai', onClick: () => hidden.hide(r, 'snooze1') },
+              { label: 'Nhắc lại sau 7 ngày', onClick: () => hidden.hide(r, 'snooze7') },
+              { label: 'Không phù hợp, đừng nhắc nữa', tone: 'bad', onClick: () => hidden.hide(r, 'forever') }
+            ]} />
+          </span>
         </li>)}</ul>}
+      {hiddenRows.length > 0 && <div className="today-hidden">
+        <button type="button" className="link-btn" onClick={() => setShowHidden(v => !v)}>{showHidden ? 'Thu gọn' : `Đã ẩn ${hiddenRows.length} lời nhắc`}</button>
+        {showHidden && <ul>{hiddenRows.map(r => { const d = hidden.h[r.key]; return <li key={r.key}>
+          <span className="today-text muted">{r.text}<small>{d.forever ? 'Không nhắc nữa' : d.until ? `Nhắc lại ${new Date(d.until).toLocaleDateString('vi-VN')}` : 'Đã xem, nhắc lại khi dữ liệu đổi'}</small></span>
+          <button type="button" className="link-btn" onClick={() => hidden.show(r.key)}>Hiện lại</button>
+        </li> })}</ul>}
+      </div>}
     </div>
     <ReadsPanel reads={reads} articles={arts.data} />
   </section>
