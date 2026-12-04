@@ -974,3 +974,15 @@ a.ov-ticker{text-decoration:none}a.ov-ticker:hover{text-decoration:underline}.na
 .gla .gla-coverage{display:flex;flex-wrap:nowrap;gap:18px;font-size:12px}
 .gla .gla-coverage span{flex:1 1 auto;white-space:nowrap;min-width:0}
 @media(max-width:760px){.gla-acts .gla-act{flex:1 1 auto;justify-content:center}.gla-filter{grid-template-columns:1fr 1fr}.gla .gla-filter .gla-search{grid-column:1/-1}.gla .gla-coverage{flex-wrap:wrap;gap:8px 14px}.gla .gla-coverage span{flex:1 1 40%}}
+
+/* Đầu trang admin: Thư viện (màu chủ đạo) · khung tài khoản · Đăng xuất viền đỏ */
+.admin-navigation{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lib-back{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:9px;background:var(--c-accent);color:#fff;font-weight:700;font-size:14px;text-decoration:none;border:1px solid var(--c-accent);box-shadow:0 1px 2px #1b243314}
+.lib-back:hover{filter:brightness(1.08)}
+.lib-back img{flex:none;display:block}
+.account-box{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--c-line-2);border-radius:9px;background:#fff;color:var(--c-text-2);font-size:13.5px;min-width:0;max-width:280px}
+.account-box .online{flex:none;box-shadow:none}
+.account-mail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.signout-btn{height:36px;padding:0 14px;border-radius:9px;background:#fff;color:#b42332;border:1px solid #e0868f;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.signout-btn:hover{background:#fff4f5;border-color:#b42332}
+@media(max-width:650px){.admin-navigation{gap:6px}.lib-back,.account-box,.signout-btn{height:34px;font-size:13px}.account-box{max-width:none;flex:1 1 0}.admin-navigation{flex-wrap:nowrap;width:100%}}
