@@ -210,15 +210,15 @@ export default function NarrativesAdminPanel({ session, lists }) {
     {file?.source && busy === 'inspect' && !inspect && <p className="muted">Đang mở bài…</p>}
     {inspect && file && <>
       <div className="narr-inspect">
-        <div><span className="muted">Tiêu đề</span><b>{inspect.title || '—'}</b>{inspect.subtitle && <small>{inspect.subtitle}</small>}</div>
+        <div className="ni-title"><span className="muted">Tiêu đề</span><b title={inspect.title || ''}>{inspect.title || '—'}</b>{inspect.subtitle && <small title={inspect.subtitle}>{inspect.subtitle}</small>}</div>
         <div><span className="muted">Độ dài</span><b>{inspect.words.toLocaleString('vi-VN')} từ · ~{inspect.reading_minutes} phút</b><small>{inspect.headings.length} tiêu đề · {(inspect.bytes / 1000).toFixed(1)} KB</small></div>
         <div><span className="muted">Cutoff / biên tập</span><b>{inspect.cutoff || '—'} / {inspect.edited_on || '—'}</b></div>
-        <div><span className="muted">Mã băm file</span><b className="mono">…{inspect.body_sha256.slice(-8)}</b><small className="mono">{inspect.body_sha256}</small></div>
+        <div title={inspect.body_sha256}><span className="muted">Mã băm file</span><b className="mono">…{inspect.body_sha256.slice(-8)}</b><small>SHA-256 (rê chuột xem đủ)</small></div>
         <div><span className="muted">Đích ghi trong bài</span><b>{inspect.detected ? (inspect.detected.type === 'record' ? 'Snapshot' : 'Note Version') : 'Không thấy'}</b>
-          {inspect.detected && <small className="mono">{inspect.detected.id} · …{inspect.detected.sha256.slice(-8)}</small>}</div>
+          {inspect.detected && <small className="mono" title={`${inspect.detected.id} · ${inspect.detected.sha256}`}>{inspect.detected.id} · …{inspect.detected.sha256.slice(-8)}</small>}</div>
       </div>
       <h3>2. Đích và phạm vi</h3>
-      <div className="narr-row">
+      <div className="narr-target">
         <label htmlFor="narr-target">Gắn với</label>
         <select id="narr-target" value={targetId} onChange={e => onTarget(e.target.value)}>
           <option value="">Chọn snapshot hoặc chuyên đề…</option>
@@ -242,7 +242,7 @@ export default function NarrativesAdminPanel({ session, lists }) {
         draftKey={narrDraftKey(file)} headers={headers} key={narrDraftKey(file)} />
       <h3>4. Đối chiếu</h3>
       <ul className="narr-checks">{inspect.checks.map((c, i) => <li key={i}><span className={`pill ${LEVEL[c.level][1]}`}>{LEVEL[c.level][0]}</span> {c.message}</li>)}</ul>
-      <div className="narr-row">
+      <div className="narr-row narr-acts">
         <button className="button secondary" onClick={() => setPreview({ md: file.text, meta: { target_type: target?.type, target_id: target?.id, target_sha256: target?.sha256, visibility }, title: `Xem trước: ${file.name}` })}>Xem trước như người đọc</button>
         <button className="button primary" disabled={blocked || visTooWide || !!busy || (file.source && !dirty)} onClick={upload}>
           {busy === 'upload' ? 'Đang lưu…' : file.source || dirty ? `Lưu thành phiên bản ${nextVersion} (nháp)` : 'Lưu bản nháp'}</button>
