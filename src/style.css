@@ -986,3 +986,17 @@ a.ov-ticker{text-decoration:none}a.ov-ticker:hover{text-decoration:underline}.na
 .signout-btn{height:36px;padding:0 14px;border-radius:9px;background:#fff;color:#b42332;border:1px solid #e0868f;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
 .signout-btn:hover{background:#fff4f5;border-color:#b42332}
 @media(max-width:650px){.admin-navigation{gap:6px}.lib-back,.account-box,.signout-btn{height:34px;font-size:13px}.account-box{max-width:none;flex:1 1 0}.admin-navigation{flex-wrap:nowrap;width:100%}}
+
+/* Bài đọc · Duyệt và xuất bản: mã băm tự điền, nút thẳng hàng, Hủy viền đỏ */
+.narr-pub-acts{display:flex;align-items:flex-end;gap:10px 14px;flex-wrap:wrap;margin:12px 0 4px;padding-top:12px;border-top:1px solid var(--c-line)}
+.narr-hash-field{display:flex;flex-direction:column;gap:4px;margin:0!important;font-size:12px!important;font-weight:600!important;color:var(--c-muted)!important}
+.narr-hash-box{display:inline-flex;align-items:center;gap:2px;height:36px;padding:0 10px;border:1px solid var(--c-line-2);border-radius:8px;background:#fff;color:var(--c-muted)}
+.narr-hash-box.ok{border-color:#9fd3c4;background:#f3fbf8}
+.narr-hash-box input{width:86px!important;border:0!important;padding:0!important;margin:0!important;background:transparent!important;box-shadow:none!important;font-size:14px;color:var(--c-heading);letter-spacing:.04em;height:34px}
+.narr-hash-box i{font-style:normal;color:#127a4a;font-weight:700;width:14px}
+.narr-pub-done{font-size:13px;align-self:center;margin-top:18px}
+.narr-pub-btns{margin-left:auto;display:flex;gap:8px;align-items:center}
+.narr-pub-btns .button,.narr-cancel{margin:0;height:36px;padding:0 16px;border-radius:8px;font:inherit;font-size:14px;font-weight:700;display:inline-flex;align-items:center}
+.narr-cancel{background:#fff;color:#b42332;border:1px solid #e0868f;cursor:pointer}
+.narr-cancel:hover{background:#fff4f5;border-color:#b42332}
+@media(max-width:600px){.narr-pub-btns{margin-left:0;width:100%}.narr-pub-btns>*{flex:1;justify-content:center}.narr-pub-done{margin-top:0}}
