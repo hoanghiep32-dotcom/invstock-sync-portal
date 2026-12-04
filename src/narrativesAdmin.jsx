@@ -302,10 +302,12 @@ function PublishForm({ n, target, call, onClose, onDone }) {
   const [vis, setVis] = useState(targetMembers ? 'members' : n.visibility)
   const [checks, setChecks] = useState({})
   const [note, setNote] = useState('')
-  const [typed, setTyped] = useState('')
+  const hash8 = n.body_sha256.slice(-8)
+  // Tự điền 8 ký tự cuối của bản đang xem; máy chủ vẫn đối chiếu với bản lưu, bài đổi giữa chừng thì không xuất bản.
+  const [typed, setTyped] = useState(hash8)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
-  const hash8 = n.body_sha256.slice(-8)
+  const hashOk = typed.trim().toLowerCase() === hash8
   const done = useMemo(() => NARRATIVE_CHECKLIST.filter(([k]) => checks[k]).length, [checks])
   const submit = async () => {
     setBusy(true); setErr(null)
@@ -329,12 +331,18 @@ function PublishForm({ n, target, call, onClose, onDone }) {
     <ul className="narr-checklist">{NARRATIVE_CHECKLIST.map(([k, q, d]) => <li key={k}><label>
       <input type="checkbox" checked={!!checks[k]} onChange={e => setChecks(c => ({ ...c, [k]: e.target.checked }))} /> <b>{q}</b> <span className="muted">{d}</span></label></li>)}</ul>
     <textarea value={note} onChange={e => setNote(e.target.value)} placeholder="Ghi chú rà soát (không bắt buộc)" style={{ minHeight: 70 }} />
-    <div className="narr-row">
-      <label htmlFor="narr-hash">Gõ 8 ký tự cuối mã băm</label>
-      <input id="narr-hash" value={typed} onChange={e => setTyped(e.target.value)} placeholder={'…' + '•'.repeat(8)} maxLength={8} style={{ width: 140 }} className="mono" />
-      <button className="button primary" disabled={busy || typed.trim().toLowerCase() !== hash8} onClick={submit}>{busy ? 'Đang xuất bản…' : 'Xuất bản'}</button>
-      <button className="button subtle" onClick={onClose}>Hủy</button>
-      <span className="muted">Đã rà {done}/{NARRATIVE_CHECKLIST.length} mục</span>
+    <div className="narr-pub-acts">
+      <label htmlFor="narr-hash" className="narr-hash-field">
+        <span>Mã băm bản đang xem</span>
+        <span className={`narr-hash-box${hashOk ? ' ok' : ''}`}><span className="mono">…</span>
+          <input id="narr-hash" value={typed} onChange={e => setTyped(e.target.value)} maxLength={8} className="mono" spellCheck={false} autoComplete="off" />
+          <i aria-hidden="true">{hashOk ? '✓' : ''}</i></span>
+      </label>
+      <span className="muted narr-pub-done">Đã rà {done}/{NARRATIVE_CHECKLIST.length} mục</span>
+      <span className="narr-pub-btns">
+        <button type="button" className="narr-cancel" onClick={onClose}>Hủy</button>
+        <button type="button" className="button primary narr-go" disabled={busy || !hashOk} onClick={submit}>{busy ? 'Đang xuất bản…' : `Xuất bản · ${VIS[vis]}`}</button>
+      </span>
     </div>
     {err && <div className="error">Chưa xuất bản: {err}</div>}
   </div>
