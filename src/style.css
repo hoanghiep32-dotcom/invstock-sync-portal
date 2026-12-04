@@ -953,3 +953,24 @@ a.ov-ticker{text-decoration:none}a.ov-ticker:hover{text-decoration:underline}.na
 .flow-buy{color:#127a4a!important;font-weight:600}
 .flow-sell{color:#b42332!important;font-weight:600}
 @media(max-width:900px){.flow-grid{grid-template-columns:1fr}}
+
+/* Nút Tải lại: viền màu chủ đạo, đặt cạnh danh sách thay vì để trống phía trên */
+.reload-btn{font:inherit;font-size:13px;font-weight:700;color:var(--c-accent);background:#fff;border:1px solid var(--c-accent);border-radius:8px;height:32px;padding:0 14px;cursor:pointer;flex-shrink:0}
+.reload-btn:hover{background:#eef7f4}
+.rec-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 10px}
+.rec-toolbar .muted{font-size:13px}
+.ops-sec-head .ops-reload{border:1px solid var(--c-accent);padding:0 14px}
+/* Thuật ngữ: thanh nút đồng nhất, bộ lọc trải ngang, dải độ đầy đủ một hàng */
+.gla-top{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin:0 0 12px}
+.gla-top .muted{margin:0;font-size:13px;flex:1 1 280px}
+.gla-acts{display:flex;gap:8px;flex-wrap:wrap}
+.gla-act{display:inline-flex;align-items:center;height:34px;padding:0 14px;font:inherit;font-size:13px;font-weight:700;color:var(--c-accent);background:#fff;border:1px solid var(--c-accent);border-radius:8px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.gla-act:hover,.gla-act.on{background:#eef7f4}
+.gla-filter{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px;margin:0 0 12px;border:1px solid var(--c-line);border-radius:12px;background:rgba(243,246,249,.97)}
+.gla .gla-filter input,.gla .gla-filter select{width:100%;max-width:none;height:36px;margin:0;padding:0 12px;line-height:normal;box-sizing:border-box;font:inherit;font-size:14px;border:1px solid var(--c-line-2);border-radius:8px;background:#fff;color:var(--c-heading);min-width:0}
+.gla .gla-filter .gla-search{padding-left:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2367768a' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 3.5 3.5'/%3E%3C/svg%3E") no-repeat 11px center}
+.gla-count{font-size:13px;color:var(--c-muted);white-space:nowrap;padding:0 6px}
+.gla-count b{color:var(--c-heading)}
+.gla .gla-coverage{display:flex;flex-wrap:nowrap;gap:18px;font-size:12px}
+.gla .gla-coverage span{flex:1 1 auto;white-space:nowrap;min-width:0}
+@media(max-width:760px){.gla-acts .gla-act{flex:1 1 auto;justify-content:center}.gla-filter{grid-template-columns:1fr 1fr}.gla .gla-filter .gla-search{grid-column:1/-1}.gla .gla-coverage{flex-wrap:wrap;gap:8px 14px}.gla .gla-coverage span{flex:1 1 40%}}

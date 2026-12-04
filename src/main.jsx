@@ -261,12 +261,15 @@ function RecordsPanel({ session, refreshKey, filter = '', hideWithdrawn = false 
   const shown = hideWithdrawn ? matched.filter(r => roles[r.record_id]?.role !== 'withdrawn') : matched
   const hiddenW = matched.length - shown.length
   return <section className="panel" id="xuat-ban">
-    <div className="section-head"><h2 className="dup-title">Thư viện & xuất bản</h2><button className="button subtle" onClick={load}>Tải lại</button></div>
+    <h2 className="dup-title">Thư viện & xuất bản</h2>
     <p className="muted">Chỉ bản đã VERIFIED mới xuất bản được. Mỗi mã có một bản hiện hành; xuất bản bản mới thì bản cũ chuyển thành bản lịch sử (vẫn đọc được). Đưa bản cũ trở lại, khôi phục hoặc thu hồi đều cần lý do và được ghi nhật ký.</p>
     {error && <div className="error">{error}</div>}
     {msg && <div className="message">{msg}</div>}
     {!rows.length && <p className="muted">Chưa có bản ghi nào.</p>}
-    {rows.length > 0 && (filter.trim() || hiddenW > 0) && <p className="muted">{filter.trim() ? `Đang lọc theo “${filter.trim()}”: ${shown.length} / ${rows.length} bản ghi.` : ''}{hiddenW > 0 ? ` Đang ẩn ${hiddenW} bản đã thu hồi.` : ''}</p>}
+    <div className="rec-toolbar">
+      <span className="muted">{rows.length > 0 ? `${filter.trim() ? `Đang lọc theo “${filter.trim()}”: ${shown.length} / ${rows.length} bản ghi.` : `${shown.length} bản ghi.`}${hiddenW > 0 ? ` Đang ẩn ${hiddenW} bản đã thu hồi.` : ''}` : ''}</span>
+      <button type="button" className="reload-btn" onClick={load}>Tải lại</button>
+    </div>
     {groupRows(shown, row => lineageOf(row) || roles[row.record_id]?.lineage_key || `screening:${row.universe}`).map(g => {
       const gCur = currentOf(g.key)
       const gCurRow = g.rows.find(r => r.record_id === gCur)
