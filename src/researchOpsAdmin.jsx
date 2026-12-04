@@ -232,7 +232,7 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
       </div>
     })}</div>
 
-    <div className="ops-sec-head"><h3>Manifest theo bản</h3><span className="muted">27 khối mỗi bản, dựng từ bytes gốc</span><button className="button subtle ops-reload" onClick={load}>Tải lại</button></div>
+    <div className="ops-sec-head"><h3>Manifest theo bản</h3><span className="muted">27 khối mỗi bản, dựng từ bytes gốc</span><button type="button" className="reload-btn ops-reload" onClick={load}>Tải lại</button></div>
     <div className="man-grid">{shownRecords.map(r => {
       const m = manifestOf(r.record_id)
       const v = verify[r.record_id]

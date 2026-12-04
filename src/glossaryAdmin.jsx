@@ -180,14 +180,15 @@ export default function GlossaryAdminPanel({ session, callFn }) {
   const industries = useMemo(() => [...new Set(terms.map(t => t.industry))].sort((a, b) => (INDUSTRIES[a]?.order ?? 50) - (INDUSTRIES[b]?.order ?? 50)), [terms])
 
   return <section className="panel gla">
-    <div className="section-head"><h2 className="dup-title">Thư viện thuật ngữ</h2>
-      <div className="file-row" style={{ margin: 0 }}>
-        <a className="button subtle" href="/thuat-ngu" target="_blank" rel="noreferrer">Xem trang công khai ↗</a>
-        <button className="button subtle" onClick={() => setBulkOpen(!bulkOpen)}>{bulkOpen ? 'Đóng nhập nhanh' : 'Nhập nhanh nhiều thuật ngữ'}</button>
-        <button className="button secondary" onClick={() => { setEditing('new'); setMsg('') }}>+ Thêm thuật ngữ</button>
+    <h2 className="dup-title">Thư viện thuật ngữ</h2>
+    <div className="gla-top">
+      <p className="muted">Thuật ngữ bật “Tự liên kết” tự hiện giải thích khi người đọc rê chuột trong bài đã xuất bản.</p>
+      <div className="gla-acts">
+        <a className="gla-act" href="/thuat-ngu" target="_blank" rel="noreferrer">Xem trang công khai ↗</a>
+        <button type="button" className={`gla-act${bulkOpen ? ' on' : ''}`} onClick={() => setBulkOpen(!bulkOpen)}>{bulkOpen ? 'Đóng nhập nhanh' : 'Nhập nhanh nhiều thuật ngữ'}</button>
+        <button type="button" className="gla-act" onClick={() => { setEditing('new'); setMsg('') }}>+ Thêm thuật ngữ</button>
       </div>
     </div>
-    <p className="muted">Không cần theo chuẩn JSON research. Thuật ngữ bật "Tự liên kết" sẽ được tự nhận diện trong mọi bài đã xuất bản và hiện giải thích khi người đọc rê chuột vào.</p>
     {error && <div className="error" style={{ whiteSpace: 'pre-line' }}>{error}</div>}
     {msg && <div className="message">{msg}</div>}
 
@@ -200,16 +201,16 @@ export default function GlossaryAdminPanel({ session, callFn }) {
     </div>}
 
 
-    <div className="file-row">
+    <div className="gla-filter">
       <input className="gla-search" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm thuật ngữ…" />
-      <select value={ind} onChange={e => setInd(e.target.value)}>
+      <select value={ind} onChange={e => setInd(e.target.value)} aria-label="Lọc theo nhóm ngành">
         <option value="">Mọi nhóm ngành ({terms.length})</option>
         {industries.map(i => <option key={i} value={i}>{industryLabel(i)} ({terms.filter(t => t.industry === i).length})</option>)}
       </select>
       <select value={fill} onChange={e => pickFill(e.target.value)} aria-label="Lọc theo độ đầy đủ">
         {Object.entries(FILL).map(([k, l]) => <option key={k} value={k}>{l}{k ? ` (${terms.filter(t => fillMatch(t, k)).length})` : ''}</option>)}
       </select>
-      <span className="muted">{list.length}/{terms.length} thuật ngữ</span>
+      <span className="gla-count"><b>{list.length}</b>/{terms.length} thuật ngữ</span>
     </div>
     {terms.length > 0 && <div className="gla-coverage">{PARTS.map(([k, l]) => { const n = terms.filter(t => has(t, k)).length; return <span key={k}><b>{n}/{terms.length}</b> có {l}<i style={{ '--p': `${Math.round(n / terms.length * 100)}%` }} /></span> })}</div>}
     {suggestions.length > 0 && <details className="adm-details gla-suggest">
