@@ -201,8 +201,10 @@ async function proprietarySync(db: any, tickers: string[], days: number, runId: 
 }
 
 // ---------- Khối ngoại theo mã: VNDirect /v4/foreigns (nguồn chính) và CafeF GDKhoiNgoai (đối chiếu). ----------
-// Hai nguồn lệch rất nhỏ (VNDirect tính cả lô lẻ), nên coi là khớp khi giá trị mua và bán lệch không quá 0,5%.
-const near = (a: number | null, b: number | null) => a !== null && b !== null && Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * 0.005 + 1e6;
+// VNDirect tính cả giao dịch thỏa thuận giữa hai nhà đầu tư nước ngoài (cộng cùng một số vào cả mua và bán), CafeF chỉ tính khớp lệnh;
+// vì vậy so giá trị ròng: khớp khi ròng lệch không quá 0,5% tổng giá trị giao dịch (cộng 1 triệu đồng cho làm tròn).
+const netNear = (a: any, b: any) => a.net_value !== null && b.net_value !== null &&
+  Math.abs(a.net_value - b.net_value) <= Math.max(a.buy_value ?? 0, a.sell_value ?? 0, b.buy_value ?? 0, b.sell_value ?? 0) * 0.005 + 1e6;
 async function foreignSync(db: any, tickers: string[], days: number, runId: string, errors: string[], checks: any[]) {
   const rows: any[] = [];
   let matched = 0, compared = 0;
@@ -235,8 +237,9 @@ async function foreignSync(db: any, tickers: string[], days: number, runId: stri
         const b = theirs.get(date);
         if (!b) continue;
         compared++;
-        const ok = near(a.buy_value, b.buy_value) && near(a.sell_value, b.sell_value);
-        a.extra = { ...a.extra, matched: ok }; b.extra = { ...b.extra, matched: ok };
+        const ok = netNear(a, b);
+        const pt = ok && a.buy_value !== null && b.buy_value !== null && a.buy_value - b.buy_value > 1e9 ? a.buy_value - b.buy_value : 0;
+        a.extra = { ...a.extra, matched: ok, put_through_value: pt || undefined }; b.extra = { ...b.extra, matched: ok };
         if (ok) matched++;
       }
       const last = [...mine.keys()].sort().pop();

@@ -25,7 +25,7 @@ function FlowSide({ title, note, rows, loading }) {
         <tbody>{main.map(r => <tr key={r.trade_date}>
           <td>{r.trade_date.slice(5).split('-').reverse().join('/')}</td><td className="num">{ty(r.buy_value)}</td><td className="num">{ty(r.sell_value)}</td>
           <td className={`num ${netCls(r.net_value)}`}>{signed(r.net_value)}</td><td className={`num ${netCls(r.net_volume)}`}>{vol(r.net_volume)}</td>
-          <td>{r.extra?.matched === true ? <span className="pill ok" title={r.extra?.volume_matched === false ? 'Giá trị khớp; khối lượng CafeF khác' : 'Khớp với CafeF'}>Khớp</span> : r.extra?.matched === false ? <span className="pill warn">Lệch</span> : <span className="pill">—</span>}</td>
+          <td>{r.extra?.matched === true ? <span className="pill ok" title={r.extra?.put_through_value ? `Ròng khớp CafeF. VNDirect tính thêm ${ty(r.extra.put_through_value)} tỷ thỏa thuận ở cả mua và bán` : r.extra?.volume_matched === false ? 'Giá trị khớp; khối lượng CafeF khác' : 'Khớp với CafeF'}>Khớp</span> : r.extra?.matched === false ? <span className="pill warn">Lệch</span> : <span className="pill">—</span>}</td>
         </tr>)}</tbody>
       </table></div>}
   </div>
@@ -46,7 +46,7 @@ function FlowsTable({ headers, tickers }) {
   return <>
     <div className="ops-sec-head flow-sec"><h3>Tự doanh và nước ngoài theo mã</h3>
       <select value={t} onChange={e => setT(e.target.value)} aria-label="Chọn mã">{tickers.map(x => <option key={x} value={x}>{x}</option>)}</select></div>
-    <p className="muted flow-note">Giá trị tính bằng tỷ đồng. Nguồn VNDirect, đối chiếu CafeF (API công khai không chính thức). Số <span className="flow-buy">xanh</span> là mua ròng, số <span className="flow-sell">đỏ</span> là bán ròng. Chỉ hiện trong admin.</p>
+    <p className="muted flow-note">Giá trị tính bằng tỷ đồng. Nguồn VNDirect, đối chiếu CafeF (API công khai không chính thức). Khối ngoại: VNDirect tính cả thỏa thuận, CafeF chỉ khớp lệnh, nên đối chiếu theo giá trị ròng. Số <span className="flow-buy">xanh</span> là mua ròng, số <span className="flow-sell">đỏ</span> là bán ròng. Chỉ hiện trong admin.</p>
     {st.error && <div className="error">Lỗi: {st.error}</div>}
     <div className="flow-grid">
       <FlowSide title="Tự doanh" note="Chưa có số liệu tự doanh cho mã này." rows={st.rows.filter(r => r.investor === 'proprietary')} loading={st.loading} />
