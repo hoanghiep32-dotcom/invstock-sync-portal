@@ -200,6 +200,58 @@ async function proprietarySync(db: any, tickers: string[], days: number, runId: 
   return { rows: rows.length, compared, matched };
 }
 
+// ---------- Khối ngoại theo mã: VNDirect /v4/foreigns (nguồn chính) và CafeF GDKhoiNgoai (đối chiếu). ----------
+// Hai nguồn lệch rất nhỏ (VNDirect tính cả lô lẻ), nên coi là khớp khi giá trị mua và bán lệch không quá 0,5%.
+const near = (a: number | null, b: number | null) => a !== null && b !== null && Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * 0.005 + 1e6;
+async function foreignSync(db: any, tickers: string[], days: number, runId: string, errors: string[], checks: any[]) {
+  const rows: any[] = [];
+  let matched = 0, compared = 0;
+  const now = today();
+  for (let i = 0; i < tickers.length; i += 3) {
+    await Promise.all(tickers.slice(i, i + 3).map(async (t) => {
+      const mine = new Map<string, any>(), theirs = new Map<string, any>();
+      try {
+        const d = await get(`https://api-finfo.vndirect.com.vn/v4/foreigns?sort=tradingDate&size=${days}&page=1&q=code:${t}`);
+        for (const r of d?.data ?? []) {
+          const date = String(r.tradingDate ?? "");
+          if (String(r.code) !== t || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+          // Phiên hôm nay trước giờ giao dịch trả toàn số 0: bỏ qua để không ghi đè bằng số rỗng.
+          if (date === now && !num(r.buyVal) && !num(r.sellVal)) continue;
+          mine.set(date, { ...flowRow(t, date, "vndirect_public", num(r.buyVol), num(r.sellVol), num(r.buyVal), num(r.sellVal), runId,
+            { total_room: num(r.totalRoom), current_room: num(r.currentRoom), floor: r.floor ?? null }), investor: "foreign" });
+        }
+      } catch (e) { errors.push(`vndirect khoi ngoai ${t}: ${(e as Error).message}`); }
+      try {
+        const d = await get(`https://cafef.vn/du-lieu/Ajax/PageNew/DataHistory/GDKhoiNgoai.ashx?Symbol=${t}&StartDate=&EndDate=&PageIndex=1&PageSize=${days}`,
+          { headers: { Referer: "https://cafef.vn/" } });
+        for (const r of d?.Data?.Data ?? []) {
+          const date = dmyIso(r.Ngay);
+          if (!date || String(r.Symbol ?? "").toUpperCase() !== t) continue;
+          theirs.set(date, { ...flowRow(t, date, "cafef_public", num(r.KLMua), num(r.KLBan), num(r.GtMua), num(r.GtBan), runId,
+            { owned_pct: num(r.DangSoHuu), room_left: num(r.RoomConLai) }), investor: "foreign" });
+        }
+      } catch (e) { errors.push(`cafef khoi ngoai ${t}: ${(e as Error).message}`); }
+      for (const [date, a] of mine) {
+        const b = theirs.get(date);
+        if (!b) continue;
+        compared++;
+        const ok = near(a.buy_value, b.buy_value) && near(a.sell_value, b.sell_value);
+        a.extra = { ...a.extra, matched: ok }; b.extra = { ...b.extra, matched: ok };
+        if (ok) matched++;
+      }
+      const last = [...mine.keys()].sort().pop();
+      if (last) checks.push({ ingestion_run_id: runId, ticker: t, trade_date: last, check_type: "foreign_cross_source", severity: theirs.has(last) ? (mine.get(last).extra.matched ? "info" : "warning") : "warning",
+        passed: Boolean(mine.get(last).extra.matched), details: { provider: "vndirect_public", reference_provider: "cafef_public", net_value: mine.get(last).net_value, reference_net_value: theirs.get(last)?.net_value ?? null } });
+      rows.push(...mine.values(), ...theirs.values());
+    }));
+  }
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await db.from("daily_investor_flows").upsert(rows.slice(i, i + 500), { onConflict: "ticker,trade_date,investor,provider_key" });
+    if (error) { errors.push(`khoi ngoai upsert: ${error.message}`); return { rows: 0 }; }
+  }
+  return { rows: rows.length, compared, matched };
+}
+
 // ---------- SSI FastConnect Data (chính thức; cần tài khoản SSI). Chưa thử với khóa thật. ----------
 const SSI = "https://fc-data.ssi.com.vn/api/v2/Market";
 const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -303,9 +355,10 @@ async function sync(db: any, opts: { days: number; tickers?: string[]; trigger: 
     if (error) { rejected += rows.slice(i, i + 500).length; errors.push(`upsert: ${error.message}`); } else inserted += count ?? 0;
   }
   // Chỉ số và tự doanh: lỗi ở đây chỉ ghi vào errors, không làm hỏng lần chạy giá.
-  let indexInfo: unknown = null, propInfo: unknown = null;
+  let indexInfo: unknown = null, propInfo: unknown = null, foreignInfo: unknown = null;
   try { indexInfo = await indexSync(db, opts.days, run.id, errors, checks); } catch (e) { errors.push(`index: ${(e as Error).message}`); }
   try { propInfo = await proprietarySync(db, tickers, opts.days, run.id, errors, checks); } catch (e) { errors.push(`tu doanh: ${(e as Error).message}`); }
+  try { foreignInfo = await foreignSync(db, tickers, opts.days, run.id, errors, checks); } catch (e) { errors.push(`khoi ngoai: ${(e as Error).message}`); }
 
   if (checks.length) { const { error } = await db.from("market_data_quality_checks").insert(checks); if (error) errors.push(`checks: ${error.message}`); }
 
@@ -320,9 +373,9 @@ async function sync(db: any, opts: { days: number; tickers?: string[]; trigger: 
     status, finished_at: new Date().toISOString(), records_received: received, records_inserted: inserted, records_rejected: rejected,
     requested_from: dates[0] ?? null, error_summary: errors.length ? errors.join(" | ").slice(0, 2000) : null,
     metadata: { trigger: opts.trigger, days: opts.days, tickers, providers: used, missing, unofficial_sources: true,
-      vietcap_tickers: Object.keys(ref).length, verified_latest: checks.filter((c) => c.check_type === "cross_source_close" && c.passed).length, ssi: ssiInfo, indices: indexInfo, proprietary: propInfo },
+      vietcap_tickers: Object.keys(ref).length, verified_latest: checks.filter((c) => c.check_type === "cross_source_close" && c.passed).length, ssi: ssiInfo, indices: indexInfo, proprietary: propInfo, foreign: foreignInfo },
   }).eq("id", run.id);
-  return { run_id: run.id, status, tickers: tickers.length, providers: used, missing, records: inserted, indices: indexInfo, proprietary: propInfo, errors };
+  return { run_id: run.id, status, tickers: tickers.length, providers: used, missing, records: inserted, indices: indexInfo, proprietary: propInfo, foreign: foreignInfo, errors };
 }
 
 Deno.serve(async (req) => {
@@ -405,7 +458,7 @@ Deno.serve(async (req) => {
     if (req.method === "GET" && q.get("action") === "flows") {
       await requireAdmin(req, svc);
       const t = String(q.get("ticker") ?? "").toUpperCase();
-      let fq = db.from("daily_investor_flows").select("ticker,trade_date,investor,provider_key,buy_volume,buy_value,sell_volume,sell_value,net_volume,net_value,extra").order("trade_date", { ascending: false }).limit(500);
+      let fq = db.from("daily_investor_flows").select("ticker,trade_date,investor,provider_key,buy_volume,buy_value,sell_volume,sell_value,net_volume,net_value,extra").order("trade_date", { ascending: false }).limit(1000);
       if (/^[A-Z0-9]{2,10}$/.test(t)) fq = fq.eq("ticker", t);
       const { data, error } = await fq;
       if (error) throw error;

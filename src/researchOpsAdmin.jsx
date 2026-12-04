@@ -117,7 +117,7 @@ function IntegrationBox({ op, session, callFn, onDone }) {
   </div>
 }
 
-export default function ResearchOpsPanel({ session, callFn, refreshKey, filter = '' }) {
+export default function ResearchOpsPanel({ session, callFn, refreshKey, filter = '', hideWithdrawn = false }) {
   const [state, setState] = useState(null)
   const [records, setRecords] = useState([])
   const [pubList, setPubList] = useState(null)
@@ -147,16 +147,17 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
   const pubOf = id => state?.note_publications?.find(p => p.note_version_id === id)
   const tickerOf = id => records.find(r => r.record_id === id)?.ticker
   const shownRecords = records.filter(r => matches(filter, r.ticker))
-  const shownNotes = (state?.notes || []).filter(n => matches(filter, tickerOf(n.base_record_id), n.title))
+  const matchedNotes = (state?.notes || []).filter(n => matches(filter, tickerOf(n.base_record_id), n.title))
+  const shownNotes = hideWithdrawn ? matchedNotes.filter(n => pubOf(n.note_version_id)?.role !== 'withdrawn') : matchedNotes
+  const hiddenNotes = matchedNotes.length - shownNotes.length
   const shownOps = (state?.operations || []).filter(o => matches(filter, tickerOf(o.base_record_id), o.operation_type))
 
   return <section className="panel" id="khoi-chuyen-de">
-    <div className="section-head"><h2 className="dup-title">Khối, chuyên đề & tác vụ</h2><button className="button subtle" onClick={load}>Tải lại</button></div>
-    <p className="muted">Manifest kê 27 khối của mỗi bản, dựng từ bytes gốc. Chuyên đề được duyệt đúng SHA-256 rồi xuất bản riêng; không làm đổi bản hiện hành, điểm hay quyết định. Tác vụ có bản ứng viên (CANDIDATE_SNAPSHOT) được tích hợp thành bản mới sau khi xem trước và duyệt đúng bundle SHA-256; bản mới chưa được xuất bản cho tới khi bạn xuất bản ở tab Xuất bản.</p>
+    <h2 className="dup-title">Khối, chuyên đề & tác vụ</h2>
     {error && <div className="error">{error}</div>}
     {msg && <div className="message">{msg}</div>}
 
-    <div className="ops-sec-head"><h3>Chuyên đề</h3><span className="muted">{shownNotes.length} chuyên đề</span></div>
+    <div className="ops-sec-head"><h3>Chuyên đề</h3><span className="muted">{shownNotes.length} chuyên đề{hiddenNotes ? ` · ẩn ${hiddenNotes} đã thu hồi` : ''}</span></div>
     <details className="import-fold"><summary>+ Nhập chuyên đề mới (JSON)</summary><ImportBox kind="note" session={session} callFn={callFn} onDone={load} /></details>
     {shownNotes.map(n => {
       const pub = pubOf(n.note_version_id)
@@ -231,7 +232,7 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
       </div>
     })}</div>
 
-    <div className="ops-sec-head"><h3>Manifest theo bản</h3><span className="muted">27 khối mỗi bản, dựng từ bytes gốc</span></div>
+    <div className="ops-sec-head"><h3>Manifest theo bản</h3><span className="muted">27 khối mỗi bản, dựng từ bytes gốc</span><button className="button subtle ops-reload" onClick={load}>Tải lại</button></div>
     <div className="man-grid">{shownRecords.map(r => {
       const m = manifestOf(r.record_id)
       const v = verify[r.record_id]
@@ -248,5 +249,6 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
         {v && !v.busy && <div className={v.success ? 'man-ok' : 'man-bad'}>{v.success ? `✓ Khớp ${v.result.entries} khối, ${v.result.changed} khối đổi` : `✗ Không khớp: ${errText(v)}${v.result ? ` (bytes ${v.result.bytes_match ? 'khớp' : 'lệch'})` : ''}`}</div>}
       </div>
     })}</div>
+    <p className="muted ops-foot">Manifest kê 27 khối của mỗi bản, dựng từ bytes gốc. Chuyên đề được duyệt đúng SHA-256 rồi xuất bản riêng; không làm đổi bản hiện hành, điểm hay quyết định. Tác vụ có bản ứng viên (CANDIDATE_SNAPSHOT) được tích hợp thành bản mới sau khi xem trước và duyệt đúng bundle SHA-256; bản mới chưa được xuất bản cho tới khi bạn xuất bản ở tab Xuất bản.</p>
   </section>
 }

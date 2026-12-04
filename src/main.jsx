@@ -228,7 +228,7 @@ const ERR_VI = {
   record_not_verified: 'Bản này chưa VERIFIED.'
 }
 
-function RecordsPanel({ session, refreshKey, filter = '' }) {
+function RecordsPanel({ session, refreshKey, filter = '', hideWithdrawn = false }) {
   const [rows, setRows] = useState([])
   const [pubs, setPubs] = useState([])
   const [roles, setRoles] = useState({})
@@ -257,14 +257,16 @@ function RecordsPanel({ session, refreshKey, filter = '' }) {
   const lineageOf = row => row.record_type === 'research' ? `research:${row.ticker}:${row.exchange}` : null
   const currentOf = key => pubs.find(p => p.lineage_key === key)?.record_id ?? null
   const revOf = id => rows.find(r => r.record_id === id)?.revision
-  const shown = rows.filter(r => matches(filter, r.ticker, r.universe, r.strategy))
+  const matched = rows.filter(r => matches(filter, r.ticker, r.universe, r.strategy))
+  const shown = hideWithdrawn ? matched.filter(r => roles[r.record_id]?.role !== 'withdrawn') : matched
+  const hiddenW = matched.length - shown.length
   return <section className="panel" id="xuat-ban">
     <div className="section-head"><h2 className="dup-title">Thư viện & xuất bản</h2><button className="button subtle" onClick={load}>Tải lại</button></div>
     <p className="muted">Chỉ bản đã VERIFIED mới xuất bản được. Mỗi mã có một bản hiện hành; xuất bản bản mới thì bản cũ chuyển thành bản lịch sử (vẫn đọc được). Đưa bản cũ trở lại, khôi phục hoặc thu hồi đều cần lý do và được ghi nhật ký.</p>
     {error && <div className="error">{error}</div>}
     {msg && <div className="message">{msg}</div>}
     {!rows.length && <p className="muted">Chưa có bản ghi nào.</p>}
-    {rows.length > 0 && filter.trim() && <p className="muted">Đang lọc theo “{filter.trim()}”: {shown.length} / {rows.length} bản ghi.</p>}
+    {rows.length > 0 && (filter.trim() || hiddenW > 0) && <p className="muted">{filter.trim() ? `Đang lọc theo “${filter.trim()}”: ${shown.length} / ${rows.length} bản ghi.` : ''}{hiddenW > 0 ? ` Đang ẩn ${hiddenW} bản đã thu hồi.` : ''}</p>}
     {groupRows(shown, row => lineageOf(row) || roles[row.record_id]?.lineage_key || `screening:${row.universe}`).map(g => {
       const gCur = currentOf(g.key)
       const gCurRow = g.rows.find(r => r.record_id === gCur)
@@ -436,6 +438,8 @@ const tabFromHash = () => { const h = window.location.hash.slice(1).split('/')[0
 
 // Admin chia theo việc: mỗi tab một trang, địa chỉ #tab để quay lại đúng chỗ. Hộp việc cần làm luôn là tab đầu.
 function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
+  const [hideWithdrawn, setHideWithdrawn] = useState(() => { try { return localStorage.getItem('invstock_hide_withdrawn') !== '0' } catch { return true } })
+  const toggleWithdrawn = v => { setHideWithdrawn(v); try { localStorage.setItem('invstock_hide_withdrawn', v ? '1' : '0') } catch { /* ignore */ } }
   const lists = useAdminLists(session, callFn, refreshKey)
   const [tab, setTab] = useState(tabFromHash)
   useEffect(() => {
@@ -486,14 +490,15 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab === 'nhat-ky' && <LogPanel session={session} lists={lists} />}
     {tab === 'ma' && <TickerProfile session={session} lists={lists} setFilter={setFilter} />}
     {tab === 'nhap' && <SyncPanel session={session} pub={lists.pub} onSynced={() => setRefreshKey(k => k + 1)} onNext={t => { setFilter(t); go('xuat-ban') }} />}
-    {(tab === 'xuat-ban' || tab === 'khoi-chuyen-de') && <div className="filter-bar">
-      <label htmlFor="admin-filter">Lọc theo mã</label>
-      <input id="admin-filter" type="search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Ví dụ: FPT" />
-      {filter && <button className="button subtle" onClick={() => setFilter('')}>Bỏ lọc</button>}
-      <span className="muted">Giữ nguyên khi chuyển giữa tab Xuất bản và Khối & chuyên đề.</span>
+    {(tab === 'xuat-ban' || tab === 'khoi-chuyen-de') && <div className="filter-bar compact">
+      <label htmlFor="admin-filter">Lọc mã</label>
+      <input id="admin-filter" type="search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="VD: FPT" />
+      {filter && <button className="link-btn" onClick={() => setFilter('')}>Bỏ lọc</button>}
+      <label className="fb-toggle"><input type="checkbox" checked={!hideWithdrawn} onChange={e => toggleWithdrawn(!e.target.checked)} /> Hiện bản đã thu hồi</label>
+      <span className="muted fb-hint">Giữ nguyên khi chuyển giữa Xuất bản và Khối &amp; chuyên đề</span>
     </div>}
-    {tab === 'xuat-ban' && <RecordsPanel session={session} refreshKey={refreshKey} filter={filter} />}
-    {tab === 'khoi-chuyen-de' && <ResearchOpsPanel session={session} callFn={callFn} refreshKey={refreshKey} filter={filter} />}
+    {tab === 'xuat-ban' && <RecordsPanel session={session} refreshKey={refreshKey} filter={filter} hideWithdrawn={hideWithdrawn} />}
+    {tab === 'khoi-chuyen-de' && <ResearchOpsPanel session={session} callFn={callFn} refreshKey={refreshKey} filter={filter} hideWithdrawn={hideWithdrawn} />}
     {tab === 'thuat-ngu' && <GlossaryAdminPanel session={session} callFn={callFn} />}
     {tab === 'bai-doc' && <NarrativesAdminPanel session={session} lists={lists} />}
     {tab === 'bai-viet' && <ArticlesAdminPanel session={session} />}
