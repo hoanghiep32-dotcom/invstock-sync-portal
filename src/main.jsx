@@ -468,11 +468,11 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
   }
   return <main className="shell">
     <header className="topbar">
-      <div className="topbar-brand"><img src="/logo-on-light.svg" alt="" width="40" height="40" /><div><div className="eyebrow">INVSTOCK SYNC PORTAL · CHUẨN v2.0.0</div><h1>Đồng bộ & xuất bản</h1></div></div>
+      <div className="topbar-brand" title="Chuẩn dữ liệu v2.0.0"><img src="/logo-on-light.svg" alt="" width="40" height="40" /><div><div className="eyebrow">INVSTOCK TRACKER SYNC PORTAL</div><h1>Trang biên tập</h1></div></div>
       <div className="admin-navigation">
-        <span className="account"><span className="online" />{session.user.email}</span>
-        <a className="button secondary" href={libraryReturn().path}>{libraryReturn().label}</a>
-        <button className="button subtle" onClick={() => supabase.auth.signOut({ scope: 'local' })}>Đăng xuất</button>
+        <a className="lib-back" href={libraryReturn().path}><img src="/logo.svg" alt="" width="16" height="16" />{libraryReturn().label.replace(/^← /, "")}</a>
+        <span className="account-box"><span className="online" /><span className="account-mail">{session.user.email}</span></span>
+        <button className="signout-btn" onClick={() => supabase.auth.signOut({ scope: 'local' })}>Đăng xuất</button>
       </div>
     </header>
     <div className="admin-layout">
