@@ -2717,8 +2717,9 @@ function TopicsTab({ item, notes, current, narrs = [], arts }) {
 function NoteCard({ item, n, current, narr }) {
   const primary = (n.links || []).find(l => l.role === 'PRIMARY')
   const other = (n.links || []).filter(l => l.role !== 'PRIMARY')
-  return <a className="rl-note-card" href={noteHref(item, n.note_version_id)}>
-    <div className="rl-note-kicker">{NOTE_TOPIC[n.topic] || n.topic} · Dữ liệu đến {dateText(n.cutoff)}{n.note_version > 1 ? ` · Phiên bản ${n.note_version}` : ''}</div>
+  const members = n.visibility === 'members'
+  return <a className={`rl-note-card${members ? ' is-members' : ''}`} href={noteHref(item, n.note_version_id)}>
+    <div className="rl-note-kicker">{members && <span className="rl-members-tag">🔒 Chỉ thành viên</span>}{NOTE_TOPIC[n.topic] || n.topic} · Dữ liệu đến {dateText(n.cutoff)}{n.note_version > 1 ? ` · Phiên bản ${n.note_version}` : ''}</div>
     <h3>{narr ? narr.title : n.title}</h3>
     {narr?.subtitle && <p className="rl-note-sub">{narr.subtitle}</p>}
     <div className="rl-note-meta">
@@ -2727,7 +2728,6 @@ function NoteCard({ item, n, current, narr }) {
       {primary && <span>Mục chính: <b>{MODULES[primary.module_key] || primary.module_key}</b></span>}
       {other.length > 0 && <span>Liên quan: {other.map(l => MODULES[l.module_key] || l.module_key).join(', ')}</span>}
       {current && n.base_record_id && n.base_record_id !== current.record_id && <span className="rl-muted">Viết trên một bản trước bản hiện hành</span>}
-      {n.visibility === 'members' && <span className="rl-muted">Dành cho thành viên</span>}
     </div>
   </a>
 }

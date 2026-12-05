@@ -1504,3 +1504,7 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 /* Ô tìm kiếm: viền sáng bọc cả khung (kể cả kính lúp), ô nhập bên trong không vẽ viền riêng (2026-12-05) */
 .rl .rl-search input:focus,.rl .rl-search input:focus-visible{outline:none}
 .rl .rl-search:focus-within{border-color:var(--brand-mint,var(--accent));outline:2px solid var(--brand-mint,var(--accent));outline-offset:2px}
+/* Chuyên đề chỉ dành cho thành viên: viền cam và nhãn nổi bật để phân biệt */
+.rl-note-card.is-members{border-color:color-mix(in srgb,var(--orange) 55%,var(--line));border-left:4px solid var(--orange)}
+.rl-note-card.is-members:hover{border-color:var(--orange)}
+.rl-members-tag{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:999px;background:var(--orange-bg);color:var(--orange);font-weight:700;font-size:var(--fs-xs)}

@@ -76,7 +76,7 @@ function SignIn() {
         <button className="button primary" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
       </form>
       {error && <div className="error">{error}</div>}
-      <div className="hint"><a href={libraryReturn().path}>{libraryReturn().label}</a></div>
+      <div className="auth-back-row"><span className="muted">Chỉ đọc bài, không cần đăng nhập</span><a className="auth-back" href={libraryReturn().path} title="Quay về thư viện trên website">{libraryReturn().label}</a></div>
     </section>
   </main>
 }
