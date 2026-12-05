@@ -1114,3 +1114,11 @@ span.narr-sched{cursor:help}
 .ed-top .ed-open{margin:0}
 .art-swatches .art-sw{margin:0}
 .ed-bar .ed-modes{height:34px;box-sizing:border-box}.ed-bar .ed-modes button{height:100%}
+/* Trang đăng nhập: nút quay về thư viện nổi bật, cùng màu navy với các nút sang website */
+.auth-back{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:22px;height:46px;border-radius:10px;background:var(--brand-navy,#091722);color:#fff;font-weight:700;font-size:15px;text-decoration:none;box-shadow:0 6px 18px rgba(9,23,34,.18);transition:.15s}
+.auth-back:hover{filter:brightness(1.2);transform:translateY(-1px)}
+.auth-back:focus-visible{outline:3px solid #52B7A5;outline-offset:2px}
+.auth-back{display:inline-flex;height:42px;padding:0 18px;font-size:14px}
+.auth-back-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--c-line,#d6dee8)}
+.auth-back-row .muted{font-size:var(--fs-sm)}
+.auth-back-row .auth-back{margin-top:0}
