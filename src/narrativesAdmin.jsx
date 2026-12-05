@@ -184,20 +184,22 @@ export default function NarrativesAdminPanel({ session, lists }) {
     load()
   }
   const [show, setShow] = useState('main')
+  const [scope, setScope] = useState('all') // lọc Phạm vi: all | public | members
   const [expanded, setExpanded] = useState({})
+  const scopeCounts = { all: list.narratives.length, public: list.narratives.filter(n => n.visibility === 'public').length, members: list.narratives.filter(n => n.visibility === 'members').length }
   const counts = { main: 0, draft: list.narratives.filter(n => n.status === 'draft').length, published: list.narratives.filter(n => n.status === 'published').length, old: list.narratives.filter(n => n.status === 'superseded' || n.status === 'withdrawn').length }
   // Gom theo mã: bản đang xuất bản và nháp luôn hiện; bản đã thay hoặc thu hồi gập vào "N bản cũ".
   const groups = useMemo(() => {
     const m = new Map()
     const rank = { draft: 0, published: 1, superseded: 2, withdrawn: 3 }
     const keep = n => show === 'main' || (show === 'old' ? n.status === 'superseded' || n.status === 'withdrawn' : n.status === show)
-    for (const n of list.narratives) { if (!keep(n) || hidden.has(n.narrative_id)) continue; if (!m.has(n.ticker)) m.set(n.ticker, []); m.get(n.ticker).push(n) }
+    for (const n of list.narratives) { if (!keep(n) || (scope !== 'all' && n.visibility !== scope) || hidden.has(n.narrative_id)) continue; if (!m.has(n.ticker)) m.set(n.ticker, []); m.get(n.ticker).push(n) }
     return [...m.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([ticker, xs]) => {
       const all = xs.sort((a, b) => rank[a.status] - rank[b.status] || b.version - a.version || String(b.uploaded_at).localeCompare(String(a.uploaded_at)))
       const main = all.filter(n => n.status === 'draft' || n.status === 'published')
       return { ticker, all, main: main.length ? main : all.slice(0, 1), old: main.length ? all.filter(n => !main.includes(n)) : all.slice(1) }
     })
-  }, [list.narratives, show, hidden])
+  }, [list.narratives, show, scope, hidden])
   const targetLabel = n => list.targets.find(t => t.id === n.target_id)?.label || `${n.target_type === 'record' ? 'Snapshot' : 'Chuyên đề'} ${n.target_id.slice(0, 8)}`
 
   return <section className="panel">
@@ -274,9 +276,14 @@ export default function NarrativesAdminPanel({ session, lists }) {
         Khi bạn xuất bản bản mới, bản đang xuất bản tự chuyển sang "Đã thay bằng bản mới".</p>}
     </>}
 
-    <div className="section-head narr-list-head"><h3>Các bài đọc</h3>
-      <div className="seg" role="group" aria-label="Lọc theo trạng thái">{Object.entries(SHOW).map(([k, l]) => <button key={k} type="button" className={show === k ? 'on' : ''} onClick={() => setShow(k)}>{l}{counts[k] ? ` · ${counts[k]}` : ''}</button>)}</div></div>
-    {list.loading ? <p className="muted">Đang tải…</p> : !list.narratives.length ? <p className="muted">Chưa có bài đọc nào.</p> : !groups.length ? <p className="muted">Không có bài đọc nào ở trạng thái này.</p> :
+    <div className="section-head narr-list-head"><h3>Các bài đọc</h3></div>
+    {list.narratives.length > 0 && <div className="narr-filters">
+      <span className="narr-filter"><span className="muted">Trạng thái</span>
+        <span className="seg" role="group" aria-label="Lọc theo trạng thái">{Object.entries(SHOW).map(([k, l]) => <button key={k} type="button" className={show === k ? 'on' : ''} onClick={() => setShow(k)}>{l}{counts[k] ? ` · ${counts[k]}` : ''}</button>)}</span></span>
+      <span className="narr-filter"><span className="muted">Phạm vi</span>
+        <span className="seg" role="group" aria-label="Lọc theo phạm vi">{[['all', 'Tất cả'], ['public', 'Công khai'], ['members', 'Chỉ thành viên']].map(([k, l]) => <button key={k} type="button" className={scope === k ? 'on' : ''} onClick={() => setScope(k)}>{l} · {scopeCounts[k]}</button>)}</span></span>
+    </div>}
+    {list.loading ? <p className="muted">Đang tải…</p> : !list.narratives.length ? <p className="muted">Chưa có bài đọc nào.</p> : !groups.length ? <p className="muted">Không có bài đọc nào khớp bộ lọc.</p> :
       <div className="adm-table-wrap"><table className="adm-table narr-table">
         <thead><tr><th>Mã</th><th>Bài đọc</th><th>Trạng thái</th><th>Phạm vi</th><th className="acts"><span className="dup-title">Thao tác</span></th></tr></thead>
         <tbody>{groups.map(g => {
@@ -286,15 +293,15 @@ export default function NarrativesAdminPanel({ session, lists }) {
             {k === 0 ? <th scope="row" rowSpan={rows.length} className="narr-ticker"><a href={tickerHref(g.ticker)} title="Mở hồ sơ mã"><b>{g.ticker}</b></a>
               {show === 'main' && g.old.length > 0 && <button type="button" className="link-btn" onClick={() => setExpanded({ ...expanded, [g.ticker]: !open })}>{open ? 'Ẩn bản cũ' : `${g.old.length} bản cũ`}</button>}</th> : null}
             <td><b className="narr-title">{n.title}</b><small>v{n.version} · {targetLabel(n)} · <Hash value={n.body_sha256} />{n.source_filename ? ` · ${n.source_filename}` : ''}</small></td>
-            <td className="nowrap"><span className={`pill ${STATUS[n.status]?.[1] || ''}`}>{STATUS[n.status]?.[0] || n.status}</span>
+            <td className="narr-status"><span className={`pill ${STATUS[n.status]?.[1] || ''}`}>{STATUS[n.status]?.[0] || n.status}</span>
               {n.status === 'draft' && n.scheduled_at && <button type="button" className="pill info narr-sched" onClick={() => setPublishing(n)} title={`Tự xuất bản vào ${whenVi(n.scheduled_at)}. Bấm để đổi giờ hoặc bỏ hẹn.`}>⏰ Hẹn {whenShort(n.scheduled_at)}</button>}
               {n.status === 'draft' && !n.scheduled_at && n.schedule_error && <span className="pill bad narr-sched" title={`Lúc ${whenVi(n.schedule_failed_at)}: ${n.schedule_error}`}>Hẹn giờ không đăng được</span>}
               {(() => { const st = narrativeStale(n, lists?.pub, lists?.ops); return st ? <span className="pill warn narr-stale" title={`${st.text}. Đọc lại bài và tải bản mới nếu số liệu đã đổi.`}>Cần xem lại · R{st.from}→R{st.to}</span> : null })()}<small>{n.status === 'withdrawn' ? `thu hồi ${when(n.withdrawn_at)}` : n.published_at ? `đăng ${when(n.published_at)}` : `tải lên ${when(n.uploaded_at)}`}</small></td>
             <td className="nowrap">{VIS[n.visibility]}</td>
-            <td className="acts">
-              {n.status === 'draft' && <button className="button primary" onClick={() => setPublishing(n)}>Duyệt…</button>}
+            <td className="acts narr-acts-cell"><div className="narr-row-acts">
               <button className="button subtle" onClick={() => openPreview(n)}>Xem</button>
               <button className="button secondary" onClick={() => editExisting(n)} title="Mở nội dung để sửa, lưu thành phiên bản mới">Sửa</button>
+              {n.status === 'draft' ? <button className="button primary" onClick={() => setPublishing(n)}>Duyệt…</button> : <span aria-hidden="true" />}
               <RowMenu label={`Thao tác khác cho ${n.ticker} v${n.version}`} items={[
                 n.status === 'published' && n.visibility === 'members' && { label: 'Chuyển sang Công khai…', disabled: n.target_type === 'record' && targetOf(n)?.visibility !== 'public',
                   title: targetOf(n)?.visibility === 'public' ? 'Nội dung và mã băm giữ nguyên.' : n.target_type === 'note_version' ? 'Chuyên đề đích cũng chuyển sang Công khai. Nội dung và mã băm giữ nguyên.' : 'Snapshot đích đang chỉ dành cho thành viên. Công khai snapshot trước.', onClick: () => changeVisibility(n, 'public') },
@@ -304,7 +311,7 @@ export default function NarrativesAdminPanel({ session, lists }) {
                 n.status === 'draft' && n.scheduled_at && { label: 'Bỏ hẹn giờ', onClick: () => unschedule(n) },
                 n.status === 'draft' && { label: 'Xóa bản nháp', tone: 'bad', onClick: () => removeDraft(n) }
               ]} />
-            </td>
+            </div></td>
           </tr>)
         })}</tbody>
       </table></div>}

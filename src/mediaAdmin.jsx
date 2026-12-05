@@ -97,7 +97,7 @@ export function MediaLibrary({ headers, call, picker = false, onPick, onClose })
 
   const grid = <>
     <div className="ml-bar">
-      <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm theo tên file, mô tả, chú thích, tên bài…" aria-label="Tìm ảnh" />
+      <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm ảnh…" title="Tìm theo tên file, mô tả, chú thích, tên bài" aria-label="Tìm ảnh" />
       <select value={folder} onChange={e => setFolder(e.target.value)} aria-label="Thư mục">
         <option value="">Mọi thư mục ({lib.media.length})</option>
         {folders.map(f => <option key={f} value={f}>{f === 'thu-vien' ? 'Tải thẳng vào thư viện' : f}</option>)}
@@ -106,7 +106,7 @@ export function MediaLibrary({ headers, call, picker = false, onPick, onClose })
         {[['all', 'Tất cả', lib.media.length], ['unused', 'Chưa dùng', counts.unused], ['nodesc', 'Chưa có mô tả', counts.nodesc], ['novar', 'Chưa có bản nhỏ', counts.novar]]
           .map(([k, l, n]) => <button key={k} type="button" className={show === k ? 'on' : ''} onClick={() => setShow(k)}>{l} <small>{n}</small></button>)}
       </span>
-      <label className="button secondary ed-file">Tải ảnh lên<input type="file" accept="image/*" multiple onChange={e => { upload(e.target.files); e.target.value = '' }} /></label>
+      <label className="button secondary ed-file ml-upload">Tải ảnh lên<input type="file" accept="image/*" multiple onChange={e => { upload(e.target.files); e.target.value = '' }} /></label>
       {!picker && counts.novar > 0 && <button type="button" className="button subtle" disabled={!!busy} onClick={makeAll} title="Tạo bản WebP 800 và 1.600 px ngay trong trình duyệt">Tạo bản nhỏ cho {counts.novar} ảnh</button>}
     </div>
     {busy && <div className="notice">{busy}</div>}
