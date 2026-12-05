@@ -35,7 +35,7 @@ export function ScheduleDialog({ current, onSave, onClear, onClose, busy, note, 
       <div className="edt-actions">
         {current ? <button type="button" className="button subtle danger" disabled={busy} onClick={onClear}>Bỏ hẹn giờ</button> : null}
         <span />
-        <button type="button" className="button secondary" onClick={onClose}>Hủy</button>
+        <button type="button" className="btn-cancel" onClick={onClose}>Hủy</button>
         <button type="button" className="button primary" disabled={!iso || past || busy} onClick={() => onSave(iso)}>{busy ? 'Đang lưu…' : current ? 'Đổi giờ hẹn' : saveLabel || 'Lưu và hẹn giờ'}</button>
       </div>
     </div>

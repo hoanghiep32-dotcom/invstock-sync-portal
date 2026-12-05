@@ -73,7 +73,7 @@ export default function ArticlesAdminPanel({ session }) {
       <a className="button primary" href="#viet-bai">+ Viết bài mới</a>
       <button type="button" className={`button ${importing ? 'secondary' : 'subtle'}`} onClick={() => setImporting(v => !v)} aria-expanded={importing}>{importing ? 'Đóng nhập thư mục' : 'Nhập thư mục bài…'}</button>
       <a className="button subtle" href="#anh">Thư viện ảnh</a>
-      <a className="button subtle" href="/bai-viet" target="_blank" rel="noreferrer">Mở trang Bài viết ↗</a>
+      <a className="button art-site" href="/bai-viet" target="_blank" rel="noreferrer" title="Mở trang Bài viết trên website (tab mới)">Mở trang Bài viết ↗</a>
     </div>
     {server.error && <div className="error">Lỗi: {server.error}{/404|not.?found|Failed to fetch/i.test(server.error) ? ' (hàm lib-articles hoặc bảng lib_articles chưa triển khai: chạy migration 20261130_art_01_lib_articles.sql và deploy hàm)' : ''}</div>}
     {msg?.text && <div className={msg.tone === 'error' ? 'error' : 'notice'}>{msg.text}</div>}
@@ -436,20 +436,20 @@ function Published({ server, call, reload, say, headers, onPreview }) {
     </div>}
     {server.articles.length > 0 && <div className="art-table-wrap"><table className="art-table">
       <thead><tr><th className="art-sel"><input type="checkbox" aria-label="Chọn tất cả bài đang hiện" checked={shown.length > 0 && picked.length === shown.length}
-        onChange={e => setSel(e.target.checked ? shown.map(a => a.slug) : [])} /></th><th>Bài</th><th>Ngày</th><th>Chuyên mục</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+        onChange={e => setSel(e.target.checked ? shown.map(a => a.slug) : [])} /></th><th>Bài</th><th className="art-date">Ngày</th><th className="art-cats-col">Chuyên mục</th><th className="art-st">Trạng thái</th><th className="art-acts-h">Thao tác</th></tr></thead>
       <tbody>{shown.map(a => <tr key={a.slug} className={picked.includes(a.slug) ? 'on' : ''}>
         <td className="art-sel"><input type="checkbox" aria-label={`Chọn ${a.title}`} checked={picked.includes(a.slug)} onChange={() => setSel(s => s.includes(a.slug) ? s.filter(x => x !== a.slug) : [...s, a.slug])} /></td>
-        <td>{a.cover_image && <img className="art-thumb" src={a.cover_image} alt="" loading="lazy" style={a.cover_focus ? { objectPosition: a.cover_focus } : undefined} />}<a className="art-title" href={`#viet-bai/${a.slug}`} title="Mở trình soạn">{a.featured && <span title="Nổi bật">★ </span>}{a.title}</a>
-          <small className="mono">/bai-viet/{a.slug}{a.kind === 'page' ? ' · trang' : ''}{a.visibility === 'members' ? ' · thành viên' : ''}</small></td>
-        <td>{when(a.written_at)}</td>
-        <td>{(a.categories || []).map(c => <span key={c} className="pill">{cats[c]?.name || c}</span>)}</td>
-        <td><span className={`pill ${STATUS[a.status]?.[1] || ''}`}>{STATUS[a.status]?.[0] || a.status}</span>{a.published_at && <small>{when(a.published_at)}</small>}
+        <td className="art-main"><div className="art-cell">{a.cover_image ? <img className="art-thumb" src={a.cover_image} alt="" loading="lazy" style={a.cover_focus ? { objectPosition: a.cover_focus } : undefined} /> : <span className="art-thumb" />}<div><a className="art-title" href={`#viet-bai/${a.slug}`} title="Mở trình soạn">{a.featured && <span title="Nổi bật">★ </span>}{a.title}</a>
+          <small className="mono">/bai-viet/{a.slug}{a.kind === 'page' ? ' · trang' : ''}{a.visibility === 'members' ? ' · thành viên' : ''}</small></div></div></td>
+        <td className="art-date">{when(a.written_at)}</td>
+        <td className="art-cats-col">{(a.categories || []).map(c => <span key={c} className="pill">{cats[c]?.name || c}</span>)}</td>
+        <td className="art-st"><span className={`pill ${STATUS[a.status]?.[1] || ''}`}>{STATUS[a.status]?.[0] || a.status}</span>{a.published_at && <small>{when(a.published_at)}</small>}
           {a.scheduled_at && a.status !== 'published' && <span className="pill info" title="Tự xuất bản vào giờ này">⏰ Hẹn {new Date(a.scheduled_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>}
           {a.noindex && <span className="pill" title="Không hiện trên Google">ẩn Google</span>}</td>
-        <td className="art-actions">
-          <a className="button secondary" href={`#viet-bai/${a.slug}`}>Sửa</a>
+        <td className="art-actions"><div className="row-acts">
           <button className="button subtle" type="button" onClick={() => open(a)}>Xem</button>
-          {a.status !== 'published' && <button className="button secondary" type="button" onClick={() => act({ action: 'publish', slug: a.slug }, `Đã xuất bản “${a.title}”.`)}>Xuất bản</button>}
+          <a className="button secondary" href={`#viet-bai/${a.slug}`}>Sửa</a>
+          {a.status !== 'published' ? <button className="button primary" type="button" onClick={() => act({ action: 'publish', slug: a.slug }, `Đã xuất bản “${a.title}”.`)}>Xuất bản</button> : <span aria-hidden="true" />}
           <details className="art-more" onToggle={e => { if (e.currentTarget.open) document.querySelectorAll('.art-more[open]').forEach(d => { if (d !== e.currentTarget) d.open = false }) }}>
             <summary aria-label="Thao tác khác" title="Thao tác khác">⋯</summary>
             <div className="art-more-menu">
@@ -459,7 +459,7 @@ function Published({ server, call, reload, say, headers, onPreview }) {
               {!a.first_published_at && <button type="button" className="danger" onClick={() => removeDraft(a)}>Xóa bản nháp</button>}
             </div>
           </details>
-        </td>
+        </div></td>
       </tr>)}</tbody>
     </table></div>}
   </>
