@@ -15,6 +15,7 @@ import { useAssist, PreviewFrame, syncPreview, loadTickers } from './articleEdit
 import { GlossaryProvider, useGlossaryTerms } from './glossary.jsx'
 import { DiffView, lineDiff } from './narrativesAdmin.jsx'
 import { TableDialog, tableAt, looksTabular, parseTsv, fromRows } from './tableEditor.jsx'
+import { ChipInput } from './chipInput.jsx'
 import { SeoPanel, ScheduleDialog, whenVi } from './articleSeo.jsx'
 import './articles.css'
 
@@ -24,8 +25,6 @@ const PREFS_KEY = 'invstock_article_editor_prefs_v1'
 const STATUS = { draft: ['Nháp', 'warn'], published: ['Đang xuất bản', 'ok'], unpublished: ['Đã gỡ xuống', 'bad'] }
 const today = () => new Date().toISOString().slice(0, 10)
 const EMPTY = { slug: '', title: '', excerpt: '', body_md: '', cover_image: '', cover_alt: '', cover_focus: '', seo_title: '', seo_description: '', share_image: '', noindex: false, categories: [], tags: [], tickers: [], author: '', visibility: 'public', written_at: today(), featured: false }
-const listText = v => (v || []).join(', ')
-const parseList = (t, upper = false) => [...new Set(String(t || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean).map(x => upper ? x.toUpperCase() : x))]
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null') } catch { return null } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* bộ nhớ trình duyệt bị chặn: bỏ qua */ } },
@@ -323,6 +322,12 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
       articles: articles.filter(x => x.slug !== a?.slug).map(x => ({ slug: x.slug, title: x.title, status: x.status }))
     }
   }, [tickers, glossary.terms, articles, a?.slug])
+  const tagSuggestions = useMemo(() => {
+    const n = new Map()
+    articles.forEach(x => (x.tags || []).forEach(t => { const k = String(t).trim(); if (k) n.set(k, (n.get(k) || 0) + 1) }))
+    return [...n].sort((p, q) => q[1] - p[1] || p[0].localeCompare(q[0], 'vi')).map(([value, c]) => ({ value, hint: `${c} bài` }))
+  }, [articles])
+  const tickerSuggestions = useMemo(() => sources.tickers.map(t => ({ value: t.code, hint: t.name })), [sources.tickers])
   const commands = useMemo(() => [
     { key: 'h2', label: 'Tiêu đề mục', hint: '## Tiêu đề', keywords: 'heading h2', text: '## ' },
     { key: 'h3', label: 'Tiêu đề nhỏ', hint: '### Tiêu đề', keywords: 'heading h3', text: '### ' },
@@ -465,9 +470,13 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
               onClick={() => set({ categories: on ? a.categories.filter(x => x !== c.slug) : [...a.categories, c.slug] })}>{c.name}</button>
           }) : <small className="muted">Chưa có chuyên mục. Tạo ở Danh sách bài viết.</small>}</div></div>
           <SeriesField series={series} value={seriesPick} onChange={v => setSeriesSel(v)} preview={previewSeries} />
-          <label className="ed-field"><span>Thẻ</span><input value={listText(a.tags)} onChange={e => set({ tags: parseList(e.target.value) })} placeholder="lãi suất, Nhật Bản" /></label>
-          <label className="ed-field"><span>Mã cổ phiếu</span><input value={listText(a.tickers)} onChange={e => set({ tickers: parseList(e.target.value, true).filter(t => /^[A-Z0-9]{2,10}$/.test(t)) })} placeholder="HPG, FPT" />
-            <small className="muted">Bài sẽ hiện ở mục "Bài viết về mã" trên hồ sơ cổ phiếu. Trong thân bài gõ @HPG để thành link tới hồ sơ mã.</small></label>
+          <div className="ed-field"><span>Thẻ</span>
+            <ChipInput label="Thẻ" value={a.tags} onChange={v => set({ tags: v })} suggestions={tagSuggestions} placeholder="Gõ thẻ rồi nhấn dấu phẩy hoặc Enter, vd: lãi suất, Nhật Bản" />
+            <small className="muted">Dấu phẩy hoặc Enter để tạo thẻ (dấu cách giữ lại vì thẻ có thể nhiều chữ như "lãi suất"). Gõ vài chữ sẽ hiện thẻ đã có để chọn.</small></div>
+          <div className="ed-field"><span>Mã cổ phiếu</span>
+            <ChipInput label="Mã cổ phiếu" upper splitOnSpace value={a.tickers} onChange={v => set({ tickers: v })} suggestions={tickerSuggestions} placeholder="HPG, FPT"
+              validate={t => /^[A-Z0-9]{2,10}$/.test(t)} invalidHint="mã chỉ gồm 2–10 chữ cái hoặc số" />
+            <small className="muted">Dấu cách, dấu phẩy hoặc Enter để tách mã. Bài sẽ hiện ở mục "Bài viết về mã" trên hồ sơ cổ phiếu. Trong thân bài gõ @HPG để thành link tới hồ sơ mã.</small></div>
           <div className="ed-row">
             <label className="ed-field"><span>Tác giả</span><input value={a.author} onChange={e => set({ author: e.target.value })} /></label>
             <label className="ed-field"><span>Ngày viết</span><input type="date" value={a.written_at || ''} onChange={e => set({ written_at: e.target.value })} /></label>

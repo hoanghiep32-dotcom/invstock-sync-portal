@@ -1125,3 +1125,23 @@ span.narr-sched{cursor:help}
 .art-home-badge{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;color:#26786C;border:1px solid #52B7A5;vertical-align:1px}
 .art-home-check{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.45}
 .art-home-check input{margin-top:3px}
+
+/* Thư viện ảnh: hai nút ở khung chi tiết cùng hàng, cùng cao, chia đều bề ngang */
+.ml-detail-act{flex-wrap:nowrap;align-items:stretch}
+.ml-detail-act .button{flex:1 1 0;margin:0;padding:10px 12px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.2}
+.ml-detail-act .button.subtle{border:1px solid var(--c-line,#d9e2ec);background:#fff}
+.ml-detail-act .button.primary{border:1px solid var(--c-accent)}
+
+/* Ô thẻ (chip) cho Thẻ / Mã cổ phiếu trong trình soạn bài */
+.chip-field{position:relative}
+.chip-box{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:44px;padding:6px 10px;border:1px solid var(--c-line-2);border-radius:10px;background:var(--c-panel);cursor:text}
+.chip-box:focus-within{border-color:var(--c-accent);box-shadow:0 0 0 3px #52B7A540}
+.chip-field .chip-box input,.chip-field .chip-box input:focus{flex:1 1 140px;min-width:120px;border:0;outline:0;padding:4px 2px;background:transparent;font:inherit;box-shadow:none}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:999px;background:#e8eef8;color:#1e3a6e;font-weight:600;font-size:13px;line-height:1.3}
+.chip button{border:0;background:transparent;color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:0 5px;border-radius:999px;opacity:.7}
+.chip button:hover{opacity:1;background:#d3ddef}
+.chip-pop{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;background:#fff;border:1px solid var(--c-line,#d9e2ec);border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.12);max-height:260px;overflow:auto}
+.chip-pop li{display:flex;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:13.5px}
+.chip-pop li.on{background:#eef3fb}
+.chip-pop li small{color:var(--c-muted,#5b6575);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+.chip-warn{color:#b42332;font-size:12px}
