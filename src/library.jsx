@@ -8,7 +8,7 @@ import { ICB, icbOf, icbName, icbChildren } from './icb.js'
 import { AccountButton, queuePrefsSync, useAccount, PREFS_EVENT } from './account.jsx'
 import { NarrativeBody, narrativeSections, NarrativeRefs, narrativeRefs } from './narrative.jsx'
 import { parseNarrative } from '../supabase/functions/_shared/narrative.js'
-import ArticlesRoute, { useStockArticles, StockArticles, ArticlesShowcase, seededShuffle, noOrphan } from './articles.jsx'
+import ArticlesRoute, { useStockArticles, StockArticles, ArticlesShowcase, HomeSeries, useHomeSeries, seededShuffle, noOrphan } from './articles.jsx'
 import EnglishRoutes from './english.jsx'
 import { EN, isEnPath, enPathFor, viPathFor } from './i18n.js'
 import EnglishLink from './enLink.jsx'
@@ -1233,6 +1233,7 @@ function Landing() {
   }, [all])
   const railRef = useRef(null)
   const { step, bind } = useAutoScroll(railRef, { enabled: ordered.length > 1 })
+  const series = useHomeSeries()
   return <div className="rl rl-landing">
     <TopBar />
     <main className="rl-main">
@@ -1263,8 +1264,10 @@ function Landing() {
           <h2 id="shelf-articles"><span className="rl-shelf-no">2</span><a href="/bai-viet">Thư viện bài viết<span className="rl-shelf-sub"> – Góc nhìn độc đáo và thú vị của kinh tế tài chính</span></a></h2>
           <span className="rl-push rl-shelf-nav"><a className="rl-shelf-all" href="/bai-viet">Tất cả bài viết →</a></span>
         </div>
-        <ArticlesShowcase />
+        <ArticlesShowcase exclude={series.slugs} waiting={series.loading} />
       </section>
+
+      <HomeSeries data={series} no={3} />
     </main>
     <Footer />
   </div>

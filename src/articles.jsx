@@ -96,9 +96,10 @@ function RowCard({ a, cats }) {
   </article>
 }
 
-// Trang chủ (/): khối "Thư viện bài viết". Ô lớn xoay vòng giữa các bài nổi bật và mới nhất (8 giây một bài, dừng khi rê chuột
-// hoặc người đọc chọn giảm chuyển động); bốn ô nhỏ chọn ngẫu nhiên theo ngày từ các bài còn lại, nên mỗi ngày trang chủ một khác
-// mà trong cùng một ngày ai vào cũng thấy giống nhau.
+// Trang chủ (/): khối "Thư viện bài viết". Ô lớn xoay vòng 4 bài (8 giây một bài, dừng khi rê chuột hoặc người đọc chọn giảm
+// chuyển động); bốn ô nhỏ là 4 bài khác. Cả 8 bài được chọn ngẫu nhiên lại MỖI LẦN người đọc mở trang (mỗi phiên trình duyệt một
+// thứ tự, quay lại trang chủ trong cùng phiên vẫn giữ nguyên để không "nhảy" bài), bài nổi bật (featured) luôn được ưu tiên vào ô lớn.
+// Bài thuộc loạt đang hiện ở mục "Loạt bài viết về …" bên dưới thì không lặp lại ở đây.
 const daySeed = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate() }
 export function seededShuffle(list, seed = daySeed()) {
   const a = [...list]; let x = seed >>> 0 || 1
@@ -106,15 +107,38 @@ export function seededShuffle(list, seed = daySeed()) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
   return a
 }
+// Hạt giống ngẫu nhiên theo phiên: mở trang chủ ở tab/lần mới là một bộ bài mới; trong cùng phiên thì giữ nguyên.
+const VISIT_SEED_KEY = 'invstock_home_seed_v1'
+function visitSeed() {
+  try {
+    const v = Number(window.sessionStorage.getItem(VISIT_SEED_KEY))
+    if (v) return v
+    const n = (Math.random() * 4294967295 >>> 0) || 1
+    window.sessionStorage.setItem(VISIT_SEED_KEY, String(n))
+    return n
+  } catch { return daySeed() }
+}
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-export function ArticlesShowcase() {
-  const r = useArt({ action: 'list', limit: 30 }, [])
+// Loạt bài admin chọn hiện trên trang chủ (Admin > Bài viết > Loạt bài > "Hiện trên trang chủ").
+export function useHomeSeries() {
+  const r = useArt({ action: 'home_series' }, [])
+  const series = r.data?.series || []
+  const slugs = useMemo(() => new Set(series.flatMap(s => s.items.filter(i => i.slug).map(i => i.slug))), [series])
+  return { loading: r.loading, error: r.error, series, slugs }
+}
+
+export function ArticlesShowcase({ exclude = null, waiting = false }) {
+  const r = useArt({ action: 'list', limit: 60 }, [])
   const cat = useCategories()
-  const all = r.data?.articles || []
-  // Ô lớn xoay vòng tối đa 4 bài nổi bật/mới nhất, nhưng luôn chừa đủ 4 bài cho cột bên.
-  const spot = useMemo(() => [...all.filter(a => a.featured), ...all.filter(a => !a.featured)].slice(0, Math.max(1, Math.min(4, all.length - 4))), [all])
-  const side = useMemo(() => seededShuffle(all.filter(a => !spot.includes(a))).slice(0, 4), [all, spot])
+  const all = useMemo(() => (r.data?.articles || []).filter(a => !exclude?.has(a.slug)), [r.data, exclude])
+  const seed = useMemo(visitSeed, [])
+  // Ô lớn: tối đa 4 bài (bài nổi bật trước, rồi ngẫu nhiên), luôn chừa đủ 4 bài cho cột bên.
+  const spot = useMemo(() => {
+    const mixed = [...seededShuffle(all.filter(a => a.featured), seed), ...seededShuffle(all.filter(a => !a.featured), seed)]
+    return mixed.slice(0, Math.max(1, Math.min(4, all.length - 4)))
+  }, [all, seed])
+  const side = useMemo(() => seededShuffle(all.filter(a => !spot.includes(a)), seed + 1).slice(0, 4), [all, spot, seed])
   const [i, setI] = useState(0)
   const [hold, setHold] = useState(false)
   useEffect(() => {
@@ -122,7 +146,7 @@ export function ArticlesShowcase() {
     const t = setInterval(() => setI(v => (v + 1) % spot.length), 8000)
     return () => clearInterval(t)
   }, [hold, spot.length])
-  if (r.loading && !all.length) return <div className="ar-show ar-show-ghost" aria-busy="true"><div /><div /></div>
+  if (waiting || (r.loading && !all.length)) return <div className="ar-show ar-show-ghost" aria-busy="true"><div /><div /></div>
   if (r.error || !all.length) return <p className="rl-muted">{r.error ? 'Chưa tải được bài viết.' : 'Chưa có bài viết nào được xuất bản.'}</p>
   const big = spot[i % spot.length]
   return <div className="ar ar-show" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
@@ -133,6 +157,39 @@ export function ArticlesShowcase() {
     </div>
     <div className="ar-show-side">{side.map(a => <TileCard key={a.slug} a={a} cats={cat.byslug} />)}</div>
   </div>
+}
+
+// Trang chủ (/): mục "Loạt bài viết về …". Các bài theo đúng thứ tự loạt (Bài 1, 2, …), bài dự kiến hiện tên kèm "Sắp ra mắt".
+// Khi admin bật nhiều loạt, người đọc chuyển loạt bằng các nút tên loạt ở đầu mục.
+const seriesName = t => String(t || '').replace(/^loạt bài( viết)?( về)?\s*/i, '')
+export function HomeSeries({ data, no = 3 }) {
+  const [pick, setPick] = useState(0)
+  const cat = useCategories()
+  const list = data.series
+  if (data.loading && !list.length) return <section className="rl-shelf"><div className="ar-series-home ar-show-ghost" aria-busy="true"><div /></div></section>
+  if (!list.length) return null
+  const s = list[Math.min(pick, list.length - 1)]
+  const first = s.items.find(x => x.slug)
+  return <section className="rl-shelf ar ar-series-home" aria-labelledby="shelf-series">
+    <div className="rl-shelf-head">
+      <h2 id="shelf-series"><span className="rl-shelf-no">{no}</span><span>Loạt bài viết về {seriesName(s.title)}</span></h2>
+      {first && <span className="rl-push rl-shelf-nav"><a className="rl-shelf-all" href={articleHref(first.slug)}>Đọc từ bài 1 →</a></span>}
+    </div>
+    {list.length > 1 && <div className="ar-sh-tabs" role="tablist" aria-label="Chọn loạt bài">{list.map((x, k) =>
+      <button key={x.slug} type="button" role="tab" aria-selected={x === s} className={x === s ? 'on' : ''} onClick={() => setPick(k)}>{seriesName(x.title)}</button>)}</div>}
+    {s.description && <p className="ar-sh-desc">{s.description}</p>}
+    <ol className="ar-sh-grid">{s.items.map((a, k) => a.planned
+      ? <li key={`p${k}`} className="ar-sh-item planned"><div className="ar-sh-img"><span className="ar-sh-no">Bài {k + 1}</span></div>
+        <div className="ar-sh-body"><span className="ar-sh-soon">Sắp ra mắt</span><h3>{noOrphan(a.title)}</h3></div></li>
+      : <li key={a.slug} className="ar-sh-item">
+        <a href={articleHref(a.slug)} className="ar-sh-img" tabIndex={-1} aria-hidden="true"><Cover a={a} /><span className="ar-sh-no">Bài {k + 1}</span></a>
+        <div className="ar-sh-body">
+          <div className="ar-labels">{(a.categories || []).slice(0, 1).map(c => <CatLabel key={c} slug={c} cats={cat.byslug} small />)}</div>
+          <h3><a href={articleHref(a.slug)}>{noOrphan(a.title)}</a></h3>
+          <Meta a={a} />
+        </div>
+      </li>)}</ol>
+  </section>
 }
 
 // Hồ sơ cổ phiếu (/co-phieu/<mã>): các bài viết có gắn mã này. Chỉ đọc từ lib-articles, không đụng tới snapshot hay chuyên đề.
