@@ -1501,3 +1501,6 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 .rl-gap-list li,.rl-note-links li{margin:0 0 8px}
 @media (max-width:620px){.rl-note-tabs{top:52px}.rl-note-group{padding:0 12px}}
 @media print{.rl-note-tabs,.rl-ev-filters{display:none!important}.rl-note-group{border:0}}
+/* Ô tìm kiếm: viền sáng bọc cả khung (kể cả kính lúp), ô nhập bên trong không vẽ viền riêng (2026-12-05) */
+.rl .rl-search input:focus,.rl .rl-search input:focus-visible{outline:none}
+.rl .rl-search:focus-within{border-color:var(--brand-mint,var(--accent));outline:2px solid var(--brand-mint,var(--accent));outline-offset:2px}
