@@ -500,7 +500,7 @@ function SeriesAdmin({ server, call, reload, say }) {
     <summary><h3 style={{ display: 'inline' }}>Loạt bài ({server.series.length})</h3></summary>
     <p className="hint">Gom các bài cùng chủ đề thành loạt (ví dụ “Kinh tế Nhật Bản 1945–2026”). Trang bài tự hiện vị trí “Bài 2/5”, cả danh sách loạt, bài trước và bài sau; không cần gõ tay danh sách bài nữa.</p>
     <ul className="art-series-list">{server.series.map(s => edit?.key === s.slug ? null : <li key={s.slug}>
-      <div><b>{s.title}</b><small className="mono">{s.slug}</small>{s.description && <small>{s.description}</small>}
+      <div><b>{s.title}{s.home_featured && <span className="art-home-badge" title="Đang hiện ở mục Loạt bài trên trang chủ">Trên trang chủ</span>}</b><small className="mono">{s.slug}</small>{s.description && <small>{s.description}</small>}
         <ol>{(s.items || []).map((i, k) => <li key={i.slug || `p${k}`}>{i.slug ? <>{titles.get(i.slug)?.title || i.slug}{titles.get(i.slug) && titles.get(i.slug).status !== 'published' ? <small> · chưa xuất bản</small> : null}</> : <span className="muted">{i.title} <small>(dự kiến)</small></span>}</li>)}</ol></div>
       <button type="button" className="button subtle" onClick={() => setEdit({ key: s.slug, ...s, items: [...(s.items || [])] })}>Sửa</button>
     </li>)}</ul>
@@ -520,7 +520,9 @@ function SeriesForm({ s, isNew, articles, inSeries, onCancel, onSave, onDelete }
       <label className="ed-field"><span>Tên loạt</span><input value={f.title} onChange={e => setF({ ...f, title: e.target.value, slug: isNew ? slugify(e.target.value) : f.slug })} placeholder="Kinh tế Nhật Bản 1945–2026" /></label>
       <label className="ed-field"><span>Đường dẫn</span><input value={f.slug} disabled={!isNew} onChange={e => setF({ ...f, slug: slugify(e.target.value) })} /></label>
     </div>
-    <label className="ed-field"><span>Mô tả ngắn (hiện khi người đọc mở danh sách loạt)</span><input value={f.description || ''} onChange={e => setF({ ...f, description: e.target.value })} /></label>
+    <label className="ed-field"><span>Mô tả ngắn (hiện khi người đọc mở danh sách loạt và dưới tên loạt trên trang chủ)</span><input value={f.description || ''} onChange={e => setF({ ...f, description: e.target.value })} /></label>
+    <label className="art-home-check"><input type="checkbox" checked={Boolean(f.home_featured)} onChange={e => setF({ ...f, home_featured: e.target.checked })} />
+      <span><b>Hiện trên trang chủ</b> (mục “Loạt bài viết về …” dưới Thư viện bài viết). Bài của loạt này sẽ không lặp lại ở khối bài viết phía trên. Bật nhiều loạt thì người đọc chuyển loạt bằng nút tên loạt; thứ tự theo số thứ tự loạt.</span></label>
     <ol className="art-menu-list">{f.items.map((i, k) => <li key={i.slug || `p${k}`}>
       <span className="art-menu-no">{k + 1}</span>
       {i.slug ? <b>{by.get(i.slug)?.title || i.slug}</b> : <input value={i.title} aria-label="Tên bài dự kiến" onChange={e => setF(x => ({ ...x, items: x.items.map((y, j) => j === k ? { title: e.target.value } : y) }))} />}
@@ -544,7 +546,7 @@ function SeriesForm({ s, isNew, articles, inSeries, onCancel, onSave, onDelete }
     <div className="file-row art-cat-save">
       {onDelete && <button type="button" className="button subtle edt-danger" onClick={onDelete}>Xóa loạt</button>}
       <button type="button" className="button subtle" onClick={onCancel}>Hủy</button>
-      <button type="button" className="button primary" disabled={!f.title.trim() || !f.slug} onClick={() => onSave({ slug: f.slug, title: f.title.trim(), description: f.description, items: f.items.filter(i => i.slug || i.title?.trim()), sort_order: f.sort_order })}>Lưu loạt bài</button>
+      <button type="button" className="button primary" disabled={!f.title.trim() || !f.slug} onClick={() => onSave({ slug: f.slug, title: f.title.trim(), description: f.description, items: f.items.filter(i => i.slug || i.title?.trim()), sort_order: f.sort_order, home_featured: Boolean(f.home_featured) })}>Lưu loạt bài</button>
     </div>
   </div>
 }

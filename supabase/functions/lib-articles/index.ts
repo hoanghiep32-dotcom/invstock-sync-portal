@@ -5,6 +5,8 @@
 //   ?action=list[&cat=slug][&tag=slug][&ticker=FPT][&q=chữ][&limit=24][&offset=0]   bài đang xuất bản (không trả nội dung)
 //   ?action=get&slug=<slug>                                                         toàn văn + bài liên quan + loạt bài + bản ảnh nhỏ
 //   ?action=categories                                                              chuyên mục + số bài, thẻ + số bài
+//   ?action=home_series                                                             loạt bài admin chọn hiện trên trang chủ (home_featured),
+//                                                                                   mỗi loạt kèm các bài theo thứ tự loạt (không trả nội dung)
 //
 // Quản trị (cần admin trong invstock.research_reviewers):
 //   GET  ?action=admin_list                         mọi bài (mọi trạng thái, không trả nội dung) + chuyên mục
@@ -17,7 +19,7 @@
 //   POST { action: "upload_image", ..., variant_of: "<path ảnh gốc>", variant: "800"|"1600" }   bản nhỏ WebP của ảnh gốc
 //   POST { action: "media_save", path, alt?, caption?, credit?, width?, height? }   mô tả mặc định của một ảnh trong thư viện
 //   POST { action: "media_delete", path }           xóa ảnh không bài nào dùng (kèm bản nhỏ)
-//   POST { action: "series_save", series: {slug,title,description,items:[{slug}|{title}],sort_order} }   loạt bài
+//   POST { action: "series_save", series: {slug,title,description,items:[{slug}|{title}],sort_order,home_featured} }   loạt bài
 //   POST { action: "series_delete", slug }
 //   POST { action: "bulk", op: "publish"|"unpublish"|"add_category"|"remove_category"|"feature"|"unfeature", slugs, category?, reason? }
 //   POST { action: "save", article: {...} }         tạo hoặc cập nhật theo slug (giữ trạng thái hiện tại), ghi lịch sử
@@ -126,7 +128,7 @@ Deno.serve(async (req) => {
 
     if (req.method === "GET") {
       const action = q.get("action") ?? "list";
-      if (["list", "get", "categories"].includes(action)) {
+      if (["list", "get", "categories", "home_series"].includes(action)) {
         const uid = await callerId(req, svc);
         const vis = await viewerScope(db, uid);
         const cache = uid ? { "Cache-Control": "private, no-store" } : { "Cache-Control": "public, max-age=60, s-maxage=120" };
@@ -145,6 +147,24 @@ Deno.serve(async (req) => {
           }
           return json({ success: true, categories: (cats.data ?? []).map((c: any) => ({ ...c, count: cc[c.slug] ?? 0 })),
             tags: Object.entries(tc).map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)) }, 200, cache);
+        }
+
+        // Trang chủ: các loạt bài được chọn (home_featured), theo sort_order; mỗi loạt kèm bài đang xuất bản theo thứ tự loạt.
+        if (action === "home_series") {
+          const { data: ss, error: se } = await db.from("lib_article_series").select("slug,title,description,items,sort_order")
+            .eq("home_featured", true).order("sort_order").order("title");
+          if (se) throw se;
+          const slugs = [...new Set((ss ?? []).flatMap((s: any) => (s.items ?? []).map((i: any) => i?.slug).filter(Boolean)))];
+          const { data: arts, error: ae } = slugs.length
+            ? await db.from("lib_articles").select(META).in("slug", slugs).eq("status", "published").in("visibility", vis)
+            : { data: [], error: null };
+          if (ae) throw ae;
+          const variants = await variantsFor(svc, db, (arts ?? []).map((a: any) => a.cover_image).filter(Boolean)).catch(() => ({}));
+          const by = new Map((arts ?? []).map((a: any) => [a.slug, variants[a.cover_image] ? { ...a, cover_variants: variants[a.cover_image] } : a]));
+          const series = (ss ?? []).map((s: any) => ({ slug: s.slug, title: s.title, description: s.description,
+            items: (s.items ?? []).map((i: any) => i?.slug ? by.get(i.slug) ?? null : i?.title ? { title: String(i.title), planned: true } : null).filter(Boolean) }))
+            .filter((s: any) => s.items.some((i: any) => !i.planned));
+          return json({ success: true, series }, 200, cache);
         }
 
         if (action === "list") {
@@ -346,7 +366,8 @@ Deno.serve(async (req) => {
         }
       }
       const row = { slug, title: title.slice(0, 200), description: s.description ? String(s.description).trim().slice(0, 1000) : null, items,
-        sort_order: Number.isFinite(s.sort_order) ? s.sort_order : 100, updated_at: new Date().toISOString() };
+        sort_order: Number.isFinite(s.sort_order) ? s.sort_order : 100, updated_at: new Date().toISOString(),
+        ...(typeof s.home_featured === "boolean" ? { home_featured: s.home_featured } : {}) };
       const r = await db.from("lib_article_series").upsert(row, { onConflict: "slug" });
       if (r.error) throw new HttpError(400, r.error.message);
       const { data } = await db.from("lib_article_series").select("*").order("sort_order").order("title");

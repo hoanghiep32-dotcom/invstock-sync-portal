@@ -147,3 +147,26 @@
 /* Ba số trong thẻ: khoảng trống giữa các cột bằng nhau (cột rộng theo chữ, dàn đều hai mép). */
 .rl-mini-facts{display:flex;justify-content:space-between;gap:12px}
 .rl-mini-facts>div{min-width:0}
+
+/* Mục 3: Loạt bài viết về … (thứ tự theo loạt; bài dự kiến hiện "Sắp ra mắt") */
+.ar-series-home.ar-show-ghost{min-height:240px;border-radius:12px;background:var(--surface-2)}
+.ar-sh-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.ar-sh-tabs button{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text-2);font:inherit;font-size:var(--fs-sm);font-weight:600;cursor:pointer}
+.ar-sh-tabs button.on{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.ar-sh-desc{margin:-4px 0 14px;color:var(--text-2);font-size:var(--fs-sm);max-width:80ch}
+.ar-sh-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:none}
+.ar-sh-item{display:grid;grid-template-columns:42% minmax(0,1fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);min-height:132px}
+.ar-sh-img{position:relative;display:block;overflow:hidden;background:var(--surface-2)}
+.ar-sh-img .ar-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s}
+.ar-sh-item:hover .ar-sh-img .ar-cover{transform:scale(1.04)}
+.ar-sh-no{position:absolute;left:8px;top:8px;padding:3px 9px;border-radius:999px;background:#0b1c29d9;color:#fff;font-size:var(--fs-xs);font-weight:700;letter-spacing:.01em}
+.ar-sh-body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ar-sh-body h3{font-size:var(--fs-sm);line-height:1.4;font-weight:700;margin:0 0 4px!important;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ar-sh-body h3 a{color:var(--text)!important;text-decoration:none}
+.ar-sh-body h3 a:hover{color:var(--accent)!important}
+.ar-sh-body .ar-meta{margin-top:auto}
+.ar-sh-item.planned{border-style:dashed;box-shadow:none;background:transparent}
+.ar-sh-item.planned h3{color:var(--text-2)}
+.ar-sh-soon{align-self:flex-start;font-size:var(--fs-xs);font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-bottom:4px}
+@media (max-width:1000px){.ar-sh-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.ar-sh-grid{grid-template-columns:1fr;gap:10px}.ar-sh-item{min-height:104px;grid-template-columns:38% minmax(0,1fr)}}
