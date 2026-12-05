@@ -52,7 +52,11 @@ export function buildToday({ pub, ops, narratives, articles, prices, terms, mfaO
 
   // Bài đọc
   const narr = narratives || []
-  for (const n of narr.filter(n => n.status === 'draft')) add('todo', `Bài đọc nháp chờ duyệt: ${n.ticker} v${n.version} · ${n.title}`, 'Duyệt', 'bai-doc', { key: `narr-draft:${n.narrative_id}` })
+  for (const n of narr.filter(n => n.status === 'draft')) {
+    if (n.scheduled_at) add('plan', `Bài đọc hẹn đăng ${vnShort(n.scheduled_at)}: ${n.ticker} v${n.version} · ${n.title}`, 'Xem', 'bai-doc', { key: `narr-sched:${n.narrative_id}`, sig: n.scheduled_at })
+    else if (n.schedule_error) add('todo', `Bài đọc hẹn giờ không đăng được: ${n.ticker} v${n.version} · ${n.schedule_error}`, 'Duyệt lại', 'bai-doc', { key: `narr-schedfail:${n.narrative_id}`, sig: n.schedule_failed_at })
+    else add('todo', `Bài đọc nháp chờ duyệt: ${n.ticker} v${n.version} · ${n.title}`, 'Duyệt', 'bai-doc', { key: `narr-draft:${n.narrative_id}` })
+  }
   const current = new Map()
   for (const p of pub?.record_publications || []) if (p.role === 'current') { const r = (pub.records || []).find(x => x.record_id === p.record_id); if (r?.ticker) current.set(r.ticker, r) }
   const withNarr = new Set(narr.filter(n => n.status === 'published').map(n => n.ticker))

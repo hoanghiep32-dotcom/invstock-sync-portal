@@ -16,7 +16,7 @@ const fromLocalInput = v => v ? new Date(`${v}:00+07:00`).toISOString() : ''
 const clipTo = (s, n) => s.length > n ? `${s.slice(0, n - 1).replace(/\s+\S*$/, '')} …` : s
 
 // Hộp hẹn giờ: chọn ngày giờ (giờ Việt Nam), gợi ý nhanh 7 giờ sáng mai / 20 giờ tối nay.
-export function ScheduleDialog({ current, onSave, onClear, onClose, busy }) {
+export function ScheduleDialog({ current, onSave, onClear, onClose, busy, note, saveLabel }) {
   const next = h => { const now = new Date(Date.now() + 7 * 3600e3); const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), h, 0)); if (d.getTime() - 7 * 3600e3 < Date.now() + 5 * 60e3) d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 16) }
   const [v, setV] = useState(current ? toLocalInput(current) : next(7))
   const iso = fromLocalInput(v)
@@ -30,13 +30,13 @@ export function ScheduleDialog({ current, onSave, onClear, onClose, busy }) {
         <button type="button" className="button subtle" onClick={() => setV(next(12))}>12:00 trưa</button>
         <button type="button" className="button subtle" onClick={() => setV(next(20))}>20:00 tối</button>
       </div>
-      {iso && !past && <p className="notice">Bài sẽ tự xuất bản vào <b>{whenVi(iso)}</b> (trễ tối đa 5 phút). Trước giờ đó bài vẫn là nháp, bạn sửa thoải mái; lần lưu cuối cùng sẽ được đăng.</p>}
+      {iso && !past && <p className="notice">Bài sẽ tự xuất bản vào <b>{whenVi(iso)}</b> (trễ tối đa 5 phút). {note ?? 'Trước giờ đó bài vẫn là nháp, bạn sửa thoải mái; lần lưu cuối cùng sẽ được đăng.'}</p>}
       {past && <p className="error">Giờ này đã qua. Chọn giờ sau hiện tại ít nhất 1 phút.</p>}
       <div className="edt-actions">
         {current ? <button type="button" className="button subtle danger" disabled={busy} onClick={onClear}>Bỏ hẹn giờ</button> : null}
         <span />
         <button type="button" className="button secondary" onClick={onClose}>Hủy</button>
-        <button type="button" className="button primary" disabled={!iso || past || busy} onClick={() => onSave(iso)}>{busy ? 'Đang lưu…' : current ? 'Đổi giờ hẹn' : 'Lưu và hẹn giờ'}</button>
+        <button type="button" className="button primary" disabled={!iso || past || busy} onClick={() => onSave(iso)}>{busy ? 'Đang lưu…' : current ? 'Đổi giờ hẹn' : saveLabel || 'Lưu và hẹn giờ'}</button>
       </div>
     </div>
   </Modal>
