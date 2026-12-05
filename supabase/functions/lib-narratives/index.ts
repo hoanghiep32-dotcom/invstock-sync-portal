@@ -16,7 +16,9 @@
 //   POST { action: "schedule", narrative_id, at, approval_text, visibility?, checklist?, review_note? }  duyệt ngay (cùng kiểm tra như publish)
 //        rồi hẹn giờ; pg_cron (invstock.lib_narratives_publish_due, 5 phút/lần) kiểm tra lại mã băm, đích, phạm vi và xuất bản
 //   POST { action: "unschedule", narrative_id }             bỏ hẹn giờ (bài vẫn là nháp)
-//   POST { action: "set_visibility", narrative_id, expected_sha256, visibility, reason }  đổi phạm vi bài đang xuất bản (hai chiều, ghi nhật ký)
+//   POST { action: "set_visibility", narrative_id, expected_sha256, visibility, reason, cascade_note? }  đổi phạm vi bài đang xuất bản (hai chiều, ghi nhật ký)
+//   cascade_note: true (publish / schedule / set_visibility, đích là chuyên đề) = chuyên đề đích đổi phạm vi theo bài đọc trong cùng transaction
+//        (migration 20261205_narr_05). Operation không có phạm vi riêng. Đích là snapshot thì không áp dụng.
 //   POST { action: "withdraw", narrative_id, reason }
 //   POST { action: "delete_draft", narrative_id }
 import { cors, json, serviceClient, callerId, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
@@ -27,7 +29,7 @@ const SHA = /^[0-9a-f]{64}$/;
 const MAX_BYTES = 400_000;
 const META = "narrative_id,target_type,target_id,target_sha256,record_id,note_version_id,ticker,exchange,version,parent_narrative_id," +
   "title,subtitle,body_sha256,source_filename,cutoff,edited_on,visibility,status,consistency,review_checklist,review_note," +
-  "uploaded_at,published_at,withdrawn_at,withdraw_reason,scheduled_at,schedule_error,schedule_failed_at";
+  "uploaded_at,published_at,withdrawn_at,withdraw_reason,scheduled_at,schedule_error,schedule_failed_at,schedule_cascade";
 const RANK: Record<string, number> = { public: 2, members: 1 };
 
 type Check = { key: string; level: "ok" | "warn" | "error"; message: string };
@@ -274,7 +276,13 @@ Deno.serve(async (req) => {
         n.visibility = body.visibility;
       }
       const t = await loadTarget(db, n.target_type, n.target_id);
-      const checks = consistency(parseNarrative(n.body_md), t, { type: n.target_type, id: n.target_id, sha256: n.target_sha256 }, n.visibility, n.body_md.length);
+      // Chuyên đề đổi phạm vi theo bài đọc: không chặn vì "bài đọc rộng hơn đích", ghi lại việc đổi theo.
+      const cascade = body.cascade_note === true && n.target_type === "note_version";
+      let checks = consistency(parseNarrative(n.body_md), t, { type: n.target_type, id: n.target_id, sha256: n.target_sha256 }, n.visibility, n.body_md.length);
+      if (cascade && t?.published_visibility && t.published_visibility !== n.visibility) {
+        checks = checks.filter((c) => c.key !== "visibility");
+        checks.push({ key: "visibility_cascade", level: "warn", message: `Chuyên đề đích sẽ chuyển từ ${t.published_visibility === "public" ? "Công khai" : "Chỉ thành viên"} sang ${n.visibility === "public" ? "Công khai" : "Chỉ thành viên"} cùng lúc xuất bản.` });
+      }
       if (!t?.published_visibility) checks.push({ key: "target_pub", level: "error", message: "Đích chưa xuất bản hoặc đã thu hồi." });
       if (checks.some((c) => c.level === "error")) return json({ error: "consistency_failed", checks }, 422);
       const checklist = body.checklist && typeof body.checklist === "object" ? body.checklist : {};
@@ -288,13 +296,13 @@ Deno.serve(async (req) => {
         const { data: s, error: se } = await db.from("lib_narratives").update({
           scheduled_at: new Date(at).toISOString(), scheduled_by: uid, schedule_approval_text: approval, schedule_checklist: checklist,
           schedule_review_note: typeof body.review_note === "string" ? body.review_note.slice(0, 4000) : null,
-          schedule_error: null, schedule_failed_at: null, consistency: checks,
+          schedule_error: null, schedule_failed_at: null, consistency: checks, schedule_cascade: cascade,
         }).eq("narrative_id", id).eq("status", "draft").eq("body_sha256", n.body_sha256).select(META).maybeSingle();
         if (se) throw se;
         if (!s) return json({ error: "narrative_not_draft" }, 409);
         return json({ success: true, narrative: s, scheduled_at: s.scheduled_at, visibility: s.visibility });
       }
-      const res = await db.rpc("lib_narrative_publish", { p_narrative_id: id, p_expected_sha256: n.body_sha256, p_approval_text: approval, p_actor: uid,
+      const res = await db.rpc(cascade ? "lib_narrative_publish_cascade" : "lib_narrative_publish", { p_narrative_id: id, p_expected_sha256: n.body_sha256, p_approval_text: approval, p_actor: uid,
         p_checklist: checklist, p_review_note: typeof body.review_note === "string" ? body.review_note.slice(0, 4000) : null, p_consistency: checks });
       if (res.error) throw new HttpError(409, res.error.message);
       const { data: back } = await db.from("lib_narratives").select("status,body_md,published_at").eq("narrative_id", id).single();
@@ -306,7 +314,7 @@ Deno.serve(async (req) => {
       const id = String(body.narrative_id ?? "").toLowerCase();
       if (!UUID.test(id)) return json({ error: "narrative_id_required" }, 400);
       const { data, error } = await db.from("lib_narratives").update({ scheduled_at: null, scheduled_by: null, schedule_approval_text: null,
-        schedule_checklist: null, schedule_review_note: null, schedule_error: null, schedule_failed_at: null })
+        schedule_checklist: null, schedule_review_note: null, schedule_error: null, schedule_failed_at: null, schedule_cascade: false })
         .eq("narrative_id", id).eq("status", "draft").select(META).maybeSingle();
       if (error) throw error;
       if (!data) return json({ error: "narrative_not_draft" }, 409);
@@ -334,7 +342,7 @@ Deno.serve(async (req) => {
       if (!SHA.test(sha)) return json({ error: "expected_sha256_required" }, 400);
       if (!["public", "members"].includes(vis)) return json({ error: "visibility_invalid" }, 400);
       if (reason.length < 5) return json({ error: "reason_required" }, 400);
-      const { data, error } = await db.rpc("lib_narrative_set_visibility", { p_narrative_id: id, p_expected_sha256: sha, p_visibility: vis, p_actor: uid, p_reason: reason });
+      const { data, error } = await db.rpc(body.cascade_note === true ? "lib_narrative_set_visibility_cascade" : "lib_narrative_set_visibility", { p_narrative_id: id, p_expected_sha256: sha, p_visibility: vis, p_actor: uid, p_reason: reason });
       if (error) return json({ error: error.message }, 409);
       const { data: back } = await db.from("lib_narratives").select("narrative_id,status,visibility,body_md").eq("narrative_id", id).maybeSingle();
       const readback = back ? await sha256Hex(new TextEncoder().encode(back.body_md)) : "";
