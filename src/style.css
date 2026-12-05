@@ -125,6 +125,10 @@ code{word-break:break-all}
 .narr-vis-pick label input{grid-row:span 2;margin-top:3px}
 .narr-vis-pick label .muted{font-size:var(--fs-sm);line-height:1.45}
 .narr-vis-pick>p{grid-column:1/-1;margin:0}
+.narr-follow{grid-column:1/-1;display:grid;gap:8px}
+.narr-follow>p{margin:0}
+.narr-follow.on label{border-color:var(--brand-navy);box-shadow:0 0 0 1px var(--brand-navy)}
+.narr-follow label b{align-self:center}
 .narr-publish{margin:18px 0;padding:16px 18px;border:1px solid var(--c-line-2);border-radius:14px;background:#f7f9fb}
 .narr-preview{margin:18px 0;border:1px solid var(--c-line);border-radius:14px;overflow:hidden}
 .narr-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}
