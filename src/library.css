@@ -1501,3 +1501,7 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 .rl-gap-list li,.rl-note-links li{margin:0 0 8px}
 @media (max-width:620px){.rl-note-tabs{top:52px}.rl-note-group{padding:0 12px}}
 @media print{.rl-note-tabs,.rl-ev-filters{display:none!important}.rl-note-group{border:0}}
+/* Chuyên đề chỉ dành cho thành viên: viền cam và nhãn nổi bật để phân biệt */
+.rl-note-card.is-members{border-color:color-mix(in srgb,var(--orange) 55%,var(--line));border-left:4px solid var(--orange)}
+.rl-note-card.is-members:hover{border-color:var(--orange)}
+.rl-members-tag{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:999px;background:var(--orange-bg);color:var(--orange);font-weight:700;font-size:var(--fs-xs)}

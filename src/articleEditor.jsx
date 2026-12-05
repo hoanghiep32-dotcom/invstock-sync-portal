@@ -441,7 +441,7 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
         <button className="button secondary" type="button" disabled={!!busy} onClick={() => save()} title="Ctrl/⌘ S">{busy === 'save' ? 'Đang lưu…' : a.status === 'published' ? 'Lưu và cập nhật' : 'Lưu nháp'}</button>
         {a.status !== 'published' && <button className={`ed-focus-btn${a.scheduled_at ? ' on' : ''}`} type="button" disabled={!!busy} onClick={() => setSchedOpen(true)} title={a.scheduled_at ? 'Đổi hoặc bỏ giờ hẹn' : 'Hẹn giờ: tự xuất bản vào giờ chọn'} aria-label="Hẹn giờ xuất bản">⏰ Hẹn giờ</button>}
         {a.status !== 'published' && <button className="button primary" type="button" disabled={!!busy} onClick={() => save({ publish: true })}>{busy === 'publish' ? 'Đang xuất bản…' : 'Lưu và xuất bản'}</button>}
-        {a.status === 'published' && <a className="button subtle" href={`/bai-viet/${a.slug}`} target="_blank" rel="noreferrer">Mở bài ↗</a>}
+        {a.status === 'published' && <a className="button ed-open-site" href={`/bai-viet/${a.slug}`} target="_blank" rel="noreferrer" title="Mở bài trên website (tab mới)">Mở bài ↗</a>}
       </span>
     </div>
     {msg && <div className={msg.tone === 'error' ? 'error' : 'notice'}>{msg.text}</div>}
@@ -477,9 +477,9 @@ function Editor({ slug, headers, call, categories, series, articles, existing, a
           <div className="ed-field"><span>Ảnh đại diện</span>
             <div className="ed-cover">
               {a.cover_image ? <FocusPicker src={a.cover_image} focus={a.cover_focus} onChange={v => set({ cover_focus: v })} /> : <div className="ed-cover-empty">Chưa có ảnh</div>}
-              <div>
-                <label className="button subtle ed-file">{busy === 'image' ? 'Đang tải ảnh…' : a.cover_image ? 'Đổi ảnh' : 'Chọn ảnh'}<input type="file" accept="image/*" onChange={e => pickImage(e.target.files, true)} /></label>
-                {a.cover_image && <button className="button subtle" type="button" onClick={() => set({ cover_image: '', cover_focus: '' })}>Bỏ ảnh</button>}
+              <div className="ed-cover-side">
+                <span className="ed-cover-btns"><label className="button subtle ed-file">{busy === 'image' ? 'Đang tải ảnh…' : a.cover_image ? 'Đổi ảnh' : 'Chọn ảnh'}<input type="file" accept="image/*" onChange={e => pickImage(e.target.files, true)} /></label>
+                {a.cover_image && <button className="btn-cancel" type="button" onClick={() => set({ cover_image: '', cover_focus: '' })}>Bỏ ảnh</button>}</span>
                 <input value={a.cover_alt} onChange={e => set({ cover_alt: e.target.value })} placeholder="Mô tả ảnh / chú thích" />
               </div>
             </div>

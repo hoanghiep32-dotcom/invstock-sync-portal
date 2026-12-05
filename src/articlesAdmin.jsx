@@ -13,7 +13,16 @@ const PUBLIC_BASE = `${SUPABASE_URL}/storage/v1/object/public/lib-articles`
 const STATUS = { draft: ['Nháp', 'warn'], published: ['Đang xuất bản', 'ok'], unpublished: ['Đã gỡ xuống', 'bad'] }
 const when = v => v ? new Date(v).toLocaleDateString('vi-VN') : '—'
 // Màu riêng cho nhãn chuyên mục là tùy chọn; để trống thì nhãn dùng mint nhạt của thương hiệu. Các màu gợi ý hợp với navy + mint.
-const PALETTE = ['#26786C', '#091722', '#2F6F8F', '#5B6B7A', '#6B4F8F', '#8A5A2B']
+// Bỏ xanh lá (trùng màu mặc định), đen và xám. Nút "Tự động" chọn một màu chưa chuyên mục nào dùng.
+const PALETTE = ['#2F6F8F', '#6B4F8F', '#8A5A2B']
+const AUTO_COLORS = ['#2F6F8F', '#6B4F8F', '#8A5A2B', '#B5532A', '#A23B5C', '#3D5A9E', '#7A6A1F', '#2E7D8C', '#8E44AD', '#C0392B', '#5D6D2E', '#1F6F5C']
+const autoColor = (rows, i) => {
+  const used = new Set(rows.filter((_, k) => k !== i).map(r => (r.color || '').toLowerCase()))
+  const free = AUTO_COLORS.filter(c => !used.has(c.toLowerCase()) && c.toLowerCase() !== (rows[i].color || '').toLowerCase())
+  if (free.length) return free[0]
+  let h = 0; for (const ch of rows[i].slug || rows[i].name || String(i)) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return AUTO_COLORS[h % AUTO_COLORS.length]
+}
 
 const TEMPLATE = `---
 title: "Tiêu đề bài viết"
@@ -362,6 +371,7 @@ function Categories({ server, call, reload, say }) {
             <label className={`art-sw custom${c.color && !PALETTE.some(x => x.toLowerCase() === c.color.toLowerCase()) ? ' on' : ''}`} title="Màu khác…" style={c.color && !PALETTE.some(x => x.toLowerCase() === c.color.toLowerCase()) ? { background: c.color } : undefined}>
               <input type="color" value={c.color || '#26786C'} onChange={e => set(i, 'color', e.target.value)} aria-label="Chọn màu khác" />
             </label>
+            <button type="button" className="art-sw-auto" title="Tự động chọn một màu chưa chuyên mục nào dùng" onClick={() => set(i, 'color', autoColor(rows, i))}>Tự động</button>
           </span>
           <span className="art-lab-preview" style={{ '--lab': c.color || '#26786C' }}>{c.name || 'Nhãn'}</span>
         </td>
