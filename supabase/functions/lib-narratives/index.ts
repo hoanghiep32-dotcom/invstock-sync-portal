@@ -13,6 +13,9 @@
 //   POST { action: "upload", body_md, filename, target_type, target_id, target_sha256, visibility }  lưu bản nháp
 //   POST { action: "publish", narrative_id, approval_text, visibility?, checklist?, review_note? }  approval_text kết thúc bằng 8 ký tự cuối body_sha256;
 //        visibility ('public' | 'members') chốt phạm vi lúc xuất bản, không được rộng hơn đích
+//   POST { action: "schedule", narrative_id, at, approval_text, visibility?, checklist?, review_note? }  duyệt ngay (cùng kiểm tra như publish)
+//        rồi hẹn giờ; pg_cron (invstock.lib_narratives_publish_due, 5 phút/lần) kiểm tra lại mã băm, đích, phạm vi và xuất bản
+//   POST { action: "unschedule", narrative_id }             bỏ hẹn giờ (bài vẫn là nháp)
 //   POST { action: "set_visibility", narrative_id, expected_sha256, visibility, reason }  đổi phạm vi bài đang xuất bản (hai chiều, ghi nhật ký)
 //   POST { action: "withdraw", narrative_id, reason }
 //   POST { action: "delete_draft", narrative_id }
@@ -24,7 +27,7 @@ const SHA = /^[0-9a-f]{64}$/;
 const MAX_BYTES = 400_000;
 const META = "narrative_id,target_type,target_id,target_sha256,record_id,note_version_id,ticker,exchange,version,parent_narrative_id," +
   "title,subtitle,body_sha256,source_filename,cutoff,edited_on,visibility,status,consistency,review_checklist,review_note," +
-  "uploaded_at,published_at,withdrawn_at,withdraw_reason";
+  "uploaded_at,published_at,withdrawn_at,withdraw_reason,scheduled_at,schedule_error,schedule_failed_at";
 const RANK: Record<string, number> = { public: 2, members: 1 };
 
 type Check = { key: string; level: "ok" | "warn" | "error"; message: string };
@@ -252,7 +255,7 @@ Deno.serve(async (req) => {
       return json({ success: true, narrative: data, readback_ok: readback === body_sha256, checks });
     }
 
-    if (action === "publish") {
+    if (action === "publish" || action === "schedule") {
       const id = String(body.narrative_id ?? "").toLowerCase();
       if (!UUID.test(id)) return json({ error: "narrative_id_required" }, 400);
       const { data: n, error } = await db.from("lib_narratives").select(META + ",body_md").eq("narrative_id", id).maybeSingle();
@@ -275,12 +278,39 @@ Deno.serve(async (req) => {
       if (!t?.published_visibility) checks.push({ key: "target_pub", level: "error", message: "Đích chưa xuất bản hoặc đã thu hồi." });
       if (checks.some((c) => c.level === "error")) return json({ error: "consistency_failed", checks }, 422);
       const checklist = body.checklist && typeof body.checklist === "object" ? body.checklist : {};
+      if (action === "schedule") {
+        // Duyệt xong mới hẹn giờ: lời duyệt, mã băm, phạm vi, ghi chú lưu lại; tới giờ CSDL kiểm tra lại rồi mới xuất bản.
+        if (n.status !== "draft") return json({ error: "narrative_not_draft" }, 409);
+        const at = Date.parse(String(body.at ?? ""));
+        if (!Number.isFinite(at)) return json({ error: "at_required" }, 400);
+        if (at < Date.now() + 60_000) return json({ error: "at_in_past" }, 400);
+        if (at > Date.now() + 366 * 86400e3) return json({ error: "at_too_far" }, 400);
+        const { data: s, error: se } = await db.from("lib_narratives").update({
+          scheduled_at: new Date(at).toISOString(), scheduled_by: uid, schedule_approval_text: approval, schedule_checklist: checklist,
+          schedule_review_note: typeof body.review_note === "string" ? body.review_note.slice(0, 4000) : null,
+          schedule_error: null, schedule_failed_at: null, consistency: checks,
+        }).eq("narrative_id", id).eq("status", "draft").eq("body_sha256", n.body_sha256).select(META).maybeSingle();
+        if (se) throw se;
+        if (!s) return json({ error: "narrative_not_draft" }, 409);
+        return json({ success: true, narrative: s, scheduled_at: s.scheduled_at, visibility: s.visibility });
+      }
       const res = await db.rpc("lib_narrative_publish", { p_narrative_id: id, p_expected_sha256: n.body_sha256, p_approval_text: approval, p_actor: uid,
         p_checklist: checklist, p_review_note: typeof body.review_note === "string" ? body.review_note.slice(0, 4000) : null, p_consistency: checks });
       if (res.error) throw new HttpError(409, res.error.message);
       const { data: back } = await db.from("lib_narratives").select("status,body_md,published_at").eq("narrative_id", id).single();
       const readback = back ? await sha256Hex(new TextEncoder().encode(back.body_md)) : "";
       return json({ success: true, ...res.data, status: back?.status, visibility: n.visibility, published_at: back?.published_at, readback_ok: readback === n.body_sha256 });
+    }
+
+    if (action === "unschedule") {
+      const id = String(body.narrative_id ?? "").toLowerCase();
+      if (!UUID.test(id)) return json({ error: "narrative_id_required" }, 400);
+      const { data, error } = await db.from("lib_narratives").update({ scheduled_at: null, scheduled_by: null, schedule_approval_text: null,
+        schedule_checklist: null, schedule_review_note: null, schedule_error: null, schedule_failed_at: null })
+        .eq("narrative_id", id).eq("status", "draft").select(META).maybeSingle();
+      if (error) throw error;
+      if (!data) return json({ error: "narrative_not_draft" }, 409);
+      return json({ success: true, narrative: data });
     }
 
     if (action === "withdraw") {

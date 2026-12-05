@@ -1000,3 +1000,8 @@ a.ov-ticker{text-decoration:none}a.ov-ticker:hover{text-decoration:underline}.na
 .narr-cancel{background:#fff;color:#b42332;border:1px solid #e0868f;cursor:pointer}
 .narr-cancel:hover{background:#fff4f5;border-color:#b42332}
 @media(max-width:600px){.narr-pub-btns{margin-left:0;width:100%}.narr-pub-btns>*{flex:1;justify-content:center}.narr-pub-done{margin-top:0}}
+/* Bài đọc hẹn giờ */
+.narr-sched{display:inline-block;margin:4px 0 0 4px;font:inherit;font-size:12px;cursor:pointer}
+span.narr-sched{cursor:help}
+.narr-sched-note .link-btn{margin-left:6px}
+.narr-pub-btns .narr-sched-btn{white-space:nowrap}

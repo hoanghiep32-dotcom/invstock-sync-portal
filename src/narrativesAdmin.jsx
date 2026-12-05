@@ -13,6 +13,7 @@ import { CALLOUTS } from './narrative.jsx'
 import { TableDialog, tableAt, looksTabular, parseTsv, fromRows } from './tableEditor.jsx'
 import { useAssist, loadTickers } from './articleEditorAssist.jsx'
 import { useGlossaryTerms } from './glossary.jsx'
+import { ScheduleDialog, whenVi } from './articleSeo.jsx'
 
 const FN = `${SUPABASE_URL}/functions/v1/lib-narratives`
 const when = v => v ? new Date(v).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '—'
@@ -20,6 +21,9 @@ const STATUS = { draft: ['Nháp', 'warn'], published: ['Đang xuất bản', 'ok
 const VIS = { public: 'Công khai', members: 'Chỉ thành viên' }
 const SHOW = { main: 'Theo mã', draft: 'Nháp', published: 'Đang xuất bản', old: 'Bản cũ' }
 const LEVEL = { ok: ['Đạt', 'ok'], warn: ['Cần xem', 'warn'], error: ['Chặn', 'bad'] }
+const SCHED_ERR = { at_in_past: 'Giờ này đã qua. Chọn giờ sau hiện tại ít nhất 1 phút.', at_too_far: 'Chỉ hẹn được trong vòng một năm.', narrative_not_draft: 'Bài không còn là nháp.' }
+// Giờ ngắn kiểu 07:00 06/12 theo giờ Việt Nam, cho nhãn trong bảng.
+const whenShort = v => new Date(v).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
 const PARENT_FK = /parent_narrative_id|lib_narratives_parent_narrative_id_fkey|foreign key/i
 
 export default function NarrativesAdminPanel({ session, lists }) {
@@ -150,6 +154,11 @@ export default function NarrativesAdminPanel({ session, lists }) {
     }, { onUndo: unhide, onDone: () => { unhide(); load() }, onError: unhide })
   }
   const targetOf = n => list.targets.find(t => t.id === n.target_id)
+  const unschedule = async n => {
+    const r = await call({ action: 'unschedule', narrative_id: n.narrative_id })
+    if (r.ok) { setMsg(null); toast(`Đã bỏ hẹn giờ ${n.ticker} v${n.version}. Bài vẫn là nháp.`) } else setMsg({ tone: 'error', text: `Chưa bỏ được hẹn giờ: ${r.data.error}` })
+    load()
+  }
   // Đổi phạm vi bài đang xuất bản: Công khai ↔ Chỉ thành viên. Nội dung và mã băm giữ nguyên; lý do được ghi nhật ký.
   const changeVisibility = async (n, vis) => {
     const reason = window.prompt(`Chuyển "${n.title}" sang ${VIS[vis]}. Lý do (ít nhất 5 ký tự, lưu vào nhật ký):`)
@@ -253,6 +262,8 @@ export default function NarrativesAdminPanel({ session, lists }) {
       {file.source?.status === 'draft' && <label className="narr-drop-old">
         <input type="checkbox" checked={dropSource} onChange={e => setDropSource(e.target.checked)} />
         Sau khi lưu, xóa hẳn bản nháp cũ (phiên bản {file.source.version}). Bản này chưa từng xuất bản nên xóa được.</label>}
+      {file.source?.scheduled_at && <p className="notice">Phiên bản {file.source.version} đang hẹn đăng {whenVi(file.source.scheduled_at)}. Bản mới có mã băm khác nên không kế thừa giờ hẹn:
+        sau khi lưu, hãy Duyệt và hẹn giờ lại cho bản mới{dropSource ? ' (bản cũ bị xóa thì giờ hẹn cũ cũng mất)' : ', và bỏ hẹn giờ ở bản cũ nếu không muốn nó tự đăng'}.</p>}
       {file.source && file.source.status !== 'draft' && <p className="muted">Phiên bản {file.source.version} đã từng xuất bản nên được giữ lại làm lịch sử.
         Khi bạn xuất bản bản mới, bản đang xuất bản tự chuyển sang "Đã thay bằng bản mới".</p>}
     </>}
@@ -270,6 +281,8 @@ export default function NarrativesAdminPanel({ session, lists }) {
               {show === 'main' && g.old.length > 0 && <button type="button" className="link-btn" onClick={() => setExpanded({ ...expanded, [g.ticker]: !open })}>{open ? 'Ẩn bản cũ' : `${g.old.length} bản cũ`}</button>}</th> : null}
             <td><b className="narr-title">{n.title}</b><small>v{n.version} · {targetLabel(n)} · <Hash value={n.body_sha256} />{n.source_filename ? ` · ${n.source_filename}` : ''}</small></td>
             <td className="nowrap"><span className={`pill ${STATUS[n.status]?.[1] || ''}`}>{STATUS[n.status]?.[0] || n.status}</span>
+              {n.status === 'draft' && n.scheduled_at && <button type="button" className="pill info narr-sched" onClick={() => setPublishing(n)} title={`Tự xuất bản vào ${whenVi(n.scheduled_at)}. Bấm để đổi giờ hoặc bỏ hẹn.`}>⏰ Hẹn {whenShort(n.scheduled_at)}</button>}
+              {n.status === 'draft' && !n.scheduled_at && n.schedule_error && <span className="pill bad narr-sched" title={`Lúc ${whenVi(n.schedule_failed_at)}: ${n.schedule_error}`}>Hẹn giờ không đăng được</span>}
               {(() => { const st = narrativeStale(n, lists?.pub, lists?.ops); return st ? <span className="pill warn narr-stale" title={`${st.text}. Đọc lại bài và tải bản mới nếu số liệu đã đổi.`}>Cần xem lại · R{st.from}→R{st.to}</span> : null })()}<small>{n.status === 'withdrawn' ? `thu hồi ${when(n.withdrawn_at)}` : n.published_at ? `đăng ${when(n.published_at)}` : `tải lên ${when(n.uploaded_at)}`}</small></td>
             <td className="nowrap">{VIS[n.visibility]}</td>
             <td className="acts">
@@ -281,6 +294,7 @@ export default function NarrativesAdminPanel({ session, lists }) {
                 n.status === 'published' && n.visibility === 'public' && { label: 'Chuyển sang Chỉ thành viên…', title: 'Nội dung và mã băm giữ nguyên.', onClick: () => changeVisibility(n, 'members') },
                 n.status === 'published' && { label: 'Xem trên trang công khai ↗', href: `/co-phieu/${n.ticker}${n.exchange && n.exchange !== 'HOSE' ? `?san=${n.exchange}` : ''}`, external: true },
                 (n.status === 'published' || n.status === 'superseded') && { label: 'Thu hồi…', tone: 'bad', onClick: () => withdraw(n) },
+                n.status === 'draft' && n.scheduled_at && { label: 'Bỏ hẹn giờ', onClick: () => unschedule(n) },
                 n.status === 'draft' && { label: 'Xóa bản nháp', tone: 'bad', onClick: () => removeDraft(n) }
               ]} />
             </td>
@@ -288,7 +302,7 @@ export default function NarrativesAdminPanel({ session, lists }) {
         })}</tbody>
       </table></div>}
 
-    {publishing && <PublishForm n={publishing} target={targetOf(publishing)} call={call} onClose={() => setPublishing(null)} onDone={text => { setPublishing(null); setMsg({ tone: 'ok', text }); load() }} />}
+    {publishing && <PublishForm key={publishing.narrative_id} n={publishing} target={targetOf(publishing)} call={call} onClose={() => setPublishing(null)} onDone={text => { setPublishing(null); setMsg({ tone: 'ok', text }); load() }} />}
     {preview && <div className="narr-preview">
       <div className="narr-row"><b>{preview.title}</b><button className="button subtle" onClick={() => setPreview(null)}>Đóng xem trước</button></div>
       <div className="preview-scroll"><NarrativePreview md={preview.md} meta={preview.meta} /></div>
@@ -309,9 +323,27 @@ function PublishForm({ n, target, call, onClose, onDone }) {
   const [err, setErr] = useState(null)
   const hashOk = typed.trim().toLowerCase() === hash8
   const done = useMemo(() => NARRATIVE_CHECKLIST.filter(([k]) => checks[k]).length, [checks])
+  const [schedOpen, setSchedOpen] = useState(false)
+  const [schedBusy, setSchedBusy] = useState(false)
+  const approval = `Duyệt xuất bản bài đọc ${typed.trim()}`
+  // Hẹn giờ = duyệt ngay bây giờ (cùng mã băm, phạm vi, rà soát), tới giờ máy chủ kiểm tra lại rồi mới đăng.
+  const schedule = async iso => {
+    setSchedBusy(true); setErr(null)
+    const r = await call({ action: 'schedule', narrative_id: n.narrative_id, at: iso, approval_text: approval, visibility: vis, checklist: checks, review_note: note })
+    setSchedBusy(false)
+    if (!r.ok) { setSchedOpen(false); setErr(r.data.checks ? r.data.checks.filter(c => c.level === 'error').map(c => c.message).join(' ') || r.data.error : SCHED_ERR[r.data.error] || r.data.error); return }
+    onDone(`Đã hẹn giờ "${n.title}" · ${VIS[vis]}: tự xuất bản vào ${whenVi(r.data.scheduled_at)}. Tới giờ máy chủ kiểm tra lại mã băm và đích trước khi đăng.`)
+  }
+  const unschedule = async () => {
+    setSchedBusy(true)
+    const r = await call({ action: 'unschedule', narrative_id: n.narrative_id })
+    setSchedBusy(false)
+    if (!r.ok) { setErr(r.data.error); return }
+    onDone(`Đã bỏ hẹn giờ "${n.title}". Bài vẫn là nháp.`)
+  }
   const submit = async () => {
     setBusy(true); setErr(null)
-    const r = await call({ action: 'publish', narrative_id: n.narrative_id, approval_text: `Duyệt xuất bản bài đọc ${typed.trim()}`, visibility: vis, checklist: checks, review_note: note })
+    const r = await call({ action: 'publish', narrative_id: n.narrative_id, approval_text: approval, visibility: vis, checklist: checks, review_note: note })
     setBusy(false)
     if (!r.ok) { setErr(r.data.checks ? r.data.checks.filter(c => c.level === 'error').map(c => c.message).join(' ') || r.data.error : r.data.error); return }
     onDone(`Đã xuất bản "${n.title}" · ${VIS[vis]}${r.data.superseded ? ', bản trước chuyển sang "đã thay"' : ''}${r.data.readback_ok ? ' · đọc lại khớp mã băm.' : ' · CẢNH BÁO: đọc lại không khớp.'}`)
@@ -319,6 +351,9 @@ function PublishForm({ n, target, call, onClose, onDone }) {
   return <div className="narr-publish">
     <h3>Duyệt và xuất bản: {n.title}</h3>
     <p className="muted">Phiên bản {n.version} · mã băm <span className="mono">{n.body_sha256}</span></p>
+    {n.scheduled_at && <p className="notice narr-sched-note">⏰ Đang hẹn tự xuất bản vào <b>{whenVi(n.scheduled_at)}</b> ({VIS[n.visibility]}).
+      Bấm Xuất bản để đăng ngay, hoặc Đổi giờ hẹn. <button type="button" className="link-btn" disabled={schedBusy} onClick={unschedule}>Bỏ hẹn giờ</button></p>}
+    {!n.scheduled_at && n.schedule_error && <p className="error">Lần hẹn giờ trước không đăng được ({whenVi(n.schedule_failed_at)}): {n.schedule_error}</p>}
     <fieldset className="narr-vis-pick">
       <legend>Ai được đọc bài này?</legend>
       <label className={vis === 'public' ? 'on' : ''}><input type="radio" name="narr-pub-vis" value="public" checked={vis === 'public'} disabled={targetMembers} onChange={() => setVis('public')} />
@@ -341,10 +376,14 @@ function PublishForm({ n, target, call, onClose, onDone }) {
       <span className="muted narr-pub-done">Đã rà {done}/{NARRATIVE_CHECKLIST.length} mục</span>
       <span className="narr-pub-btns">
         <button type="button" className="narr-cancel" onClick={onClose}>Hủy</button>
+        <button type="button" className="button secondary narr-sched-btn" disabled={busy || schedBusy || !hashOk} onClick={() => setSchedOpen(true)} title="Duyệt bây giờ, tự xuất bản vào giờ bạn chọn">⏰ {n.scheduled_at ? 'Đổi giờ hẹn' : 'Hẹn giờ'}</button>
         <button type="button" className="button primary narr-go" disabled={busy || !hashOk} onClick={submit}>{busy ? 'Đang xuất bản…' : `Xuất bản · ${VIS[vis]}`}</button>
       </span>
     </div>
     {err && <div className="error">Chưa xuất bản: {err}</div>}
+    {schedOpen && <ScheduleDialog current={n.scheduled_at} busy={schedBusy} onClose={() => setSchedOpen(false)} onClear={unschedule} onSave={schedule}
+      saveLabel={`Duyệt và hẹn giờ · ${VIS[vis]}`}
+      note="Phần duyệt (mã băm, phạm vi, rà soát) được chốt ngay bây giờ. Tới giờ máy chủ kiểm tra lại mã băm và đích: nếu đích bị thu hồi hoặc đổi phạm vi thì bài không đăng và báo lỗi tại đây. Muốn sửa nội dung thì lưu phiên bản mới rồi duyệt và hẹn giờ lại." />}
   </div>
 }
 
