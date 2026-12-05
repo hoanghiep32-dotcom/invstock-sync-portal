@@ -1075,3 +1075,42 @@ span.narr-sched{cursor:help}
 .art-table .row-acts{grid-template-columns:repeat(2,minmax(64px,auto))}
 .art-table th,.art-table td{padding-left:8px;padding-right:8px}
 .ml-bar select{width:150px}
+
+/* Đợt 2 (2026-12-05): bảng Bài viết căn giữa cột, bảng màu chuyên mục, trình soạn */
+.art-table .art-date,.art-table .art-cats-col,.art-table .art-st,.art-table .art-acts-h,.art-table td.art-actions{text-align:center}
+.art-table .art-date{width:104px}
+.art-table .art-cats-col{width:170px}
+.art-table .art-st{width:150px}
+.art-table .art-acts-h,.art-table td.art-actions{width:176px;padding-left:16px;padding-right:12px}
+.art-table td.art-cats-col .pill{margin:2px}
+.art-table td.art-st .pill{margin:0 0 4px}
+.art-table td.art-st small{text-align:center}
+.art-table .art-sel{text-align:center}
+.art-color{min-width:0}
+.art-swatches{flex-wrap:nowrap}
+.art-sw-auto{flex:none;height:24px;padding:0 10px;border-radius:999px;border:1px dashed var(--c-line-2,#c5d0dc);background:var(--c-panel,#fff);font:inherit;font-size:12px;font-weight:600;color:var(--c-text-2,#33465a);cursor:pointer;white-space:nowrap}
+.art-sw-auto:hover{border-color:var(--c-accent,#26786C);color:var(--c-accent,#26786C)}
+/* Thanh trên cùng trình soạn: 3 ô cùng độ cao trên một hàng */
+.ed-top{flex-wrap:nowrap;gap:10px}
+.ed-top>.button,.ed-top .ed-open select{margin:0;height:38px;box-sizing:border-box;font-size:14px;display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
+.ed-top>.button{padding:0 14px;border-radius:8px}
+.ed-top .ed-open{margin-right:0;flex:1;min-width:0}
+.ed-top .ed-open select{flex:1;min-width:0;max-width:none;padding:0 10px;border:1px solid var(--c-line-2,#c5d0dc);border-radius:8px;background:var(--c-panel,#fff)}
+.ed-top .ed-open span{white-space:nowrap}
+@media(max-width:700px){.ed-top{flex-wrap:wrap}}
+/* Nút lưu và mở bài nhỏ, cùng chiều cao với các nút khác trên thanh */
+.ed-actions{align-items:center}
+.ed-actions .button,.ed-actions .ed-focus-btn{margin:0;height:34px;padding:0 14px;font-size:13px;border-radius:8px;display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap;box-sizing:border-box}
+.ed-actions .ed-open-site{background:var(--brand-navy,#091722);color:#fff}
+.ed-actions .ed-open-site:hover{filter:brightness(1.15)}
+.ed-bar .ed-focus-btn{height:34px;box-sizing:border-box}
+/* Ảnh đại diện: nút và ô mô tả nằm gọn trong chiều cao ảnh */
+.ed-cover{align-items:stretch}
+.ed-cover>.ed-cover-side{display:flex;flex-direction:column;justify-content:space-between;gap:8px;flex-wrap:nowrap;align-items:stretch}
+.ed-cover-btns{display:flex;gap:8px;align-items:center}
+.ed-cover-btns .button,.ed-cover-btns .btn-cancel{margin:0;height:34px;padding:0 14px;font-size:13px;border-radius:8px;display:inline-flex;align-items:center;box-sizing:border-box}
+.ed-cover-side>input{margin:0;height:38px;box-sizing:border-box;flex-basis:auto}
+.ed-cover>div.ed-cover-side>input{flex:none;height:38px;margin:0}
+.ed-top .ed-open{margin:0}
+.art-swatches .art-sw{margin:0}
+.ed-bar .ed-modes{height:34px;box-sizing:border-box}.ed-bar .ed-modes button{height:100%}
