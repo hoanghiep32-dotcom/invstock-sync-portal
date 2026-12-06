@@ -125,6 +125,11 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
   const [msg, setMsg] = useState('')
   const [inputs, setInputs] = useState({})
   const [verify, setVerify] = useState({})
+  // Bộ lọc phạm vi chuyên đề (all | members | public | hide) và trạng thái thu gọn Tác vụ: nhớ giữa các lần mở
+  const [scope, setScopeState] = useState(() => { try { return localStorage.getItem('invstock_notes_scope') || 'all' } catch { return 'all' } })
+  const setScope = v => { setScopeState(v); try { localStorage.setItem('invstock_notes_scope', v) } catch { /* bỏ qua */ } }
+  const [opsOpen, setOpsOpenState] = useState(() => { try { return localStorage.getItem('invstock_ops_open') !== '0' } catch { return true } })
+  const setOpsOpen = v => { setOpsOpenState(v); try { localStorage.setItem('invstock_ops_open', v ? '1' : '0') } catch { /* bỏ qua */ } }
   const load = useCallback(async () => {
     setError('')
     const [a, b] = await Promise.all([callFn('lib-research-ops', { action: 'list' }, session), callFn('lib-publish', { action: 'list' }, session)])
@@ -150,6 +155,10 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
   const matchedNotes = (state?.notes || []).filter(n => matches(filter, tickerOf(n.base_record_id), n.title))
   const shownNotes = hideWithdrawn ? matchedNotes.filter(n => pubOf(n.note_version_id)?.role !== 'withdrawn') : matchedNotes
   const hiddenNotes = matchedNotes.length - shownNotes.length
+  // Phạm vi: bản đang xuất bản theo phạm vi thực tế, bản chưa xuất bản theo phạm vi Note đề nghị
+  const scopeOf = n => { const p = pubOf(n.note_version_id); return (p?.role === 'published' ? p.visibility : n.requested_visibility) === 'public' ? 'public' : 'members' }
+  const scopeCounts = { all: shownNotes.length, members: shownNotes.filter(n => scopeOf(n) === 'members').length, public: shownNotes.filter(n => scopeOf(n) === 'public').length }
+  const listedNotes = scope === 'hide' ? [] : scope === 'all' ? shownNotes : shownNotes.filter(n => scopeOf(n) === scope)
   const shownOps = (state?.operations || []).filter(o => matches(filter, tickerOf(o.base_record_id), o.operation_type))
 
   return <section className="panel" id="khoi-chuyen-de">
@@ -157,9 +166,13 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
     {error && <div className="error">{error}</div>}
     {msg && <div className="message">{msg}</div>}
 
-    <div className="ops-sec-head"><h3>Chuyên đề</h3><span className="muted">{shownNotes.length} chuyên đề{hiddenNotes ? ` · ẩn ${hiddenNotes} đã thu hồi` : ''}</span></div>
+    <div className="ops-sec-head ops-first"><h3>Chuyên đề</h3><span className="muted">{shownNotes.length} chuyên đề{hiddenNotes ? ` · ẩn ${hiddenNotes} đã thu hồi` : ''}</span>
+      <span className="seg ops-seg" role="group" aria-label="Hiện chuyên đề theo phạm vi">{[['all', 'Tất cả'], ['members', 'Thành viên'], ['public', 'Công khai'], ['hide', 'Ẩn']].map(([k, l]) =>
+        <button key={k} type="button" className={scope === k ? 'on' : ''} aria-pressed={scope === k} onClick={() => setScope(k)}>{l}{k !== 'hide' ? ` · ${scopeCounts[k]}` : ''}</button>)}</span></div>
+    {scope === 'hide' ? <button type="button" className="ops-folded" onClick={() => setScope('all')}>Đang ẩn {shownNotes.length} chuyên đề · bấm để hiện lại</button> : <>
     <details className="import-fold"><summary>+ Nhập chuyên đề mới (JSON)</summary><ImportBox kind="note" session={session} callFn={callFn} onDone={load} /></details>
-    {shownNotes.map(n => {
+    {state && shownNotes.length > 0 && !listedNotes.length && <p className="muted">Không có chuyên đề {scope === 'public' ? 'công khai' : 'chỉ thành viên'} nào.</p>}
+    {listedNotes.map(n => {
       const pub = pubOf(n.note_version_id)
       const primary = (n.links || []).find(l => l.role === 'PRIMARY')?.module_key
       const base = records.find(r => r.record_id === n.base_record_id)
@@ -212,8 +225,11 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
       </div>
     })}
     {state && !state.notes?.length && <p className="muted">Chưa có chuyên đề nào.</p>}
+    </>}
 
-    <div className="ops-sec-head"><h3>Tác vụ nghiên cứu</h3><span className="muted">{shownOps.length} tác vụ</span></div>
+    <div className="ops-sec-head"><h3>Tác vụ nghiên cứu</h3><span className="muted">{shownOps.length} tác vụ{!opsOpen && shownOps.some(o => o.outcome === 'CANDIDATE_SNAPSHOT' && !state?.integrations?.find(g => g.operation_id === o.operation_id)) ? ' · có tác vụ chờ tích hợp' : ''}</span>
+      <button type="button" className="ops-fold-btn" aria-expanded={opsOpen} onClick={() => setOpsOpen(!opsOpen)}>{opsOpen ? 'Thu gọn' : 'Mở rộng'}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button></div>
+    {!opsOpen ? <button type="button" className="ops-folded" onClick={() => setOpsOpen(true)}>Đang thu gọn {shownOps.length} tác vụ · bấm để mở</button> : <>
     <details className="import-fold"><summary>+ Nhập tác vụ mới (JSON)</summary><ImportBox kind="operation" session={session} callFn={callFn} onDone={load} /></details>
     <div className="ops-grid">{shownOps.map(o => {
       const integ = state?.integrations?.find(g => g.operation_id === o.operation_id)
@@ -231,6 +247,7 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
         {waiting && <IntegrationBox op={o} session={session} callFn={callFn} onDone={m => { setError(''); setMsg(m); load() }} />}
       </div>
     })}</div>
+    </>}
 
     <div className="ops-sec-head"><h3>Manifest theo bản</h3><span className="muted">27 khối mỗi bản, dựng từ bytes gốc</span><button type="button" className="reload-btn ops-reload" onClick={load}>Tải lại</button></div>
     <div className="man-grid">{shownRecords.map(r => {
