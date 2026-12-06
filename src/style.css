@@ -1128,7 +1128,9 @@ span.narr-sched{cursor:help}
 
 /* Thư viện ảnh: hai nút ở khung chi tiết cùng hàng, cùng cao, chia đều bề ngang */
 .ml-detail-act{flex-wrap:nowrap;align-items:stretch}
-.ml-detail-act .button{flex:1 1 0;margin:0;padding:10px 12px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.2}
+.ml-detail-act .button,.ml-detail-act .button.primary,.ml-detail-act .button.subtle{flex:1 1 0;min-width:0;margin:0;padding:0 10px;height:42px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ml-detail-act{margin:4px 0 6px}
+@media (max-width:420px){.ml-detail-act .button,.ml-detail-act .button.primary,.ml-detail-act .button.subtle{font-size:14px;padding:0 6px}}
 .ml-detail-act .button.subtle{border:1px solid var(--c-line,#d9e2ec);background:#fff}
 .ml-detail-act .button.primary{border:1px solid var(--c-accent)}
 
