@@ -25,7 +25,7 @@ async function loadShell(origin) {
   return html
 }
 
-const TABS = { 'phien-ban': 'Phiên bản', 'chuyen-de': 'Chuyên đề', dashboard: 'Dashboard' }
+const TABS = { 'phien-ban': 'Phiên bản', 'chuyen-de': 'Chuyên đề', 'so-lieu': 'Số liệu' }
 // Cùng thứ tự và tên với MODULES trong src/library.jsx.
 const MOD_VI = { executive_summary: 'Tóm tắt điều hành', company_intelligence: 'Hiểu doanh nghiệp', industry_macro: 'Ngành và vĩ mô',
   competitive_advantage: 'Lợi thế cạnh tranh', financial_performance: 'Kết quả tài chính', financial_forensics: 'Soi chất lượng BCTC',

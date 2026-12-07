@@ -12,7 +12,7 @@ import ArticlesRoute, { useStockArticles, StockArticles, ArticlesShowcase, HomeS
 import EnglishRoutes from './english.jsx'
 import { EN, isEnPath, enPathFor, viPathFor } from './i18n.js'
 import EnglishLink from './enLink.jsx'
-import DashboardTab from './dashboard.jsx'
+import FactbookTab from './factbook.jsx'
 import './landing.css'
 
 // Thư viện công khai v2 – giao diện đọc.
@@ -2272,7 +2272,7 @@ const PROFILE_TABS = [
   { id: 'du-lieu', title: 'Dữ liệu & định giá', narrOnly: true },
   { id: 'phien-ban', title: 'Phiên bản' },
   // Dashboard theo dõi: chỉ thành viên (hiện là admin) thấy tab; khách mở đường dẫn thì thấy thông báo.
-  { id: 'dashboard', title: '🔒 Dashboard', membersOnly: true }
+  { id: 'so-lieu', title: '🔒 Số liệu', membersOnly: true }
 ]
 // Hai tab cũ Cập nhật và Lịch sử đã gộp vào Phiên bản; địa chỉ cũ vẫn mở đúng tab mới.
 const LEGACY_TABS = { 'cap-nhat': 'phien-ban', 'lich-su': 'phien-ban' }
@@ -2459,7 +2459,7 @@ function ResearchPage({ ticker, exchange, tab }) {
           </>}
           {tab === 'chuyen-de' && <TopicsTab item={item} notes={notes} current={data} narrs={narrs} arts={arts} />}
           {tab === 'phien-ban' && <VersionsTab item={item} history={history} currentId={data.record_id} />}
-          {tab === 'dashboard' && <DashboardTab item={item} data={data} history={history} criteria={crit.data?.criteria} />}
+          {tab === 'so-lieu' && <FactbookTab item={item} />}
         </>}
       </main>
       {(overview || reading) && <BackToTop />}
@@ -3801,5 +3801,5 @@ export function NarrativePreview({ md, meta }) {
   </div></GlossaryProvider>
 }
 
-// Dùng chung cho Dashboard theo mã (src/dashboard.jsx).
-export { isNum, dateText, num, price, pct, useApi, fetchCached, usePriceHistory, useMarketPrice, checkAdmin, formatMetric, unitLabel, CLASSIFICATION, GROUP, profileHref, recordHref }
+// Dùng chung cho tab Số liệu (src/factbook.jsx).
+export { checkAdmin, recordHref }

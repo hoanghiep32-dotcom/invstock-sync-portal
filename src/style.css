@@ -1254,3 +1254,33 @@ textarea.cal-note{min-height:90px;font-family:var(--font-ui);font-size:var(--fs-
   .cal-feed-grid{grid-template-columns:1fr}
   .cal-pub{margin-left:0!important}
 }
+
+/* Admin › Số liệu (Factbook) */
+.fba-tabs{display:flex;flex-wrap:wrap;gap:4px}
+.fba-tabs button{border:1px solid var(--c-line);background:var(--c-panel);border-radius:8px;padding:4px 10px;font-size:var(--fs-xs);font-weight:600;cursor:pointer;margin:0}
+.fba-tabs button.on{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-panel)}
+.fba-checks{margin:18px 0 0;padding:10px 14px;border:1px solid var(--c-line);border-radius:10px;background:var(--c-panel);font-size:var(--fs-sm)}
+.fba-checks summary{cursor:pointer;font-weight:700}
+.fba-checks ul{margin:8px 0 0;padding-left:4px;list-style:none;display:flex;flex-direction:column;gap:4px}
+.fba-checks li.bad{color:#8f1b28;font-weight:600}
+.fba-table{width:100%;border-collapse:collapse;font-size:var(--fs-sm);margin-top:14px}
+.fba-table th,.fba-table td{padding:8px;border-bottom:1px solid var(--c-line);vertical-align:top;text-align:left}
+.fba-table thead th{font-size:var(--fs-xs);color:var(--c-muted)}
+.fba-table tbody th{font-weight:700;min-width:180px}
+.fba-table small{display:block;font-weight:400;font-size:var(--fs-xs);color:var(--c-muted);margin-top:2px}
+.fba-table .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fba-table tr.grp th{background:var(--c-bg);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em}
+.fba-table tr.st-rejected th,.fba-table tr.st-rejected td{opacity:.6}
+.fba-table .actions{white-space:nowrap}
+.fba-table .actions .primary{margin:0 8px 0 0}
+.fba-st{display:inline-block;white-space:nowrap;font-size:var(--fs-xs);font-weight:700;padding:1px 8px;border-radius:999px;background:#eef0f3;color:#4b5563}
+.fba-st.verified{background:#e3f1f0;color:#0f766e}
+.fba-st.rejected{text-decoration:line-through}
+.fba-form-row td{background:var(--c-bg)}
+.fba-form{display:flex;flex-direction:column;gap:8px;max-width:720px}
+.fba-form label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:var(--fs-sm)}
+.fba-form input{margin:0}
+.fba-form .row{display:flex;gap:12px;align-items:center}
+.fba-form .row .primary{margin:0}
+.fba-src{display:inline-block;margin-right:8px;font-weight:700}
+.fba-table td small{max-width:260px}
