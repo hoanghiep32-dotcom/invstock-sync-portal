@@ -94,7 +94,8 @@ function Monitor({ item, d, mode, setMode, view, setView, cell, setCell }) {
   const obs = useMemo(() => d.obs.filter(o => preview || o.status === 'verified'), [d.obs, preview])
   const candidates = d.obs.filter(o => o.status === 'candidate').length
   const latestPoint = obs.filter(o => o.period_type === 'POINT').map(o => o.period_end).sort().pop()
-  const sourcesDate = Object.values(d.sources || {}).flat().map(s => s.published_on).filter(Boolean).sort().pop()
+  const usedIds = new Set(obs.flatMap(o => o.source_ids))
+  const sourcesDate = Object.values(d.sources || {}).flat().filter(s => usedIds.has(s.id)).map(s => s.published_on).filter(Boolean).sort().pop()
   return <div className="fb">
     <header className="fb-top">
       <div><h2>{item.ticker} · Fundamental Monitor</h2>

@@ -1273,7 +1273,7 @@ textarea.cal-note{min-height:90px;font-family:var(--font-ui);font-size:var(--fs-
 .fba-table tr.st-rejected th,.fba-table tr.st-rejected td{opacity:.6}
 .fba-table .actions{white-space:nowrap}
 .fba-table .actions .primary{margin:0 8px 0 0}
-.fba-st{display:inline-block;font-size:var(--fs-xs);font-weight:700;padding:1px 8px;border-radius:999px;background:#eef0f3;color:#4b5563}
+.fba-st{display:inline-block;white-space:nowrap;font-size:var(--fs-xs);font-weight:700;padding:1px 8px;border-radius:999px;background:#eef0f3;color:#4b5563}
 .fba-st.verified{background:#e3f1f0;color:#0f766e}
 .fba-st.rejected{text-decoration:line-through}
 .fba-form-row td{background:var(--c-bg)}
@@ -1282,3 +1282,5 @@ textarea.cal-note{min-height:90px;font-family:var(--font-ui);font-size:var(--fs-
 .fba-form input{margin:0}
 .fba-form .row{display:flex;gap:12px;align-items:center}
 .fba-form .row .primary{margin:0}
+.fba-src{display:inline-block;margin-right:8px;font-weight:700}
+.fba-table td small{max-width:260px}

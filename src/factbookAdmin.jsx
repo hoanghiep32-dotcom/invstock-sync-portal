@@ -8,6 +8,7 @@ import { toast, toastError } from './adminToast.jsx'
 const STATUS = { candidate: 'Chờ duyệt', verified: 'Đã xác minh', rejected: 'Đã loại' }
 const GROUPS = { scale: 'Quy mô và nguồn vốn', results: 'Kết quả kinh doanh', credit: 'Chất lượng tín dụng', efficiency: 'An toàn vốn và hiệu quả' }
 const SCOPE = { consolidated: 'Hợp nhất', separate: 'Riêng lẻ', research_loan_book: 'Dư nợ nghiên cứu', regulatory_consolidated_tbc: 'Theo quy định (cần kiểm tra)', proxy: 'Proxy', unknown: 'Chưa xác định' }
+const GORDER = { scale: 0, results: 1, credit: 2, efficiency: 3 }
 const raw = v => v === null || v === undefined ? '—' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 10 })
 
 // Kiểm tra số học giữa các quan sát cùng kỳ (giúp phát hiện số chép sai trước khi xác minh).
@@ -59,7 +60,7 @@ export default function FactbookAdminPanel({ session, callFn }) {
   const counts = { candidate: 0, verified: 0, rejected: 0 }
   obs.forEach(o => { counts[o.status]++ })
   const list = obs.filter(o => st === 'all' || o.status === st)
-    .sort((a, b) => (defs[a.metric_id]?.grp || '').localeCompare(defs[b.metric_id]?.grp || '') || (defs[a.metric_id]?.sort ?? 0) - (defs[b.metric_id]?.sort ?? 0) || a.period_end.localeCompare(b.period_end))
+    .sort((a, b) => (GORDER[defs[a.metric_id]?.grp] ?? 9) - (GORDER[defs[b.metric_id]?.grp] ?? 9) || (defs[a.metric_id]?.sort ?? 0) - (defs[b.metric_id]?.sort ?? 0) || a.period_end.localeCompare(b.period_end))
   const chk = useMemo(() => checks(obs), [obs])
 
   async function act(o, action, extra) {
@@ -104,7 +105,7 @@ export default function FactbookAdminPanel({ session, callFn }) {
               <td>{periodLabel(o.period_type, o.period_end)}<small>“{o.period_raw}”</small></td>
               <td className="num"><b>{raw(o.value)}</b> <small>{o.unit}</small>{o.value === null && <small>{o.missing_reason}</small>}</td>
               <td>{SCOPE[o.scope] || o.scope}</td>
-              <td>{o.source_ids.map(id => { const s = srcs.find(x => x.id === id); return <div key={id}><b>{id}</b> {s?.locator ? <a href={s.locator} target="_blank" rel="noopener noreferrer" title={s.title}>{(s.title || 'Mở').slice(0, 60)}{(s.title || '').length > 60 ? '…' : ''}</a> : <span className="muted">{s?.title || 'không thấy trong bản'}</span>}</div> })}
+              <td>{o.source_ids.map(id => { const s = srcs.find(x => x.id === id); return <span key={id} className="fba-src">{s?.locator ? <a href={s.locator} target="_blank" rel="noopener noreferrer" title={s.title || ''}>{id} ↗</a> : <b title={s?.title || 'không thấy trong bản'}>{id}</b>}</span> })}
                 {o.method && <small>{o.method}</small>}</td>
               <td><span className={`fba-st ${o.status}`}>{STATUS[o.status]}</span>{o.source_locator && <small>{o.source_locator}</small>}{o.review_note && <small>{o.review_note}</small>}</td>
               <td className="actions">{o.status === 'candidate' ? <>
