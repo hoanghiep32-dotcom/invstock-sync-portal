@@ -40,7 +40,7 @@ async function viewerScope(db: any, uid: string | null) {
   return (!m.error && m.data) || (!a.error && a.data) ? ["public", "members"] : ["public"];
 }
 
-// Giống lib-narratives: bài đọc chỉ hiện khi đích còn xuất bản và phạm vi người đọc bao trùm cả bài đọc lẫn đích.
+// Giống lib-narratives: bài đọc chỉ hiện khi đích còn xuất bản và người đọc được xem bài đọc (đích snapshot thì cả snapshot).
 async function visibleNarratives(db: any, rows: any[], vis: string[]) {
   const recIds = rows.filter((r) => r.record_id).map((r) => r.record_id);
   const noteIds = rows.filter((r) => r.note_version_id).map((r) => r.note_version_id);
@@ -53,7 +53,9 @@ async function visibleNarratives(db: any, rows: any[], vis: string[]) {
   return rows.filter((r) => {
     if (r.status !== "published" || !vis.includes(r.visibility)) return false;
     const pub: any = r.record_id ? rmap.get(r.record_id) : nmap.get(r.note_version_id);
-    if (!pub || !vis.includes(pub.visibility)) return false;
+    if (!pub) return false;
+    // Snapshot: người đọc phải được xem snapshot. Chuyên đề: chỉ cần còn xuất bản (bài đọc công khai được dù dữ liệu chuyên đề chỉ thành viên).
+    if (r.record_id && !vis.includes(pub.visibility)) return false;
     return r.record_id ? pub.role === "current" || pub.role === "historical" : pub.role === "published";
   }).map((r) => ({ ...r, target_role: ((r.record_id ? rmap.get(r.record_id) : nmap.get(r.note_version_id)) as any)?.role ?? null }));
 }

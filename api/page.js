@@ -90,7 +90,7 @@ async function build(path, search, origin) {
       const n = await api({ action: 'note', id: parts[3].toLowerCase() })
       // Không thấy có thể là bài chỉ dành cho thành viên: trả 200 để ứng dụng vẫn mở và người đọc đăng nhập được.
       if (!n) return { ...base, title: `Chuyên đề ${t} · ${SITE}`, robots: 'noindex, follow' }
-      const q = n.payload?.research_question || ''
+      const q = n.payload?.research_question || n.research_question || ''
       return { ...base, type: 'article', title: `${clip(n.title, 90)} · ${SITE}`, desc: clip(q || firstText(n.payload?.body)),
         body: `<article><p><a href="${item.href}">${esc(t)}</a> · Chuyên đề</p><h1>${esc(n.title)}</h1>${q ? `<p>${esc(q)}</p>` : ''}<p>${esc(clip(n.payload?.body?.text, 600))}</p></article>`,
         ld: { '@type': 'Article', headline: clip(n.title, 110), datePublished: n.published_at, about: t } }

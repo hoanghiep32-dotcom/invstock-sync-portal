@@ -111,7 +111,8 @@ export default function NarrativesAdminPanel({ session, lists }) {
   const onTarget = id => { setTargetId(id); if (file) runInspect(file.text, id) }
   const blocked = !inspect || inspect.checks.some(c => c.level === 'error') || !target || !visibility
   const nextVersion = Math.max(0, ...list.narratives.filter(n => n.target_id === targetId).map(n => n.version)) + 1
-  const visTooWide = target && visibility === 'public' && target.visibility === 'members'
+  // Chỉ snapshot chặn bài đọc rộng hơn đích; chuyên đề thì bài đọc công khai được dù dữ liệu chuyên đề chỉ thành viên.
+  const visTooWide = target && target.type === 'record' && visibility === 'public' && target.visibility === 'members'
   const upload = async () => {
     setBusy('upload'); setMsg(null)
     clearTimeout(editTimer.current)
@@ -160,15 +161,14 @@ export default function NarrativesAdminPanel({ session, lists }) {
     load()
   }
   // Đổi phạm vi bài đang xuất bản: Công khai ↔ Chỉ thành viên. Nội dung và mã băm giữ nguyên; lý do được ghi nhật ký.
-  // Đích là chuyên đề: chuyên đề đổi phạm vi theo bài đọc (cùng một lần ghi). Đích là snapshot: giữ quy tắc cũ.
+  // Chỉ đổi phạm vi bài đọc. Phạm vi dữ liệu và bằng chứng của chuyên đề không đổi theo (từ 2026-12-07).
   const changeVisibility = async (n, vis) => {
     const t = targetOf(n)
-    const noteFollows = n.target_type === 'note_version' && t && t.visibility !== vis
-    const reason = window.prompt(`Chuyển "${n.title}" sang ${VIS[vis]}.` +
-      (noteFollows ? `\nChuyên đề "${t.label}" cũng chuyển từ ${VIS[t.visibility]} sang ${VIS[vis]}.` : '') +
+    const reason = window.prompt(`Chuyển bài đọc "${n.title}" sang ${VIS[vis]}.` +
+      (n.target_type === 'note_version' && t ? `\nDữ liệu và bằng chứng của chuyên đề giữ phạm vi ${VIS[t.visibility]}.` : '') +
       `\nLý do (ít nhất 5 ký tự, lưu vào nhật ký):`)
     if (!reason) return
-    const r = await call({ action: 'set_visibility', narrative_id: n.narrative_id, expected_sha256: n.body_sha256, visibility: vis, reason, cascade_note: noteFollows || undefined })
+    const r = await call({ action: 'set_visibility', narrative_id: n.narrative_id, expected_sha256: n.body_sha256, visibility: vis, reason })
     const e = String(r.data.error || '')
     if (r.ok) {
       setMsg(null)
@@ -176,7 +176,7 @@ export default function NarrativesAdminPanel({ session, lists }) {
       const noteChanged = r.data.note?.status === 'changed'
       if (r.data.status === 'unchanged' && !noteChanged) toast(`Bài đọc đã ở phạm vi ${VIS[vis]} từ trước.`)
       else toast(`Đã chuyển ${n.ticker} v${n.version}${noteChanged ? ' và chuyên đề' : ''} sang ${VIS[vis]} · đọc lại khớp mã băm.`, { undo: async () => {
-        const u = await call({ action: 'set_visibility', narrative_id: n.narrative_id, expected_sha256: n.body_sha256, visibility: back, reason: `Hoàn tác: ${reason}`.slice(0, 500), cascade_note: noteChanged || undefined })
+        const u = await call({ action: 'set_visibility', narrative_id: n.narrative_id, expected_sha256: n.body_sha256, visibility: back, reason: `Hoàn tác: ${reason}`.slice(0, 500) })
         load()
         if (!u.ok) throw new Error(u.data.error || 'lỗi')
       } })
@@ -244,13 +244,14 @@ export default function NarrativesAdminPanel({ session, lists }) {
         <label htmlFor="narr-vis" title="Chọn lại được ở bước Duyệt và xuất bản">Phạm vi dự kiến</label>
         <select id="narr-vis" value={visibility} onChange={e => setVisibility(e.target.value)}>
           <option value="">Chọn…</option>
-          <option value="public" disabled={target?.visibility === 'members'}>Công khai</option>
+          <option value="public" disabled={target?.type === 'record' && target?.visibility === 'members'}>Công khai</option>
           <option value="members">Chỉ thành viên</option>
         </select>
       </div>
       <p className="muted">Phạm vi được chốt khi bấm Xuất bản. Bài đã xuất bản vẫn đổi được phạm vi (ghi lý do).</p>
-      {target?.visibility === 'members' && <p className="muted">Đích chỉ dành cho thành viên nên bài đọc chỉ được ở phạm vi Thành viên. Muốn công khai bài đọc, cần công khai đích trước.</p>}
-      {visTooWide && <div className="error">Phạm vi bài đọc rộng hơn đích.</div>}
+      {target?.type === 'record' && target?.visibility === 'members' && <p className="muted">Snapshot đích chỉ dành cho thành viên nên bài đọc chỉ được ở phạm vi Thành viên. Muốn công khai bài đọc, cần công khai snapshot trước.</p>}
+      {target?.type === 'note_version' && target?.visibility === 'members' && <p className="muted">Dữ liệu và bằng chứng của chuyên đề chỉ dành cho thành viên. Bài đọc vẫn để Công khai được: khách đọc được bài, còn phần dữ liệu bị khóa.</p>}
+      {visTooWide && <div className="error">Phạm vi bài đọc rộng hơn snapshot.</div>}
       <h3>3. Sửa và xem trước</h3>
       <p className="muted">Sửa thẳng nội dung Markdown; bên phải là bài như người đọc sẽ thấy. Phần đối chiếu bên dưới tự kiểm tra lại sau khi bạn ngừng gõ.</p>
       <NarrativeEditor text={file.text} original={file.original} onChange={onEdit}
@@ -328,19 +329,15 @@ const visErr = e => e === 'reason_required' ? 'cần lý do ít nhất 5 ký t�
   : e.startsWith('target_not_public') ? 'snapshot đích chưa công khai, cần công khai snapshot trước'
   : e.startsWith('target_not_published') ? 'chuyên đề đích chưa xuất bản hoặc đã thu hồi'
   : e.startsWith('other_public_narrative') ? 'còn bài đọc công khai khác gắn với chuyên đề này'
-  : /_cascade|function .* does not exist/i.test(e) ? 'chưa chạy migration 20261205_narr_05' : e
+  : e
 
 // Duyệt: rà soát theo checklist tài liệu 14 §7 (không chấm điểm), rồi gõ 8 ký tự cuối mã băm của file để xác nhận đúng bytes.
 function PublishForm({ n, target, call, onClose, onDone }) {
   const targetMembers = target?.visibility !== 'public'
-  // Đích là chuyên đề: mặc định chuyên đề đổi phạm vi theo bài đọc. Đích là snapshot: bài đọc không rộng hơn snapshot.
+  // Đích là chuyên đề: phạm vi bài đọc độc lập với phạm vi dữ liệu chuyên đề. Đích là snapshot: bài đọc không rộng hơn snapshot.
   const isNote = n.target_type === 'note_version' && !!target
-  const [follow, setFollow] = useState(n.scheduled_at ? !!n.schedule_cascade : true)
   const [vis, setVis] = useState(targetMembers && !isNote ? 'members' : n.visibility)
-  const noteChanges = isNote && target.visibility !== vis
-  const cascade = noteChanges && follow
-  const tooWide = vis === 'public' && targetMembers && !cascade
-  const visLabel = `${VIS[vis]}${cascade ? ' (kèm chuyên đề)' : ''}`
+  const visLabel = VIS[vis]
   const [checks, setChecks] = useState({})
   const [note, setNote] = useState('')
   const hash8 = n.body_sha256.slice(-8)
@@ -356,7 +353,7 @@ function PublishForm({ n, target, call, onClose, onDone }) {
   // Hẹn giờ = duyệt ngay bây giờ (cùng mã băm, phạm vi, rà soát), tới giờ máy chủ kiểm tra lại rồi mới đăng.
   const schedule = async iso => {
     setSchedBusy(true); setErr(null)
-    const r = await call({ action: 'schedule', narrative_id: n.narrative_id, at: iso, approval_text: approval, visibility: vis, checklist: checks, review_note: note, cascade_note: cascade || undefined })
+    const r = await call({ action: 'schedule', narrative_id: n.narrative_id, at: iso, approval_text: approval, visibility: vis, checklist: checks, review_note: note })
     setSchedBusy(false)
     if (!r.ok) { setSchedOpen(false); setErr(r.data.checks ? r.data.checks.filter(c => c.level === 'error').map(c => c.message).join(' ') || r.data.error : SCHED_ERR[r.data.error] || r.data.error); return }
     onDone(`Đã hẹn giờ "${n.title}" · ${visLabel}: tự xuất bản vào ${whenVi(r.data.scheduled_at)}. Tới giờ máy chủ kiểm tra lại mã băm và đích trước khi đăng.`)
@@ -370,7 +367,7 @@ function PublishForm({ n, target, call, onClose, onDone }) {
   }
   const submit = async () => {
     setBusy(true); setErr(null)
-    const r = await call({ action: 'publish', narrative_id: n.narrative_id, approval_text: approval, visibility: vis, checklist: checks, review_note: note, cascade_note: cascade || undefined })
+    const r = await call({ action: 'publish', narrative_id: n.narrative_id, approval_text: approval, visibility: vis, checklist: checks, review_note: note })
     setBusy(false)
     if (!r.ok) { setErr(r.data.checks ? r.data.checks.filter(c => c.level === 'error').map(c => c.message).join(' ') || r.data.error : r.data.error); return }
     onDone(`Đã xuất bản "${n.title}" · ${VIS[vis]}${r.data.note?.status === 'changed' ? `, chuyên đề chuyển sang ${VIS[r.data.note.visibility]}` : ''}${r.data.superseded ? ', bản trước chuyển sang "đã thay"' : ''}${r.data.readback_ok ? ' · đọc lại khớp mã băm.' : ' · CẢNH BÁO: đọc lại không khớp.'}`)
@@ -378,7 +375,7 @@ function PublishForm({ n, target, call, onClose, onDone }) {
   return <div className="narr-publish">
     <h3>Duyệt và xuất bản: {n.title}</h3>
     <p className="muted">Phiên bản {n.version} · mã băm <span className="mono">{n.body_sha256}</span></p>
-    {n.scheduled_at && <p className="notice narr-sched-note">⏰ Đang hẹn tự xuất bản vào <b>{whenVi(n.scheduled_at)}</b> ({VIS[n.visibility]}{n.schedule_cascade ? ', chuyên đề đổi theo' : ''}).
+    {n.scheduled_at && <p className="notice narr-sched-note">⏰ Đang hẹn tự xuất bản vào <b>{whenVi(n.scheduled_at)}</b> ({VIS[n.visibility]}).
       Bấm Xuất bản để đăng ngay, hoặc Đổi giờ hẹn. <button type="button" className="link-btn" disabled={schedBusy} onClick={unschedule}>Bỏ hẹn giờ</button></p>}
     {!n.scheduled_at && n.schedule_error && <p className="error">Lần hẹn giờ trước không đăng được ({whenVi(n.schedule_failed_at)}): {n.schedule_error}</p>}
     <fieldset className="narr-vis-pick">
@@ -388,13 +385,8 @@ function PublishForm({ n, target, call, onClose, onDone }) {
       <label className={vis === 'members' ? 'on' : ''}><input type="radio" name="narr-pub-vis" value="members" checked={vis === 'members'} onChange={() => setVis('members')} />
         <b>Chỉ thành viên</b><span className="muted">Chỉ thành viên đã đăng nhập và admin đọc được. Khách chưa đăng nhập không thấy bài.</span></label>
       {!isNote && targetMembers && <p className="muted">{target ? 'Snapshot đích đang chỉ dành cho thành viên nên bài đọc chỉ được ở phạm vi Chỉ thành viên.' : 'Không thấy đích đang xuất bản.'}</p>}
-      {isNote && <div className={`narr-follow${cascade ? ' on' : ''}`}>
-        <p className="muted">Chuyên đề đích <b>{target.label}</b> đang ở phạm vi <b>{VIS[target.visibility]}</b>. Operation không có phạm vi riêng (người đọc không thấy) nên không cần đổi.</p>
-        {noteChanges && <label><input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)} />
-          <b>Chuyển chuyên đề sang {VIS[vis]} cùng lúc</b>
-          <span className="muted">{vis === 'public' ? ' Chuyên đề sẽ công khai cho mọi người (ghi nhật ký, kể cả khi Note tự ghi phạm vi thành viên).' : ' Chuyên đề sẽ chỉ còn thành viên đọc được; khách chưa đăng nhập không thấy chuyên đề nữa.'}</span></label>}
-        {tooWide && <p className="error">Bỏ chọn ô trên thì bài đọc không được Công khai, vì chuyên đề chỉ dành cho thành viên.</p>}
-      </div>}
+      {isNote && <p className="muted">Phạm vi này chỉ áp cho bài đọc. Dữ liệu và bằng chứng của chuyên đề <b>{target.label}</b> giữ phạm vi <b>{VIS[target.visibility]}</b>
+        {target.visibility === 'members' && vis === 'public' ? ': khách đọc được bài, phần dữ liệu bị khóa' : ''}. Operation không hiện cho người đọc.</p>}
     </fieldset>
     <p className="muted">Rà soát trước khi xuất bản (tài liệu 14 §7). Đây là ghi chú biên tập, không phải điểm hay Quality Gate.</p>
     <ul className="narr-checklist">{NARRATIVE_CHECKLIST.map(([k, q, d]) => <li key={k}><label>
@@ -410,8 +402,8 @@ function PublishForm({ n, target, call, onClose, onDone }) {
       <span className="muted narr-pub-done">Đã rà {done}/{NARRATIVE_CHECKLIST.length} mục</span>
       <span className="narr-pub-btns">
         <button type="button" className="narr-cancel" onClick={onClose}>Hủy</button>
-        <button type="button" className="button secondary narr-sched-btn" disabled={busy || schedBusy || !hashOk || tooWide} onClick={() => setSchedOpen(true)} title="Duyệt bây giờ, tự xuất bản vào giờ bạn chọn">⏰ {n.scheduled_at ? 'Đổi giờ hẹn' : 'Hẹn giờ'}</button>
-        <button type="button" className="button primary narr-go" disabled={busy || !hashOk || tooWide} onClick={submit}>{busy ? 'Đang xuất bản…' : `Xuất bản · ${visLabel}`}</button>
+        <button type="button" className="button secondary narr-sched-btn" disabled={busy || schedBusy || !hashOk} onClick={() => setSchedOpen(true)} title="Duyệt bây giờ, tự xuất bản vào giờ bạn chọn">⏰ {n.scheduled_at ? 'Đổi giờ hẹn' : 'Hẹn giờ'}</button>
+        <button type="button" className="button primary narr-go" disabled={busy || !hashOk} onClick={submit}>{busy ? 'Đang xuất bản…' : `Xuất bản · ${visLabel}`}</button>
       </span>
     </div>
     {err && <div className="error">Chưa xuất bản: {err}</div>}
