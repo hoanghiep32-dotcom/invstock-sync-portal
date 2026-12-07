@@ -4,7 +4,9 @@
 // Công khai (GET, không cần đăng nhập; thành viên/admin gửi token để xem thêm 'members'):
 //   ?action=list&ticker=HPG[&exchange=HOSE]   bài đọc đang xuất bản của mã (không trả nội dung)
 //   ?action=get&id=<narrative_id>             toàn văn một bài đọc đang xuất bản
-// Mỗi lần đọc đều kiểm tra lại: đích còn xuất bản và phạm vi của người đọc bao trùm cả bài đọc lẫn đích.
+// Mỗi lần đọc đều kiểm tra lại: đích còn xuất bản và người đọc được xem bài đọc. Đích là snapshot thì người đọc
+// còn phải được xem snapshot; đích là chuyên đề thì không (từ 2026-12-07 bài đọc công khai được dù dữ liệu và bằng chứng
+// của chuyên đề chỉ dành cho thành viên, migration 20261207_narr_06).
 //
 // Quản trị (cần admin trong invstock.research_reviewers):
 //   GET  ?action=admin_list                   mọi bài đọc (mọi trạng thái, không trả nội dung) + danh sách đích
@@ -12,13 +14,13 @@
 //   POST { action: "inspect", body_md, target? }            đọc đầu bài, dò đích, đối chiếu; không ghi gì
 //   POST { action: "upload", body_md, filename, target_type, target_id, target_sha256, visibility }  lưu bản nháp
 //   POST { action: "publish", narrative_id, approval_text, visibility?, checklist?, review_note? }  approval_text kết thúc bằng 8 ký tự cuối body_sha256;
-//        visibility ('public' | 'members') chốt phạm vi lúc xuất bản, không được rộng hơn đích
+//        visibility ('public' | 'members') chốt phạm vi lúc xuất bản; đích là snapshot thì không được rộng hơn snapshot,
+//        đích là chuyên đề thì độc lập với phạm vi chuyên đề
 //   POST { action: "schedule", narrative_id, at, approval_text, visibility?, checklist?, review_note? }  duyệt ngay (cùng kiểm tra như publish)
 //        rồi hẹn giờ; pg_cron (invstock.lib_narratives_publish_due, 5 phút/lần) kiểm tra lại mã băm, đích, phạm vi và xuất bản
 //   POST { action: "unschedule", narrative_id }             bỏ hẹn giờ (bài vẫn là nháp)
 //   POST { action: "set_visibility", narrative_id, expected_sha256, visibility, reason, cascade_note? }  đổi phạm vi bài đang xuất bản (hai chiều, ghi nhật ký)
-//   cascade_note: true (publish / schedule / set_visibility, đích là chuyên đề) = chuyên đề đích đổi phạm vi theo bài đọc trong cùng transaction
-//        (migration 20261205_narr_05). Operation không có phạm vi riêng. Đích là snapshot thì không áp dụng.
+//   cascade_note: bỏ từ 2026-12-07 (nhận nhưng bỏ qua). Phạm vi chuyên đề không còn đổi theo bài đọc.
 //   POST { action: "withdraw", narrative_id, reason }
 //   POST { action: "delete_draft", narrative_id }
 import { cors, json, serviceClient, callerId, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
@@ -76,8 +78,12 @@ function consistency(p: ReturnType<typeof parseNarrative>, t: any, chosen: { typ
   if (!t.published_visibility) c.push({ key: "target_pub", level: "warn",
     message: t.role === "withdrawn" ? "Đích đã thu hồi: bài đọc không thể xuất bản." : "Đích chưa xuất bản: chỉ lưu nháp được, chưa xuất bản được." });
   else c.push({ key: "target_pub", level: "ok", message: `Đích đang xuất bản, phạm vi ${t.published_visibility === "public" ? "công khai" : "thành viên"}${t.role ? ` (${t.role})` : ""}.` });
-  if (visibility && t.published_visibility && RANK[visibility] > RANK[t.published_visibility])
-    c.push({ key: "visibility", level: "error", message: "Phạm vi bài đọc rộng hơn đích. Đích chỉ dành cho thành viên nên bài đọc cũng phải là 'thành viên'." });
+  if (visibility && t.published_visibility && RANK[visibility] > RANK[t.published_visibility]) {
+    if (t.type === "record")
+      c.push({ key: "visibility", level: "error", message: "Phạm vi bài đọc rộng hơn snapshot. Snapshot chỉ dành cho thành viên nên bài đọc cũng phải là 'thành viên'." });
+    else
+      c.push({ key: "visibility", level: "ok", message: "Bài đọc công khai; dữ liệu và bằng chứng của chuyên đề vẫn chỉ dành cho thành viên." });
+  }
   if (p.cutoff && t.cutoff && p.cutoff !== t.cutoff)
     c.push({ key: "cutoff", level: "warn", message: `Cutoff trong bài ${p.cutoff} khác cutoff của đích ${t.cutoff}.` });
   else if (p.cutoff) c.push({ key: "cutoff", level: "ok", message: `Cutoff ${p.cutoff} khớp đích.` });
@@ -131,7 +137,9 @@ async function visible(db: any, rows: any[], vis: string[]) {
   return rows.filter((r) => {
     if (!vis.includes(r.visibility)) return false;
     const pub: any = r.record_id ? rmap.get(r.record_id) : nmap.get(r.note_version_id);
-    if (!pub || !vis.includes(pub.visibility)) return false;
+    if (!pub) return false;
+    // Snapshot: người đọc phải được xem snapshot. Chuyên đề: chỉ cần chuyên đề còn xuất bản.
+    if (r.record_id && !vis.includes(pub.visibility)) return false;
     return r.record_id ? pub.role === "current" || pub.role === "historical" : pub.role === "published";
   }).map((r) => {
     const pub: any = r.record_id ? rmap.get(r.record_id) : nmap.get(r.note_version_id);
@@ -234,7 +242,8 @@ Deno.serve(async (req) => {
         detected: p.target, base: p.base, headings: p.headings, words: p.words, reading_minutes: p.reading_minutes,
         target: t && { type: t.type, id: t.id, sha256: t.sha256, ticker: t.ticker, exchange: t.exchange, label: t.label, cutoff: t.cutoff,
           revision: t.revision, published_visibility: t.published_visibility, role: t.role },
-        visibility: visibility ?? (t?.published_visibility === "members" ? "members" : t?.published_visibility ? "public" : null) };
+        // Mặc định: bài đọc gắn chuyên đề là Công khai; gắn snapshot thì theo phạm vi snapshot.
+        visibility: visibility ?? (!t?.published_visibility ? null : t.type === "note_version" || t.published_visibility === "public" ? "public" : "members") };
       if (action === "inspect") return json({ success: true, ...info, checks });
       if (checks.some((c) => c.level === "error")) return json({ error: "consistency_failed", checks, ...info }, 422);
       if (!visibility) return json({ error: "visibility_required" }, 400);
@@ -276,13 +285,8 @@ Deno.serve(async (req) => {
         n.visibility = body.visibility;
       }
       const t = await loadTarget(db, n.target_type, n.target_id);
-      // Chuyên đề đổi phạm vi theo bài đọc: không chặn vì "bài đọc rộng hơn đích", ghi lại việc đổi theo.
-      const cascade = body.cascade_note === true && n.target_type === "note_version";
-      let checks = consistency(parseNarrative(n.body_md), t, { type: n.target_type, id: n.target_id, sha256: n.target_sha256 }, n.visibility, n.body_md.length);
-      if (cascade && t?.published_visibility && t.published_visibility !== n.visibility) {
-        checks = checks.filter((c) => c.key !== "visibility");
-        checks.push({ key: "visibility_cascade", level: "warn", message: `Chuyên đề đích sẽ chuyển từ ${t.published_visibility === "public" ? "Công khai" : "Chỉ thành viên"} sang ${n.visibility === "public" ? "Công khai" : "Chỉ thành viên"} cùng lúc xuất bản.` });
-      }
+      // Từ 2026-12-07 phạm vi chuyên đề không đổi theo bài đọc (cascade_note bị bỏ qua).
+      const checks = consistency(parseNarrative(n.body_md), t, { type: n.target_type, id: n.target_id, sha256: n.target_sha256 }, n.visibility, n.body_md.length);
       if (!t?.published_visibility) checks.push({ key: "target_pub", level: "error", message: "Đích chưa xuất bản hoặc đã thu hồi." });
       if (checks.some((c) => c.level === "error")) return json({ error: "consistency_failed", checks }, 422);
       const checklist = body.checklist && typeof body.checklist === "object" ? body.checklist : {};
@@ -296,13 +300,13 @@ Deno.serve(async (req) => {
         const { data: s, error: se } = await db.from("lib_narratives").update({
           scheduled_at: new Date(at).toISOString(), scheduled_by: uid, schedule_approval_text: approval, schedule_checklist: checklist,
           schedule_review_note: typeof body.review_note === "string" ? body.review_note.slice(0, 4000) : null,
-          schedule_error: null, schedule_failed_at: null, consistency: checks, schedule_cascade: cascade,
+          schedule_error: null, schedule_failed_at: null, consistency: checks, schedule_cascade: false,
         }).eq("narrative_id", id).eq("status", "draft").eq("body_sha256", n.body_sha256).select(META).maybeSingle();
         if (se) throw se;
         if (!s) return json({ error: "narrative_not_draft" }, 409);
         return json({ success: true, narrative: s, scheduled_at: s.scheduled_at, visibility: s.visibility });
       }
-      const res = await db.rpc(cascade ? "lib_narrative_publish_cascade" : "lib_narrative_publish", { p_narrative_id: id, p_expected_sha256: n.body_sha256, p_approval_text: approval, p_actor: uid,
+      const res = await db.rpc("lib_narrative_publish", { p_narrative_id: id, p_expected_sha256: n.body_sha256, p_approval_text: approval, p_actor: uid,
         p_checklist: checklist, p_review_note: typeof body.review_note === "string" ? body.review_note.slice(0, 4000) : null, p_consistency: checks });
       if (res.error) throw new HttpError(409, res.error.message);
       const { data: back } = await db.from("lib_narratives").select("status,body_md,published_at").eq("narrative_id", id).single();
@@ -342,7 +346,7 @@ Deno.serve(async (req) => {
       if (!SHA.test(sha)) return json({ error: "expected_sha256_required" }, 400);
       if (!["public", "members"].includes(vis)) return json({ error: "visibility_invalid" }, 400);
       if (reason.length < 5) return json({ error: "reason_required" }, 400);
-      const { data, error } = await db.rpc(body.cascade_note === true ? "lib_narrative_set_visibility_cascade" : "lib_narrative_set_visibility", { p_narrative_id: id, p_expected_sha256: sha, p_visibility: vis, p_actor: uid, p_reason: reason });
+      const { data, error } = await db.rpc("lib_narrative_set_visibility", { p_narrative_id: id, p_expected_sha256: sha, p_visibility: vis, p_actor: uid, p_reason: reason });
       if (error) return json({ error: error.message }, 409);
       const { data: back } = await db.from("lib_narratives").select("narrative_id,status,visibility,body_md").eq("narrative_id", id).maybeSingle();
       const readback = back ? await sha256Hex(new TextEncoder().encode(back.body_md)) : "";

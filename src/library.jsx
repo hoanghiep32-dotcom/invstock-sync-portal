@@ -2720,9 +2720,12 @@ function TopicsTab({ item, notes, current, narrs = [], arts }) {
 function NoteCard({ item, n, current, narr }) {
   const primary = (n.links || []).find(l => l.role === 'PRIMARY')
   const other = (n.links || []).filter(l => l.role !== 'PRIMARY')
+  // Dữ liệu chuyên đề chỉ thành viên; nếu bài đọc công khai thì cả bài vẫn đọc được, chỉ phần dữ liệu bị khóa.
   const members = n.visibility === 'members'
-  return <a className={`rl-note-card${members ? ' is-members' : ''}`} href={noteHref(item, n.note_version_id)}>
-    <div className="rl-note-kicker">{members && <span className="rl-members-tag">🔒 Chỉ thành viên</span>}{NOTE_TOPIC[n.topic] || n.topic} · Dữ liệu đến {dateText(n.cutoff)}{n.note_version > 1 ? ` · Phiên bản ${n.note_version}` : ''}</div>
+  const openRead = members && narr?.visibility === 'public'
+  const tag = !members ? null : openRead || n.restricted ? '🔒 Dữ liệu: chỉ thành viên' : '🔒 Chỉ thành viên'
+  return <a className={`rl-note-card${members && !openRead && !n.restricted ? ' is-members' : ''}`} href={noteHref(item, n.note_version_id)}>
+    <div className="rl-note-kicker">{tag && <span className="rl-members-tag">{tag}</span>}{NOTE_TOPIC[n.topic] || n.topic} · Dữ liệu đến {dateText(n.cutoff)}{n.note_version > 1 ? ` · Phiên bản ${n.note_version}` : ''}</div>
     <h3>{narr ? narr.title : n.title}</h3>
     {narr?.subtitle && <p className="rl-note-sub">{narr.subtitle}</p>}
     <div className="rl-note-meta">
@@ -2845,6 +2848,9 @@ function NotePage({ ticker, exchange, id }) {
   const [size, setSize] = useReaderSize()
   const articleMeta = narrOk ? { ...narr.data, subtitle: null } : { title: n?.title, target_type: 'note_version', cutoff: n?.cutoff, published_at: n?.published_at, visibility: n?.visibility }
   const ev = p.evidence || [], src = p.sources || []
+  // Bài đọc công khai nhưng dữ liệu và bằng chứng chỉ dành cho thành viên: máy chủ chỉ trả thông tin chung (restricted).
+  const locked = Boolean(n?.restricted)
+  const base = p.base || n?.base || null
   return <SourcesContext.Provider value={sourceMap}>
     <div className="rl rl-reader" style={{ '--reader-scale': size }}>
       <TopBar>{n && <div className="rl-topbar-title"><b>{ticker}</b><span>{NOTE_TOPIC[n.topic] || 'Chuyên đề'}</span></div>}
@@ -2862,14 +2868,16 @@ function NotePage({ ticker, exchange, id }) {
             </>} />
           <div className="rl-status-line">
             <Badge map={NOTE_OUTCOME} value={n.outcome} code={false} />
-            {p.base && <span>Viết trên <a href={recordHref(item, p.base.record_id)}>R{p.base.revision}</a></span>}
-            {!p.base && <span className="rl-muted">Chưa có bản Full Research làm cơ sở</span>}
+            {base && <span>Viết trên <a href={recordHref(item, base.record_id)}>R{base.revision}</a></span>}
+            {!base && !locked && <span className="rl-muted">Chưa có bản Full Research làm cơ sở</span>}
             <span className="rl-muted">Chuyên đề là nghiên cứu bổ sung, không tự thay đổi định giá, điểm hay quyết định của bản hiện hành.</span>
           </div>
           <nav className="rl-note-tabs" aria-label="Phần của chuyên đề">
             <a href="#bai-nghien-cuu">Bài nghiên cứu</a>
-            <a href="#du-lieu">Dữ liệu và bằng chứng <small>{ev.length}</small></a>
-            <a href="#nguon">Nguồn <small>{src.length}</small></a>
+            {locked ? <a href="#du-lieu">🔒 Dữ liệu và bằng chứng</a> : <>
+              <a href="#du-lieu">Dữ liệu và bằng chứng <small>{ev.length}</small></a>
+              <a href="#nguon">Nguồn <small>{src.length}</small></a>
+            </>}
             {narrOk && <EnglishLink path={path} />}
           </nav>
           <div id="bai-nghien-cuu" className="rl-anchor" />
@@ -2880,13 +2888,24 @@ function NotePage({ ticker, exchange, id }) {
               cite={`${title}, chuyên đề ${ticker}`} kicker={narrOk ? `Bài nghiên cứu · ${ticker}` : `Bài nghiên cứu · ${ticker} · toàn văn chuyên đề`} compact />
           </div>}
           {!waitingNarr && !parsed && <Empty>Chuyên đề này chưa có toàn văn. Phần dữ liệu và bằng chứng ở bên dưới.</Empty>}
-          <NoteEvidence item={item} n={n} p={p} />
+          {locked ? <NoteMembersOnly n={n} /> : <NoteEvidence item={item} n={n} p={p} />}
         </>}
       </main>
       {parsed && <BackToTop />}
       <Footer />
     </div>
   </SourcesContext.Provider>
+}
+
+// Người đọc chưa được xem dữ liệu của chuyên đề: chỉ hiện câu hỏi nghiên cứu và lời mời đăng nhập.
+function NoteMembersOnly({ n }) {
+  return <section className="rl-note-data rl-note-locked" id="du-lieu" aria-labelledby="du-lieu-h">
+    <h2 id="du-lieu-h">🔒 Dữ liệu và bằng chứng của chuyên đề</h2>
+    {n.research_question && <div className="rl-note-facts"><div><b>Câu hỏi nghiên cứu</b><p><Term>{n.research_question}</Term></p></div></div>}
+    <p>Bảng bằng chứng định lượng, nguồn tài liệu, rủi ro và các vấn đề còn mở của chuyên đề này chỉ dành cho thành viên.
+      Bài nghiên cứu phía trên vẫn đọc được đầy đủ.</p>
+    <p className="rl-muted rl-small">Đã là thành viên? Đăng nhập rồi tải lại trang để xem phần này.</p>
+  </section>
 }
 
 // Lớp kiểm chứng của chuyên đề: mặc định hiện câu hỏi, phạm vi và số lượng; độc giả mở từng nhóm để xem đủ.
@@ -2901,7 +2920,7 @@ function NoteEvidence({ item, n, p }) {
   const links = [...(n.links || p.module_links || [])].sort((a, b) => (a.role === 'PRIMARY' ? -1 : 0) - (b.role === 'PRIMARY' ? -1 : 0))
   const summary = (m, map) => Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${(map[k] || k).toLowerCase()}`).join(' · ')
   return <section className="rl-note-data" id="du-lieu" aria-labelledby="du-lieu-h">
-    <h2 id="du-lieu-h">Dữ liệu và bằng chứng của chuyên đề</h2>
+    <h2 id="du-lieu-h">Dữ liệu và bằng chứng của chuyên đề{n.visibility === 'members' && <span className="rl-members-tag"> 🔒 Chỉ thành viên</span>}</h2>
     <p className="rl-muted">Phần kiểm chứng cho bài nghiên cứu phía trên, không phải một bài viết khác.</p>
     <div className="rl-note-facts">
       <div><b>Câu hỏi nghiên cứu</b><p><Term>{p.research_question}</Term></p></div>

@@ -3,10 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#101827" />
-    <title>InvStock Sync Portal</title>
-    <script type="module" crossorigin src="/assets/index-bqEh_FSu.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DwjdAhjQ.css">
+    <meta name="theme-color" content="#091722" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta property="og:image" content="/og-default.png" />
+    <title>Thư viện nghiên cứu cổ phiếu · InvStock</title>
+    <meta name="description" content="Báo cáo phân tích cổ phiếu Việt Nam có phiên bản: luận điểm, định giá, điểm chất lượng, rủi ro và lịch sử thay đổi của từng mã." />
+    <meta property="og:site_name" content="InvStock" />
+    <meta property="og:title" content="Thư viện nghiên cứu cổ phiếu · InvStock" />
+    <script>
+      // Áp dụng giao diện sáng/tối và độ rộng cột chữ đã chọn trước khi vẽ trang (tránh nháy màu). Trang admin luôn sáng.
+      try {
+        if (/^\/admin/.test(location.pathname)) document.documentElement.dataset.theme = 'light'
+        else {
+          var t = JSON.parse(localStorage.getItem('invstock_theme') || '"auto"')
+          if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
+          if (JSON.parse(localStorage.getItem('invstock_reader_measure') || '""') === 'wide') document.documentElement.dataset.measure = 'wide'
+        }
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="/assets/index-BNFk5Pml.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DPeY7rkO.css">
   </head>
   <body>
     <div id="root"></div>

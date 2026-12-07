@@ -1508,3 +1508,6 @@ a.rl-card:hover{transform:none;box-shadow:none;border-color:var(--accent)}
 .rl-note-card.is-members{border-color:color-mix(in srgb,var(--orange) 55%,var(--line));border-left:4px solid var(--orange)}
 .rl-note-card.is-members:hover{border-color:var(--orange)}
 .rl-members-tag{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:999px;background:var(--orange-bg);color:var(--orange);font-weight:700;font-size:var(--fs-xs)}
+/* Chuyên đề: bài đọc công khai, dữ liệu và bằng chứng chỉ thành viên (2026-12-07). */
+.rl-note-locked{border:1px dashed color-mix(in srgb,var(--orange) 55%,var(--line));border-radius:12px;padding:16px 20px}
+.rl-note-data h2 .rl-members-tag{margin:0 0 0 10px;vertical-align:middle}

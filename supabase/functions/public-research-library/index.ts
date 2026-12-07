@@ -1,4 +1,4 @@
-// public-research-library v9: chỉ đọc bản đã xuất bản. Khách và người đọc thường xem 'public'; thành viên được duyệt
+// public-research-library v10 (2026-12-07: chuyên đề có bài đọc công khai trả thông tin chung cho người không được xem dữ liệu). v9: chỉ đọc bản đã xuất bản. Khách và người đọc thường xem 'public'; thành viên được duyệt
 // (invstock.reader_members) và admin xem thêm 'members'. v8: list trả thêm previous, icb_code, bảng icb; thêm action=search.
 // GET ?action=list | ?action=research&ticker=FPT[&exchange=HOSE] | ?action=screening&lineage_key=...
 //     ?action=history&ticker=FPT[&exchange=HOSE] | ?action=history&lineage_key=...   (các bản từng xuất bản của chuỗi)
@@ -6,6 +6,8 @@
 //     ?action=criteria | ?action=glossary
 //     ?action=notes&ticker=FPT[&exchange=HOSE]   (chuyên đề đã xuất bản; không ảnh hưởng con trỏ current)
 //     ?action=note&id=<note_version_id>          (toàn văn một chuyên đề)
+//       Chuyên đề người đọc không được xem nhưng có bài đọc đang xuất bản mà người đọc được xem: notes/note vẫn trả
+//       thông tin chung (tiêu đề, chủ đề, ngày, bản nền) với restricted: true, KHÔNG trả payload (bằng chứng, nguồn…).
 //     ?action=blocks&ticker=FPT[&exchange=HOSE]  (revision từng block theo manifest của các bản được phép xem; không trả hash)
 //     ?action=search&q=...                       (tìm trong nội dung các bản hiện hành được phép xem; trả đoạn trích, tối đa 40 kết quả)
 // Bản đã thu hồi (withdrawn) không bao giờ trả nội dung; chỉ trả ngày thu hồi cho người có quyền xem bản đó.
@@ -148,6 +150,14 @@ Deno.serve(async (req) => {
       return { t, ex: (q.get("exchange") ?? "HOSE").toUpperCase() };
     };
     const NOTE_COLS = "note_version_id,note_id,note_version,topic,title,outcome,base_record_id,as_of,cutoff,reviewed_at,links:lib_note_module_links(module_key,role)";
+    // Chuyên đề có bài đọc đang xuất bản mà người đọc được xem (bài đọc công khai dù dữ liệu chuyên đề chỉ thành viên).
+    const narratedFor = async (ids: string[]) => {
+      if (!ids.length) return new Set<string>();
+      const { data, error } = await db.from("lib_narratives").select("note_version_id")
+        .eq("target_type", "note_version").eq("status", "published").in("visibility", vis).in("note_version_id", ids);
+      if (error) throw error;
+      return new Set<string>((data ?? []).map((x: any) => x.note_version_id));
+    };
     if (action === "notes") {
       const k = tickerKey();
       if (!k) return json({ error: "ticker_required" }, 400);
@@ -155,9 +165,14 @@ Deno.serve(async (req) => {
       if (!sec || sec.exchange !== k.ex) return json({ success: true, notes: [] }, 200, cache);
       const { data, error } = await db.from("lib_note_publications")
         .select(`note_version_id,visibility,published_at,note:lib_notes!inner(${NOTE_COLS},profile_id)`)
-        .eq("role", "published").in("visibility", vis).eq("note.profile_id", sec.id).order("published_at", { ascending: false });
+        .eq("role", "published").eq("note.profile_id", sec.id).order("published_at", { ascending: false });
       if (error) throw error;
-      const notes = (data ?? []).map((p: any) => { const { profile_id: _p, ...n } = p.note; return { ...n, visibility: p.visibility, published_at: p.published_at }; });
+      const hidden = (data ?? []).filter((p: any) => !vis.includes(p.visibility)).map((p: any) => p.note_version_id);
+      const open = await narratedFor(hidden);
+      const notes = (data ?? []).filter((p: any) => vis.includes(p.visibility) || open.has(p.note_version_id)).map((p: any) => {
+        const { profile_id: _p, ...n } = p.note;
+        return { ...n, visibility: p.visibility, published_at: p.published_at, ...(vis.includes(p.visibility) ? {} : { restricted: true }) };
+      });
       return json({ success: true, notes }, 200, cache);
     }
     if (action === "note") {
@@ -165,10 +180,20 @@ Deno.serve(async (req) => {
       if (!UUID.test(id)) return json({ error: "id_required" }, 400);
       const { data, error } = await db.from("lib_note_publications")
         .select(`role,visibility,published_at,withdrawn_at,note:lib_notes!inner(${NOTE_COLS},payload)`)
-        .eq("note_version_id", id).in("visibility", vis).maybeSingle();
+        .eq("note_version_id", id).maybeSingle();
       if (error) throw error;
-      if (!data) return json({ error: "published_note_not_found" }, 404, cache);
+      const allowed = data && vis.includes(data.visibility);
+      if (!data || (!allowed && (data.role !== "published" || !(await narratedFor([id])).has(id))))
+        return json({ error: "published_note_not_found" }, 404, cache);
       if (data.role === "withdrawn") return json({ error: "note_withdrawn", withdrawn_at: data.withdrawn_at }, 410, cache);
+      if (!allowed) {
+        // Chỉ thông tin chung: bằng chứng, nguồn, rủi ro, khoảng trống dành cho thành viên.
+        const { payload, ...meta } = (data as any).note;
+        const b = payload?.base;
+        return json({ success: true, visibility: data.visibility, published_at: data.published_at, ...meta, payload: null, restricted: true,
+          base: b?.record_id ? { record_id: b.record_id, revision: b.revision ?? null } : null,
+          research_question: typeof payload?.research_question === "string" ? payload.research_question : null }, 200, cache);
+      }
       return json({ success: true, visibility: data.visibility, published_at: data.published_at, ...(data as any).note }, 200, cache);
     }
     if (action === "blocks") {
