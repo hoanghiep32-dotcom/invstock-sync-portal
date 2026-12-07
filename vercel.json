@@ -8,6 +8,15 @@
           "value": "noindex, nofollow"
         }
       ]
+    },
+    {
+      "source": "/lich/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -26,6 +35,10 @@
     {
       "source": "/admin(.*)",
       "destination": "/index.html"
+    },
+    {
+      "source": "/lich/(.*)",
+      "destination": "/api/calendar?t=$1"
     },
     {
       "source": "/((?!api/|assets/).*)",
