@@ -12,6 +12,7 @@ import ArticlesRoute, { useStockArticles, StockArticles, ArticlesShowcase, HomeS
 import EnglishRoutes from './english.jsx'
 import { EN, isEnPath, enPathFor, viPathFor } from './i18n.js'
 import EnglishLink from './enLink.jsx'
+import DashboardTab from './dashboard.jsx'
 import './landing.css'
 
 // Thư viện công khai v2 – giao diện đọc.
@@ -2269,7 +2270,9 @@ const PROFILE_TABS = [
   { id: 'tong-quan', title: 'Tổng quan', narrTitle: 'Hiểu doanh nghiệp' },
   { id: 'chuyen-de', title: 'Chuyên đề' },
   { id: 'du-lieu', title: 'Dữ liệu & định giá', narrOnly: true },
-  { id: 'phien-ban', title: 'Phiên bản' }
+  { id: 'phien-ban', title: 'Phiên bản' },
+  // Dashboard theo dõi: chỉ thành viên (hiện là admin) thấy tab; khách mở đường dẫn thì thấy thông báo.
+  { id: 'dashboard', title: '🔒 Dashboard', membersOnly: true }
 ]
 // Hai tab cũ Cập nhật và Lịch sử đã gộp vào Phiên bản; địa chỉ cũ vẫn mở đúng tab mới.
 const LEGACY_TABS = { 'cap-nhat': 'phien-ban', 'lich-su': 'phien-ban' }
@@ -2283,8 +2286,9 @@ const profileHref = (item, tab) => stockBase(item) + (tab && tab !== 'tong-quan'
 
 function ProfileTabs({ item, tab, history, noteCount = 0, narrative = false }) {
   const n = history?.items?.length || 0
+  const member = useIsAdmin()
   return <nav className="rl-ptabs" aria-label="Hồ sơ cổ phiếu">
-    {PROFILE_TABS.filter(t => narrative || !t.narrOnly || tab === t.id).map(t => <a key={t.id} href={profileHref(item, t.id)} className={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}>
+    {PROFILE_TABS.filter(t => (narrative || !t.narrOnly || tab === t.id) && (!t.membersOnly || member || tab === t.id)).map(t => <a key={t.id} href={profileHref(item, t.id)} className={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}>
       {narrative && t.narrTitle ? t.narrTitle : t.title}{t.id === 'phien-ban' && n > 0 && <small>{n}</small>}{t.id === 'chuyen-de' && noteCount > 0 && <small>{noteCount}</small>}
     </a>)}
   </nav>
@@ -2455,6 +2459,7 @@ function ResearchPage({ ticker, exchange, tab }) {
           </>}
           {tab === 'chuyen-de' && <TopicsTab item={item} notes={notes} current={data} narrs={narrs} arts={arts} />}
           {tab === 'phien-ban' && <VersionsTab item={item} history={history} currentId={data.record_id} />}
+          {tab === 'dashboard' && <DashboardTab item={item} data={data} history={history} criteria={crit.data?.criteria} />}
         </>}
       </main>
       {(overview || reading) && <BackToTop />}
@@ -3795,3 +3800,6 @@ export function NarrativePreview({ md, meta }) {
     </main>
   </div></GlossaryProvider>
 }
+
+// Dùng chung cho Dashboard theo mã (src/dashboard.jsx).
+export { isNum, dateText, num, price, pct, useApi, fetchCached, usePriceHistory, useMarketPrice, checkAdmin, formatMetric, unitLabel, CLASSIFICATION, GROUP, profileHref, recordHref }
