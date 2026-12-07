@@ -7,6 +7,7 @@ import './library.css'
 import GlossaryAdminPanel from './glossaryAdmin.jsx'
 import ReadersAdminPanel from './readersAdmin.jsx'
 import PricesAdminPanel from './pricesAdmin.jsx'
+import FactbookAdminPanel from './factbookAdmin.jsx'
 import NarrativesAdminPanel from './narrativesAdmin.jsx'
 import ArticlesAdminPanel from './articlesAdmin.jsx'
 import ArticleEditor from './articleEditor.jsx'
@@ -401,6 +402,7 @@ const ADMIN_TABS = [
   { id: 'tieng-anh', label: 'English', group: 'Nội dung', icon: 'M4 5h9M8.5 5c0 6-2.5 9-5 10.5M6 9c1.5 3 4 5 6.5 6M13 20l4-9 4 9M14.3 17h5.4' },
   { id: 'anh', label: 'Thư viện ảnh', group: 'Nội dung', icon: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15 9h.01' },
   { id: 'thuat-ngu', label: 'Thuật ngữ', group: 'Tham chiếu', icon: 'M6 4h12v16H6zM9 8h6M9 12h6M9 16h3' },
+  { id: 'so-lieu', label: 'Số liệu (Factbook)', group: 'Tham chiếu', icon: 'M4 4h16v16H4zM4 10h16M10 4v16' },
   { id: 'gia', label: 'Giá thị trường', group: 'Tham chiếu', icon: 'M3 17l6-6 4 4 8-8M15 7h6v6' },
   { id: 'bao-mat', label: 'Bảo mật', group: 'Tham chiếu', icon: 'M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6zM9 12l2 2 4-4' },
   ...(ACCOUNTS_ENABLED ? [{ id: 'nguoi-doc', label: 'Người đọc', group: 'Tham chiếu', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' }] : [])
@@ -511,6 +513,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab === 'viet-bai' && <ArticleEditor session={session} />}
     {tab === 'tieng-anh' && <TranslationsAdminPanel session={session} />}
     {tab === 'anh' && <MediaAdminPanel session={session} />}
+    {tab === 'so-lieu' && <FactbookAdminPanel session={session} callFn={callFn} />}
     {tab === 'gia' && <PricesAdminPanel session={session} />}
     {tab === 'bao-mat' && <SecurityPanel session={session} />}
     {ACCOUNTS_ENABLED && tab === 'nguoi-doc' && <ReadersAdminPanel session={session} />}
