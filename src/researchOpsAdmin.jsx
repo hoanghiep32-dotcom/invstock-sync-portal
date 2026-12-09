@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { matches } from './adminTodo.jsx'
 import { noteStale } from './adminFresh.js'
 import { Hash } from './adminUi.jsx'
+import { MissingTicker } from './tickerCatalog.jsx'
 
 // GĐ 3–5 (tài liệu 13): manifest khối, chuyên đề (Research Note), tác vụ (Research Operation) và tích hợp.
 // Mọi bước đều qua Edge Function lib-research-ops (chỉ admin). Không bước nào đổi bản hiện hành: tích hợp tạo bản mới chưa xuất bản.
@@ -22,6 +23,8 @@ const TOPIC_VI = { OWNERSHIP: 'Sở hữu', FORENSICS: 'Chất lượng lợi nh
   VALUATION: 'Định giá', GOVERNANCE: 'Quản trị', OTHER: 'Khác' }
 const errText = d => {
   const e = d?.error || ''
+  const plain = e.match(/^(?:ticker_not_in_catalog|ticker_exchange_mismatch): (.*)$/s)
+  if (plain) return plain[1]
   const key = Object.keys(ERR_VI).find(k => e.startsWith(k))
   return key ? ERR_VI[key] : e || 'Lỗi không xác định'
 }
@@ -52,6 +55,8 @@ function ImportBox({ kind, session, callFn, onDone }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const label = kind === 'note' ? 'chuyên đề' : 'tác vụ'
+  // Mã/sàn ghi trong file (identity), để cảnh báo ngay khi mã chưa có trong danh mục.
+  const ident = (() => { try { const j = JSON.parse(text); return j?.identity?.ticker ? j.identity : null } catch { return null } })()
   async function run(action) {
     setBusy(true); setMsg('')
     const r = await callFn('lib-research-ops', { action: `${action}_${kind === 'note' ? 'note' : 'operation'}`, text }, session)
@@ -68,6 +73,7 @@ function ImportBox({ kind, session, callFn, onDone }) {
       <button className="button secondary" disabled={!text.trim() || busy} onClick={() => run('validate')}>Kiểm tra</button>
       <button className="button primary" disabled={!check?.success || busy} onClick={() => run('import')}>Nhập vào thư viện</button>
     </div>
+    {ident && <MissingTicker session={session} ticker={ident.ticker} exchange={ident.exchange} what={`${label} này`} />}
     {check && check.success && <div className="message">Đạt contract. SHA-256 <code>{check.sha256}</code></div>}
     {check && !check.success && <Errors list={check.errors || [[check.error, '']]} />}
     {msg && <div className="message">{msg}</div>}
@@ -262,7 +268,7 @@ export default function ResearchOpsPanel({ session, callFn, refreshKey, filter =
             const res = await callFn('lib-research-ops', { action: 'verify_manifest', record_id: r.record_id }, session)
             setVerify(x => ({ ...x, [r.record_id]: res.data }))
           }}>{v?.busy ? 'Đang kiểm…' : 'Kiểm tra'}</button></div>
-          : <button className="button secondary man-build" onClick={() => act({ action: 'build_manifest', record_id: r.record_id }, res => `Đã đăng ký manifest R${r.revision} (${res.entries || 27} khối).`)}>Dựng manifest</button>}
+          : <><MissingTicker session={session} ticker={r.ticker} exchange={r.exchange} company={r.company} what="bản research này" compact /><button className="button secondary man-build" onClick={() => act({ action: 'build_manifest', record_id: r.record_id }, res => `Đã đăng ký manifest R${r.revision} (${res.entries || 27} khối).`)}>Dựng manifest</button></>}
         {v && !v.busy && <div className={v.success ? 'man-ok' : 'man-bad'}>{v.success ? `✓ Khớp ${v.result.entries} khối, ${v.result.changed} khối đổi` : `✗ Không khớp: ${errText(v)}${v.result ? ` (bytes ${v.result.bytes_match ? 'khớp' : 'lệch'})` : ''}`}</div>}
       </div>
     })}</div>

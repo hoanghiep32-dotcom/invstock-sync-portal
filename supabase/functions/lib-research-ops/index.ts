@@ -55,7 +55,9 @@ async function loadManifest(db: any, recordId: string) {
 async function profileFor(db: any, ticker: string, exchange: string | null) {
   const { data, error } = await db.from("securities").select("id,ticker,exchange").eq("ticker", ticker).maybeSingle();
   if (error) throw error;
-  if (!data || data.exchange !== exchange) throw new HttpError(409, "profile_not_found");
+  // Mã phải có trong danh mục (invstock.securities) thì mới có profile_id để dựng manifest.
+  if (!data) throw new HttpError(409, `ticker_not_in_catalog: Mã ${ticker} chưa có trong danh mục mã. Thêm mã ${ticker} (${exchange ?? "?"}) vào danh mục rồi bấm lại.`);
+  if (data.exchange !== exchange) throw new HttpError(409, `ticker_exchange_mismatch: Mã ${ticker} trong danh mục ghi sàn ${data.exchange}, bản research ghi sàn ${exchange ?? "?"}. Sửa sàn cho khớp rồi bấm lại.`);
   return data.id as string;
 }
 async function expectedManifest(db: any, recordId: string) {

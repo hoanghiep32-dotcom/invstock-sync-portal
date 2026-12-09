@@ -7,6 +7,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { NarrativePreview } from './library.jsx'
 import { RowMenu, FilePick, Hash } from './adminUi.jsx'
 import { narrativeStale, tickerHref } from './adminFresh.js'
+import { MissingTicker } from './tickerCatalog.jsx'
 import { toast, toastLater } from './adminToast.jsx'
 import { NARRATIVE_CHECKLIST } from '../supabase/functions/_shared/narrative.js'
 import { CALLOUTS } from './narrative.jsx'
@@ -248,6 +249,7 @@ export default function NarrativesAdminPanel({ session, lists }) {
           <option value="members">Chỉ thành viên</option>
         </select>
       </div>
+      {target?.ticker && <MissingTicker session={session} ticker={target.ticker} exchange={target.exchange} what="đích của bài đọc" />}
       <p className="muted">Phạm vi được chốt khi bấm Xuất bản. Bài đã xuất bản vẫn đổi được phạm vi (ghi lý do).</p>
       {target?.type === 'record' && target?.visibility === 'members' && <p className="muted">Snapshot đích chỉ dành cho thành viên nên bài đọc chỉ được ở phạm vi Thành viên. Muốn công khai bài đọc, cần công khai snapshot trước.</p>}
       {target?.type === 'note_version' && target?.visibility === 'members' && <p className="muted">Dữ liệu và bằng chứng của chuyên đề chỉ dành cho thành viên. Bài đọc vẫn để Công khai được: khách đọc được bài, còn phần dữ liệu bị khóa.</p>}

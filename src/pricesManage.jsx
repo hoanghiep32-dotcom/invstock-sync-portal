@@ -7,9 +7,11 @@ import { SUPABASE_URL } from './supabaseClient.js'
 import { FilePick } from './adminUi.jsx'
 import { parseNum } from './narrativeChart.jsx'
 import { toast, toastError } from './adminToast.jsx'
+import { IcbSelect, catalogChanged } from './tickerCatalog.jsx'
+import { icbName } from './icb.js'
 
 const FN = `${SUPABASE_URL}/functions/v1/market-prices`
-const ERR = { bad_ticker: 'Mã phải gồm 3 đến 10 chữ cái hoặc số.', bad_exchange: 'Sàn phải là HOSE, HNX hoặc UPCOM.', no_valid_rows: 'Không có dòng nào hợp lệ.' }
+const ERR = { bad_ticker: 'Mã phải gồm 3 đến 10 chữ cái hoặc số.', bad_exchange: 'Sàn phải là HOSE, HNX hoặc UPCOM.', bad_icb: 'Ngành ICB không hợp lệ.', no_valid_rows: 'Không có dòng nào hợp lệ.' }
 const dmy = v => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '—'
 
 async function post(headers, body) {
@@ -19,9 +21,9 @@ async function post(headers, body) {
   return d
 }
 
-export function SecuritiesPanel({ headers, onChanged }) {
+export function SecuritiesPanel({ headers, onChanged, session }) {
   const [st, setSt] = useState({ loading: true, error: '', list: [] })
-  const [form, setForm] = useState({ ticker: '', exchange: 'HOSE', company_name: '' })
+  const [form, setForm] = useState({ ticker: '', exchange: 'HOSE', company_name: '', icb_code: '' })
   const [busy, setBusy] = useState('')
   const load = async () => {
     try {
@@ -48,9 +50,10 @@ export function SecuritiesPanel({ headers, onChanged }) {
     if (!t) return
     setBusy('add')
     try {
-      const r = await post(headers, { action: 'security', ticker: t, exchange: form.exchange, company_name: form.company_name, active: true })
-      setForm({ ticker: '', exchange: form.exchange, company_name: '' })
+      const r = await post(headers, { action: 'security', ticker: t, exchange: form.exchange, company_name: form.company_name, icb_code: form.icb_code || undefined, active: true })
+      setForm({ ticker: '', exchange: form.exchange, company_name: '', icb_code: '' })
       await load()
+      if (session) catalogChanged(session).catch(() => {})
       toast(`${r.created ? 'Đã thêm' : 'Đã bật lại'} ${t}. Đang tải giá 1 năm…`)
       setBusy(`sync:${t}`)
       const s = await post(headers, { action: 'sync', days: 370, tickers: [t] })
@@ -65,9 +68,10 @@ export function SecuritiesPanel({ headers, onChanged }) {
     <p className="muted">{st.loading ? 'Đang tải…' : `${active} mã đang lấy giá mỗi ngày${st.list.length > active ? `, ${st.list.length - active} mã đang tắt` : ''}.`} Thêm mã thì giá 1 năm được tải ngay. Tắt mã chỉ dừng lấy giá mới, giá cũ vẫn giữ.</p>
     {st.error && <div className="error">{st.error}</div>}
     {st.list.length > 0 && <div className="adm-table-wrap"><table className="adm-table">
-      <thead><tr><th>Mã</th><th>Sàn</th><th>Tên</th><th>Phiên gần nhất</th><th>Lấy giá</th></tr></thead>
+      <thead><tr><th>Mã</th><th>Sàn</th><th>Tên</th><th>Ngành ICB</th><th>Phiên gần nhất</th><th>Lấy giá</th></tr></thead>
       <tbody>{st.list.map(s => <tr key={s.ticker} className={s.is_active ? '' : 'sub'}>
         <th scope="row"><a href={`#ma/${s.ticker}`}>{s.ticker}</a></th><td>{s.exchange}</td><td>{s.company_name || <span className="muted-inline">—</span>}</td>
+        <td>{s.icb_code ? `${s.icb_code} · ${icbName(s.icb_code)}` : <span className="muted-inline">—</span>}</td>
         <td>{busy === `sync:${s.ticker}` ? 'đang tải…' : dmy(s.last_bar)}</td>
         <td><label className="switch"><input type="checkbox" checked={s.is_active} disabled={!!busy} onChange={e => setActive(s, e.target.checked)} /><span>{s.is_active ? 'Đang bật' : 'Đang tắt'}</span></label></td>
       </tr>)}</tbody>
@@ -76,6 +80,7 @@ export function SecuritiesPanel({ headers, onChanged }) {
       <input value={form.ticker} onChange={e => setForm({ ...form, ticker: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) })} placeholder="Mã, ví dụ VNM" aria-label="Mã mới" />
       <select value={form.exchange} onChange={e => setForm({ ...form, exchange: e.target.value })} aria-label="Sàn"><option>HOSE</option><option>HNX</option><option>UPCOM</option></select>
       <input value={form.company_name} onChange={e => setForm({ ...form, company_name: e.target.value })} placeholder="Tên công ty (không bắt buộc)" aria-label="Tên công ty" />
+      <IcbSelect value={form.icb_code} onChange={v => setForm({ ...form, icb_code: v })} />
       <button className="button secondary" disabled={!!busy || form.ticker.length < 3}>{busy === 'add' || busy.startsWith('sync:') ? 'Đang thêm…' : 'Thêm và tải giá 1 năm'}</button>
     </form>
   </div>
