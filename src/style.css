@@ -1284,3 +1284,11 @@ textarea.cal-note{min-height:90px;font-family:var(--font-ui);font-size:var(--fs-
 .fba-form .row .primary{margin:0}
 .fba-src{display:inline-block;margin-right:8px;font-weight:700}
 .fba-table td small{max-width:260px}
+.ticker-missing{margin:10px 0;padding:10px 12px;border:1px solid #e8c98e;background:#fdf3e1;color:var(--c-text);border-radius:var(--radius);font-size:var(--fs-sm)}
+.ticker-missing .sec-add{margin-top:8px}
+.ticker-missing .sec-add select{max-width:280px}
+.ticker-missing .muted{margin-top:6px;font-size:13px}
+.ticker-missing.compact{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.ticker-missing.compact .button{margin:0}
+.man-cell .ticker-missing .sec-add{flex-direction:column;align-items:stretch}
+.man-cell .ticker-missing .sec-add input,.man-cell .ticker-missing .sec-add select{width:100%;max-width:none}

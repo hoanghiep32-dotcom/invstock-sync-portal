@@ -483,7 +483,7 @@ Deno.serve(async (req) => {
 
     if (req.method === "GET" && q.get("action") === "securities") {
       await requireAdmin(req, svc);
-      const { data: secs, error } = await db.from("securities").select("ticker,exchange,company_name,is_active,created_at,updated_at").order("ticker");
+      const { data: secs, error } = await db.from("securities").select("ticker,exchange,company_name,icb_code,is_active,created_at,updated_at").order("ticker");
       if (error) throw error;
       // Phiên gần nhất đã lưu của từng mã: một truy vấn mỗi mã (danh sách mã nhỏ).
       const lastBy: Record<string, string> = {};
@@ -505,6 +505,17 @@ Deno.serve(async (req) => {
         const { data: cur } = await db.from("securities").select("ticker").eq("ticker", t).maybeSingle();
         const row: Record<string, unknown> = { is_active: body.active !== false, exchange, updated_at: new Date().toISOString() };
         if (typeof body.company_name === "string" && body.company_name.trim()) row.company_name = body.company_name.trim().slice(0, 200);
+        // Ngành ICB cấp 2 (4 chữ số). sector/industry (tên tiếng Anh) điền theo bảng lib_icb để các chỗ cũ đọc sector vẫn đúng.
+        if (body.icb_code !== undefined && body.icb_code !== null && body.icb_code !== "") {
+          const code = String(body.icb_code);
+          if (!/^[0-9]{4}$/.test(code)) throw new HttpError(400, "bad_icb");
+          const { data: icb } = await db.from("lib_icb").select("code,name_en,parent").eq("code", code).maybeSingle();
+          if (!icb) throw new HttpError(400, "bad_icb");
+          const { data: top } = icb.parent ? await db.from("lib_icb").select("name_en").eq("code", icb.parent).maybeSingle() : { data: null };
+          row.icb_code = code;
+          row.industry = icb.name_en;
+          if (top?.name_en) row.sector = top.name_en;
+        }
         const res = cur ? await db.from("securities").update(row).eq("ticker", t).select().single()
           : await db.from("securities").insert({ ticker: t, currency: "VND", ...row }).select().single();
         if (res.error) throw res.error;

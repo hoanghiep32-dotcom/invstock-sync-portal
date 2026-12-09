@@ -137,7 +137,7 @@ export default function PricesAdminPanel({ session }) {
       </>}
       {!!other.length && <details className="adm-details"><summary>Ghi chú của lần chạy ({other.length})</summary><ul className="muted">{other.map((c, i) => <li key={i}>{c.ticker} · {c.check_type === 'corporate_action_adjustment' ? `có sự kiện quyền sau ${c.trade_date}` : c.check_type === 'source_available' ? 'không lấy được từ nguồn nào' : c.check_type}</li>)}</ul></details>}
       {!!tickers.length && <FlowsTable headers={headers} tickers={tickers} />}
-      <SecuritiesPanel headers={headers} onChanged={load} />
+      <SecuritiesPanel headers={headers} session={session} onChanged={load} />
       <CsvImport headers={headers} onDone={load} />
       <h3>Các lần chạy</h3>
       {!state.runs.length ? <p className="muted">Chưa chạy lần nào.</p> : <details className="adm-details"><summary>Xem chi tiết {state.runs.length} lần chạy gần nhất</summary><div className="table-wrap"><table className="readers-table">

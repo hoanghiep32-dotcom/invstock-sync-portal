@@ -7,6 +7,7 @@ import './library.css'
 import GlossaryAdminPanel from './glossaryAdmin.jsx'
 import ReadersAdminPanel from './readersAdmin.jsx'
 import PricesAdminPanel from './pricesAdmin.jsx'
+import { MissingTicker } from './tickerCatalog.jsx'
 import FactbookAdminPanel from './factbookAdmin.jsx'
 import NarrativesAdminPanel from './narrativesAdmin.jsx'
 import ArticlesAdminPanel from './articlesAdmin.jsx'
@@ -199,6 +200,7 @@ function SyncItem({ item, session, pub, onSynced, onNext, onRemove, onView }) {
           <div className="summary-cell"><span>Thao tác dự kiến</span><strong>{preview.intended}</strong></div>
         </>}
       </div>
+      {rec?.ticker && <MissingTicker session={session} ticker={rec.ticker} exchange={rec.exchange} company={local?.company || rec.company} sector={local?.sector || rec.sector} what="bản research này" />}
       {compareWith && local && <CompareCurrent local={local} current={compareWith} loadPayload={async () => {
         const r = await callFn('lib-publish', { action: 'get', record_id: compareWith.record_id }, session)
         if (!r.ok || !r.data.record) throw new Error(r.data.error || `Lỗi ${r.status}`)
