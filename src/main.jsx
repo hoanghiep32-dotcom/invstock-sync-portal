@@ -19,6 +19,7 @@ import ResearchOpsPanel from './researchOpsAdmin.jsx'
 import { useAdminLists, matches, countTodo } from './adminTodo.jsx'
 import TodayPanel from './adminToday.jsx'
 import CalendarPanel from './adminCalendar.jsx'
+import ThemeAdminPanel from './seasonal/admin.jsx'
 import SecurityPanel, { MfaChallenge, useAal } from './adminMfa.jsx'
 import { Hash } from './adminUi.jsx'
 import TickerProfile from './adminTicker.jsx'
@@ -403,6 +404,7 @@ const ADMIN_TABS = [
   { id: 'viet-bai', label: 'Soạn bài viết', group: 'Nội dung', parent: 'bai-viet', icon: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4' },
   { id: 'tieng-anh', label: 'English', group: 'Nội dung', icon: 'M4 5h9M8.5 5c0 6-2.5 9-5 10.5M6 9c1.5 3 4 5 6.5 6M13 20l4-9 4 9M14.3 17h5.4' },
   { id: 'anh', label: 'Thư viện ảnh', group: 'Nội dung', icon: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15 9h.01' },
+  { id: 'giao-dien', label: 'Giao diện', group: 'Giao diện website', icon: 'M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 9.8C22 6 17.5 3 12 3zM6.5 12h.01M9.5 7.5h.01M14.5 7.5h.01M17.5 11h.01' },
   { id: 'thuat-ngu', label: 'Thuật ngữ', group: 'Tham chiếu', icon: 'M6 4h12v16H6zM9 8h6M9 12h6M9 16h3' },
   { id: 'so-lieu', label: 'Số liệu (Factbook)', group: 'Tham chiếu', icon: 'M4 4h16v16H4zM4 10h16M10 4v16' },
   { id: 'gia', label: 'Giá thị trường', group: 'Tham chiếu', icon: 'M3 17l6-6 4 4 8-8M15 7h6v6' },
@@ -515,6 +517,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab === 'viet-bai' && <ArticleEditor session={session} />}
     {tab === 'tieng-anh' && <TranslationsAdminPanel session={session} />}
     {tab === 'anh' && <MediaAdminPanel session={session} />}
+    {tab === 'giao-dien' && <ThemeAdminPanel session={session} />}
     {tab === 'so-lieu' && <FactbookAdminPanel session={session} callFn={callFn} />}
     {tab === 'gia' && <PricesAdminPanel session={session} />}
     {tab === 'bao-mat' && <SecurityPanel session={session} />}
