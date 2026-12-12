@@ -1292,3 +1292,18 @@ textarea.cal-note{min-height:90px;font-family:var(--font-ui);font-size:var(--fs-
 .ticker-missing.compact .button{margin:0}
 .man-cell .ticker-missing .sec-add{flex-direction:column;align-items:stretch}
 .man-cell .ticker-missing .sec-add input,.man-cell .ticker-missing .sec-add select{width:100%;max-width:none}
+
+/* Bảng admin không bao giờ rộng hơn khung: tên file dài (không có dấu cách) được xuống dòng thay vì đẩy cột Thao tác ra ngoài */
+.adm-table td,.art-table td{overflow-wrap:break-word}
+.adm-table td small,.art-table td small:not(.mono),.adm-table .narr-title{overflow-wrap:anywhere}
+.narr-table td.narr-status{min-width:132px}
+.narr-table td.narr-status small{white-space:nowrap}
+@media(max-width:1200px){.narr-table td.nowrap{white-space:normal;min-width:72px}}
+/* Cột Thao tác gọn hơn: 2 cột nút co theo chữ, tối thiểu 60px */
+.narr-row-acts,.row-acts{grid-template-columns:repeat(2,minmax(60px,auto))}
+.narr-table .acts,.art-table td.art-actions{padding-left:6px}
+.art-table td.art-main{min-width:180px}
+.art-table .art-date{width:auto;white-space:nowrap}
+@media(max-width:1080px){.art-table .art-cell{grid-template-columns:minmax(0,1fr)}.art-table .art-cell .art-thumb{display:none}.art-table td.art-main{min-width:130px}.art-table .art-st{width:auto}.art-table .art-cats-col{min-width:90px}}
+/* Màn rất hẹp (900–1000px): nếu vẫn không đủ chỗ thì cuộn ngang trong khung, không tràn ra ngoài */
+@media(min-width:900px) and (max-width:1000px){.art-table-wrap{overflow-x:auto}}
