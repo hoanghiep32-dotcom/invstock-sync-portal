@@ -32,3 +32,6 @@
 @media (max-width:600px){
   .rl-season-art{display:none}
 }
+/* Ghi nguồn ảnh theo giấy phép: rất nhỏ ở góc dưới bên phải, gần như cùng màu nền phần đầu trang. */
+.rl .rl-season-credit{position:absolute;right:12px;bottom:6px;font-size:9.5px;line-height:1.2;opacity:.3;text-decoration:none;letter-spacing:.01em}
+.rl .rl-season-credit:hover,.rl .rl-season-credit:focus-visible{opacity:.6}

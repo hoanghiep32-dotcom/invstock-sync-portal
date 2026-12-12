@@ -87,6 +87,7 @@ export function SeasonalHero({ theme, libHref = '/thu-vien' }) {
       </div>
       {d.art && <div className="rl-season-art" dangerouslySetInnerHTML={html(d.art)} />}
     </div>
+    {d.credit && <a className="rl-season-credit" href={d.credit.url} target="_blank" rel="noopener noreferrer" style={{ color: c.herotext }}>{d.credit.text}</a>}
   </section>
 }
 
