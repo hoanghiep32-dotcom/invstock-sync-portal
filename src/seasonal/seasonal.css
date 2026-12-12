@@ -1,0 +1,37 @@
+/* Giao diện trang chủ theo mùa. Biến --s-* lấy từ mẫu đang áp dụng (SeasonalHero.jsx, themeVars). */
+.rl-season-hero{position:relative;overflow:hidden;font-family:var(--s-font,var(--font-ui))}
+.rl-season-bg{position:absolute;inset:0;pointer-events:none}
+.rl-season-inner{max-width:1280px;margin:0 auto;padding:48px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:32px;position:relative}
+.rl-season-text{flex:1 1 460px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.rl-season-eyebrow{align-self:flex-start;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 12px;border:1px solid;border-radius:999px;line-height:1.4}
+.rl .rl-season-h1{margin:0;font-size:48px;line-height:1.12;letter-spacing:-.01em;color:inherit}
+.rl .rl-season-sub{margin:0;font-size:17px;line-height:1.6;max-width:560px}
+.rl-season-btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px}
+.rl .rl-season-btns a{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:10px;font-weight:700;font-size:15px;text-decoration:none;border:1.5px solid transparent}
+.rl .rl-season-btns a:hover{opacity:.88}
+.rl-season-art{flex:1 1 420px;min-width:0;display:flex;justify-content:center}
+.rl-season-art img,.rl-season-art svg{max-width:100%;height:auto}
+
+/* Trang chủ đang có giao diện: màu nền, chữ, đường kẻ theo mẫu khi đọc ở chế độ sáng (chế độ tối giữ màu tối của thư viện). */
+.rl.rl-season{--bg:var(--s-bg);--surface:var(--s-surface);--line:var(--s-line);--line-2:var(--s-line);--text:var(--s-text);--text-2:var(--s-text2);
+  --muted:var(--s-muted);--accent:var(--s-accentink);--accent-soft:var(--s-tagbg);--brand:var(--s-btn)}
+/* Thanh trên cùng theo màu đầu trang của mẫu (mọi mẫu đều nền tối nên giữ chữ sáng của thanh thương hiệu). */
+.rl.rl-season .rl-topbar{background:var(--s-header)!important}
+.rl.rl-season .rl-topbar-inner{--line:var(--s-headerline);--line-2:var(--s-headerline);--surface:transparent;--muted:var(--s-navtext);--text:var(--s-logotext)}
+.rl.rl-season .rl-topbar-nav a{color:var(--s-navtext)}
+.rl.rl-season .rl-footer{max-width:none;margin:0;border-top:0;background:var(--s-footer);color:var(--s-footertext);padding:28px max(20px,calc((100% - 1200px) / 2)) 32px}
+.rl.rl-season .rl-footer a{color:var(--s-footeraccent)}
+.rl-footer-line{display:block;margin-bottom:8px;font-family:var(--font-ui);font-size:16px;font-weight:600;color:var(--s-footeraccent)}
+
+@media (max-width:900px){
+  .rl .rl-season-h1{font-size:clamp(30px,6vw,44px)}
+  .rl-season-inner{padding:40px 20px!important}
+  .rl-season-bg{opacity:.35}
+  .rl-season-h1 span{white-space:normal!important;font-size:inherit!important}
+}
+@media (max-width:600px){
+  .rl-season-art{display:none}
+}
+/* Ghi nguồn ảnh theo giấy phép: rất nhỏ ở góc dưới bên phải, gần như cùng màu nền phần đầu trang. */
+.rl .rl-season-credit{position:absolute;right:12px;bottom:6px;font-size:9.5px;line-height:1.2;opacity:.3;text-decoration:none;letter-spacing:.01em}
+.rl .rl-season-credit:hover,.rl .rl-season-credit:focus-visible{opacity:.6}

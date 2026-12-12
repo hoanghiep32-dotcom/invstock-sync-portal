@@ -13,6 +13,7 @@ import EnglishRoutes from './english.jsx'
 import { EN, isEnPath, enPathFor, viPathFor } from './i18n.js'
 import EnglishLink from './enLink.jsx'
 import FactbookTab from './factbook.jsx'
+import { useHomeTheme, SeasonalHero, themeVars, footLine } from './seasonal/SeasonalHero.jsx'
 import './landing.css'
 
 // Thư viện công khai v2 – giao diện đọc.
@@ -468,11 +469,12 @@ function TabStrip() {
   </div>
 }
 
-function Footer({ lang }) {
+function Footer({ lang, line }) {
   if (lang === 'en') return <footer className="rl-footer" lang="en">
     InvStock Tracker · For research and reference only; not a recommendation to buy or sell securities. Vietnamese is the original language of this library.
   </footer>
   return <footer className="rl-footer">
+    {line && <span className="rl-footer-line">{line}</span>}
     InvStock Tracker · Nội dung chỉ phục vụ nghiên cứu và tham khảo, không phải khuyến nghị mua bán chứng khoán. · <a href="/api/v1">API công khai</a>
   </footer>
 }
@@ -1235,8 +1237,10 @@ function Landing() {
   const railRef = useRef(null)
   const { step, bind } = useAutoScroll(railRef, { enabled: ordered.length > 1 })
   const series = useHomeSeries()
-  return <div className="rl rl-landing">
+  const theme = useHomeTheme()
+  return <div className={`rl rl-landing${theme ? ' rl-season' : ''}`} style={themeVars(theme)}>
     <TopBar />
+    <SeasonalHero theme={theme} libHref={LIB} />
     <main className="rl-main">
       <h1 className="rl-sr-only">InvStock Tracker</h1>
       <div className="rl-topline">
@@ -1270,7 +1274,7 @@ function Landing() {
 
       <HomeSeries data={series} no={3} />
     </main>
-    <Footer />
+    <Footer line={footLine(theme)} />
   </div>
 }
 
