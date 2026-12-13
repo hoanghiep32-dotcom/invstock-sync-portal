@@ -1,10 +1,10 @@
-// Giao diện trang chủ theo mùa và sự kiện: danh mục 17 mẫu, lịch tự bật và cách chọn giao diện đang áp dụng.
+// Giao diện trang chủ theo mùa và sự kiện: danh mục 20 mẫu, lịch tự bật và cách chọn giao diện đang áp dụng.
 // Dữ liệu từng mẫu (màu, chữ, hình) nằm ở public/seasonal/<id>.json, xuất từ bản thiết kế đã duyệt (2026-12-13).
 import { lunarToSolar, canChi, chiOf } from './lunar.js'
 
 export const SIMPLE = 'don-gian'
 
-// Các mẫu (17). Mẫu thuộc một dịp lễ, hoặc là chủ đề bật tay (manual).
+// Các mẫu (20). Mẫu thuộc một dịp lễ, hoặc là chủ đề bật tay (manual).
 export const DESIGNS = {
   tet: { name: 'Tết Nguyên đán', short: 'Câu đối, cành mai' },
   'thay-thuoc': { name: 'Ngày Thầy thuốc Việt Nam', short: 'Trái tim, nhịp tim' },
@@ -22,7 +22,10 @@ export const DESIGNS = {
   'van-hoa-viet': { name: 'Văn hóa Việt', short: 'Trống đồng, chim Lạc' },
   'bo-va-gau': { name: 'Bò và Gấu', short: 'Bò xanh, gấu đỏ' },
   'viet-nam-doc-lap': { name: 'Việt Nam độc lập', short: 'Bản đồ Tổ quốc' },
-  'tu-hao-viet-nam': { name: 'Tự hào Việt Nam', short: 'Cờ bay trên hoàng hôn' }
+  'tu-hao-viet-nam': { name: 'Tự hào Việt Nam', short: 'Cờ bay trên hoàng hôn' },
+  'dong-lua-viet-nam': { name: 'Đồng lúa Việt Nam', short: 'Ruộng bậc thang, em bé chăn trâu' },
+  'vuon-ra-bien-lon': { name: 'Vươn ra biển lớn', short: 'Ngư dân quăng chài lúc bình minh' },
+  'ngoai-giao-cay-tre': { name: 'Ngoại giao cây tre Việt Nam', short: 'Lũy tre làng, gánh hàng, cổng làng' }
 }
 
 // Dịp lễ theo thứ tự trong năm. date(y) trả về ngày lễ của năm y (Date, giờ địa phương).
@@ -41,7 +44,7 @@ export const OCCASIONS = [
   { id: 'giang-sinh', name: 'Giáng sinh', when: '25/12', date: y => D(y, 12, 25), designs: ['giang-sinh'] }
 ]
 // Chủ đề chỉ bật tay (không có lịch).
-export const MANUAL = ['van-hoa-viet', 'bo-va-gau', 'viet-nam-doc-lap', 'tu-hao-viet-nam']
+export const MANUAL = ['van-hoa-viet', 'bo-va-gau', 'viet-nam-doc-lap', 'tu-hao-viet-nam', 'dong-lua-viet-nam', 'vuon-ra-bien-lon', 'ngoai-giao-cay-tre']
 
 export const DEFAULT_SETTINGS = { version: 1, default: 'van-hoa-viet', pin: null, occasions: {} }
 export const BEFORE = 6, AFTER = 1
