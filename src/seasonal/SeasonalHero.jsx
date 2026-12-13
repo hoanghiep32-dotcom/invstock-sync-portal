@@ -1,5 +1,5 @@
 // Phần đầu trang chủ theo giao diện đang áp dụng (Tết, Quốc khánh, Văn hóa Việt…). "Giao diện đơn giản" thì không có gì.
-import React, { useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useState } from 'react'
 import { SUPABASE_URL, SUPABASE_KEY } from '../supabaseClient.js'
 import { resolveTheme, fillText, contextFor, DESIGNS, SIMPLE } from './catalog.js'
 import './seasonal.css'
@@ -20,8 +20,15 @@ export function loadDesign(id) {
   return designCache.get(id)
 }
 
-// Xem trước một mẫu bất kỳ: /?giao-dien=<mẫu> (nút "Xem trước" trong admin).
-const previewId = () => { try { return new URLSearchParams(window.location.search).get('giao-dien') } catch { return null } }
+// Xem trước một mẫu bất kỳ: /?giao-dien=<mẫu> (nút "Xem trước" trong admin). Giữ trong tab đó khi bấm sang trang khác.
+const PV = 'invstock_theme_preview'
+const previewId = () => {
+  try {
+    const q = new URLSearchParams(window.location.search).get('giao-dien')
+    if (q !== null) { if (q) sessionStorage.setItem(PV, q); else sessionStorage.removeItem(PV); return q || null }
+    return sessionStorage.getItem(PV)
+  } catch { return null }
+}
 
 // Giao diện cho trang chủ: đọc cài đặt (nhớ bản gần nhất để lần sau hiện ngay), tính theo ngày hôm nay, tải mẫu.
 export function useHomeTheme() {
@@ -69,8 +76,45 @@ export function themeVars(theme) {
 
 const html = s => ({ __html: s })
 
-export function SeasonalHero({ theme, libHref = '/thu-vien' }) {
+// Giao diện áp cho toàn bộ trang công khai: màu (biến --s-* trên <html>), phông, thanh trên, chân trang, dấu theo dõi.
+const SeasonCtx = createContext(null)
+export const useSeason = () => useContext(SeasonCtx)
+export function SeasonProvider({ children }) {
+  const theme = useHomeTheme()
   useThemeFonts(theme?.design?.fontq)
+  useEffect(() => {
+    const root = document.documentElement
+    const vars = themeVars(theme) || {}
+    for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v)
+    root.classList.toggle('season-on', !!theme)
+    if (theme) root.dataset.season = theme.design.id; else delete root.dataset.season
+    return () => { for (const k of Object.keys(vars)) root.style.removeProperty(k); root.classList.remove('season-on'); delete root.dataset.season }
+  }, [theme])
+  return <SeasonCtx.Provider value={theme}>{children}</SeasonCtx.Provider>
+}
+
+// Dấu theo dõi của giao diện (trống đồng, bông hoa, quyển sách…), thay cho ngôi sao.
+export function SeasonMark({ theme }) {
+  return <span className="rl-season-mark" aria-hidden="true" dangerouslySetInnerHTML={html(theme.design.cardmark)} />
+}
+
+// Chân trang theo mẫu: dải hoa văn (nếu có), logo, câu chúc, dòng miễn trừ.
+export function SeasonFooter({ theme, children }) {
+  const d = theme.design
+  return <footer className="rl-footer rl-season-footer">
+    {d.footart && <div className="rl-season-footart" aria-hidden="true" dangerouslySetInnerHTML={html(d.footart)} />}
+    <div className="rl-season-foot-inner">
+      <div className="rl-season-foot-top">
+        <span className="rl-season-foot-brand"><img src="/logo.svg" alt="" width="22" height="22" />InvStock Tracker</span>
+        {d.footline && <span className="rl-footer-line" dangerouslySetInnerHTML={html(fillText(d.footline, theme.ctx))} />}
+        <span className="rl-season-foot-copy">© {new Date().getFullYear()} InvStock · Thư viện nghiên cứu cổ phiếu</span>
+      </div>
+      <div className="rl-season-foot-note">{children}</div>
+    </div>
+  </footer>
+}
+
+export function SeasonalHero({ theme, libHref = '/thu-vien' }) {
   if (!theme) return null
   const d = theme.design, c = d.c, f = s => fillText(s, theme.ctx)
   return <section className="rl-season-hero" aria-label="Lời chào theo mùa" style={{ background: c.hero, color: c.herotext }}>
@@ -91,4 +135,3 @@ export function SeasonalHero({ theme, libHref = '/thu-vien' }) {
   </section>
 }
 
-export const footLine = theme => theme ? fillText(theme.design.footline || '', theme.ctx) : ''
