@@ -13,7 +13,7 @@ import EnglishRoutes from './english.jsx'
 import { EN, isEnPath, enPathFor, viPathFor } from './i18n.js'
 import EnglishLink from './enLink.jsx'
 import FactbookTab from './factbook.jsx'
-import { useHomeTheme, SeasonalHero, themeVars, footLine } from './seasonal/SeasonalHero.jsx'
+import { SeasonProvider, useSeason, SeasonalHero, SeasonFooter, SeasonMark } from './seasonal/SeasonalHero.jsx'
 import './landing.css'
 
 // Thư viện công khai v2 – giao diện đọc.
@@ -469,12 +469,15 @@ function TabStrip() {
   </div>
 }
 
-function Footer({ lang, line }) {
+function Footer({ lang }) {
+  const theme = useSeason()
+  if (theme && lang !== 'en') return <SeasonFooter theme={theme}>
+    Nội dung chỉ phục vụ nghiên cứu và tham khảo, không phải khuyến nghị mua bán chứng khoán. · <a href="/api/v1">API công khai</a>
+  </SeasonFooter>
   if (lang === 'en') return <footer className="rl-footer" lang="en">
     InvStock Tracker · For research and reference only; not a recommendation to buy or sell securities. Vietnamese is the original language of this library.
   </footer>
   return <footer className="rl-footer">
-    {line && <span className="rl-footer-line">{line}</span>}
     InvStock Tracker · Nội dung chỉ phục vụ nghiên cứu và tham khảo, không phải khuyến nghị mua bán chứng khoán. · <a href="/api/v1">API công khai</a>
   </footer>
 }
@@ -565,10 +568,11 @@ function useWatch() {
 }
 function StarButton({ item }) {
   const watched = useWatch().has(watchId(item))
-  return <button type="button" className={`rl-star ${watched ? 'on' : ''}`} aria-pressed={watched}
+  const theme = useSeason()
+  return <button type="button" className={`rl-star ${watched ? 'on' : ''}${theme ? ' rl-star-season' : ''}`} aria-pressed={watched}
     title={watched ? 'Bỏ khỏi danh sách theo dõi' : 'Thêm vào danh sách theo dõi'}
     onClick={e => { e.preventDefault(); e.stopPropagation(); toggleWatch(item) }}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" /></svg>
+    {theme ? <SeasonMark theme={theme} /> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" /></svg>}
     <span className="rl-sr">{watched ? 'Đang theo dõi' : 'Theo dõi'}</span>
   </button>
 }
@@ -1237,8 +1241,8 @@ function Landing() {
   const railRef = useRef(null)
   const { step, bind } = useAutoScroll(railRef, { enabled: ordered.length > 1 })
   const series = useHomeSeries()
-  const theme = useHomeTheme()
-  return <div className={`rl rl-landing${theme ? ' rl-season' : ''}`} style={themeVars(theme)}>
+  const theme = useSeason()
+  return <div className="rl rl-landing">
     <TopBar />
     <SeasonalHero theme={theme} libHref={LIB} />
     <main className="rl-main">
@@ -1274,7 +1278,7 @@ function Landing() {
 
       <HomeSeries data={series} no={3} />
     </main>
-    <Footer line={footLine(theme)} />
+    <Footer />
   </div>
 }
 
@@ -1314,6 +1318,7 @@ function LibraryHome() {
   const lastUpdate = useMemo(() => [...all, ...screenings].map(x => x.published_at).filter(Boolean).sort().pop(), [all, screenings])
   const hasFilters = FILTER_KEYS.some(k => f[k])
   const watchCount = all.filter(r => watch.has(watchId(r))).length
+  const theme = useSeason()
 
   return <div className="rl">
     <TopBar />
@@ -1350,7 +1355,7 @@ function LibraryHome() {
           <div className="rl-filter-bar">
             <div className="rl-chips" role="group" aria-label="Lọc theo kết luận">
               <button className={!f.decision && !f.watch && !f.narr ? 'active' : ''} onClick={() => set({ decision: '', watch: false, narr: false })}>Tất cả</button>
-              <button className={f.watch ? 'active rl-chip-watch' : 'rl-chip-watch'} onClick={() => set({ watch: !f.watch })} title="Chỉ hiện mã bạn đã gắn sao">★ Đã gắn sao <span>{watchCount}</span></button>
+              <button className={f.watch ? 'active rl-chip-watch' : 'rl-chip-watch'} onClick={() => set({ watch: !f.watch })} title="Chỉ hiện mã bạn đã gắn sao">{theme ? <SeasonMark theme={theme} /> : '★'} Đã gắn sao <span>{watchCount}</span></button>
               {narrByRecord.size > 0 && <button className={f.narr ? 'active' : ''} onClick={() => set({ narr: !f.narr })} title="Chỉ hiện mã đã có bài đọc dài cho bản hiện hành">Có bài đọc <span>{all.filter(r => narrByRecord.has(r.record_id)).length}</span></button>}
               {options.decisions.map(d => <button key={d} className={f.decision === d ? `active tone-${DECISION[d].tone}` : ''} onClick={() => set({ decision: f.decision === d ? '' : d })}>{DECISION[d].vi}</button>)}
             </div>
@@ -3749,7 +3754,7 @@ function useAuthEpoch() {
 
 export default function PublicLibrary() {
   const epoch = useAuthEpoch()
-  return <GlossaryProvider><LibraryRoutes key={epoch} /><CommandPalette /></GlossaryProvider>
+  return <SeasonProvider><GlossaryProvider><LibraryRoutes key={epoch} /><CommandPalette /></GlossaryProvider></SeasonProvider>
 }
 
 // Xem trước một file JSON v2 đúng như người đọc sẽ thấy (dùng trong admin, trước khi sync). Chỉ gọi máy chủ để lấy tiêu chí và thuật ngữ.
