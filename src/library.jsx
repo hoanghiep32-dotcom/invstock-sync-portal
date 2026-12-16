@@ -13,6 +13,7 @@ import EnglishRoutes from './english.jsx'
 import { EN, isEnPath, enPathFor, viPathFor } from './i18n.js'
 import EnglishLink from './enLink.jsx'
 import FactbookTab from './factbook.jsx'
+import IntelTab, { IntelHubPage } from './intelligence.jsx'
 import { SeasonProvider, useSeason, SeasonalHero, SeasonFooter, SeasonMark } from './seasonal/SeasonalHero.jsx'
 import './landing.css'
 
@@ -414,6 +415,7 @@ function LangSwitch() {
 
 function TopBar({ children, progress, lang }) {
   const ref = useRef(null)
+  const admin = useIsAdmin()
   useHeadHeight(ref)
   return <header className="rl-topbar" ref={ref}>
     <div className="rl-topbar-inner">
@@ -424,7 +426,7 @@ function TopBar({ children, progress, lang }) {
       <div className="rl-topbar-mid">{children}</div>
       <nav className="rl-topbar-nav">{lang === 'en'
         ? <><a href={EN}>English</a><a href={LIB} lang="vi">Stock Tracker</a><a href="/bai-viet" lang="vi">Bài viết</a></>
-        : <><a href={LIB}>Stock Tracker</a><a href="/bai-viet">Bài viết</a><a href="/thuat-ngu">Thuật ngữ</a><a href="/admin" className="rl-nav-admin">Admin</a></>}
+        : <><a href={LIB}>Stock Tracker</a><a href="/bai-viet">Bài viết</a><a href="/thuat-ngu">Thuật ngữ</a>{admin && <a href="/intelligence">Intelligence</a>}<a href="/admin" className="rl-nav-admin">Admin</a></>}
         <LangSwitch />
         <button type="button" className="rl-find rl-icon-btn" onClick={openPalette} title="Tìm kiếm (Ctrl/⌘ K)" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></button>
         <ThemeToggle /><AccountButton /></nav>
@@ -2281,7 +2283,9 @@ const PROFILE_TABS = [
   { id: 'du-lieu', title: 'Dữ liệu & định giá', narrOnly: true },
   { id: 'phien-ban', title: 'Phiên bản' },
   // Dashboard theo dõi: chỉ thành viên (hiện là admin) thấy tab; khách mở đường dẫn thì thấy thông báo.
-  { id: 'so-lieu', title: '🔒 Số liệu', membersOnly: true }
+  { id: 'so-lieu', title: '🔒 Số liệu', membersOnly: true },
+  // InvStock Intelligence (pilot 2026-12): chỉ admin thấy tab.
+  { id: 'intelligence', title: '🔒 Intelligence', membersOnly: true }
 ]
 // Hai tab cũ Cập nhật và Lịch sử đã gộp vào Phiên bản; địa chỉ cũ vẫn mở đúng tab mới.
 const LEGACY_TABS = { 'cap-nhat': 'phien-ban', 'lich-su': 'phien-ban' }
@@ -2469,6 +2473,7 @@ function ResearchPage({ ticker, exchange, tab }) {
           {tab === 'chuyen-de' && <TopicsTab item={item} notes={notes} current={data} narrs={narrs} arts={arts} />}
           {tab === 'phien-ban' && <VersionsTab item={item} history={history} currentId={data.record_id} />}
           {tab === 'so-lieu' && <FactbookTab item={item} />}
+          {tab === 'intelligence' && <IntelTab item={item} />}
         </>}
       </main>
       {(overview || reading) && <BackToTop />}
@@ -3733,6 +3738,7 @@ function LibraryRoutes() {
   if (path[0] === 'en') return <EnglishRoutes key={url.pathname + url.search} path={path} search={url.search} TopBar={TopBar} Footer={Footer} SectionNav={SectionNav} />
   if (path[0] === 'bai-viet') return <ArticlesRoute key={url.pathname + url.search} path={path} search={url.search} TopBar={TopBar} Footer={Footer} openTab={upsertTab} />
   if (path[0] === 'thuat-ngu') return <GlossaryPage key={url.pathname} slug={path[1] ? decodeURIComponent(path[1]) : ''} TopBar={TopBar} Footer={Footer} />
+  if (path[0] === 'intelligence') return <IntelHubPage TopBar={TopBar} Footer={Footer} />
   if (path[0] === 'thu-vien') return <LibraryHome key={loc} />
   return <Landing key={loc} />
 }

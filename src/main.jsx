@@ -9,6 +9,7 @@ import ReadersAdminPanel from './readersAdmin.jsx'
 import PricesAdminPanel from './pricesAdmin.jsx'
 import { MissingTicker } from './tickerCatalog.jsx'
 import FactbookAdminPanel from './factbookAdmin.jsx'
+import IntelligenceAdminPanel from './intelligenceAdmin.jsx'
 import NarrativesAdminPanel from './narrativesAdmin.jsx'
 import ArticlesAdminPanel from './articlesAdmin.jsx'
 import ArticleEditor from './articleEditor.jsx'
@@ -392,6 +393,7 @@ const ADMIN_TABS = [
   { id: 'tong-quan', label: 'Hôm nay', group: 'Hằng ngày', icon: 'M5 12l4 4L19 6' },
   { id: 'lich', label: 'Lịch', group: 'Hằng ngày', icon: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5' },
   { id: 'co-phieu', label: 'Tổng quan cổ phiếu', group: 'Hằng ngày', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
+  { id: 'intelligence', label: 'Intelligence', group: 'Hằng ngày', icon: 'M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3zM9.5 20h5' },
   { id: 'nhat-ky', label: 'Nhật ký', group: 'Hằng ngày', icon: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z' },
   // Hồ sơ một mã (#ma/HPG): trang con của Tổng quan cổ phiếu, mở bằng cách bấm vào mã ở bất cứ đâu.
   { id: 'ma', label: 'Hồ sơ mã', group: 'Hằng ngày', parent: 'co-phieu', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
@@ -499,6 +501,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab === 'tong-quan' && <TodayPanel session={session} lists={lists} setFilter={setFilter} />}
     {tab === 'lich' && <CalendarPanel session={session} />}
     {tab === 'co-phieu' && <AdminOverview session={session} lists={lists} onOpen={t => { setFilter(t); go('xuat-ban') }} />}
+    {tab === 'intelligence' && <IntelligenceAdminPanel />}
     {tab === 'nhat-ky' && <LogPanel session={session} lists={lists} />}
     {tab === 'ma' && <TickerProfile session={session} lists={lists} setFilter={setFilter} />}
     {tab === 'nhap' && <SyncPanel session={session} pub={lists.pub} onSynced={() => setRefreshKey(k => k + 1)} onNext={t => { setFilter(t); go('xuat-ban') }} />}
