@@ -9,6 +9,7 @@ import ReadersAdminPanel from './readersAdmin.jsx'
 import PricesAdminPanel from './pricesAdmin.jsx'
 import { MissingTicker } from './tickerCatalog.jsx'
 import FactbookAdminPanel from './factbookAdmin.jsx'
+import RegistryAdminPanel from './registryAdmin.jsx'
 import NarrativesAdminPanel from './narrativesAdmin.jsx'
 import ArticlesAdminPanel from './articlesAdmin.jsx'
 import ArticleEditor from './articleEditor.jsx'
@@ -407,6 +408,7 @@ const ADMIN_TABS = [
   { id: 'giao-dien', label: 'Giao diện', group: 'Giao diện website', icon: 'M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 9.8C22 6 17.5 3 12 3zM6.5 12h.01M9.5 7.5h.01M14.5 7.5h.01M17.5 11h.01' },
   { id: 'thuat-ngu', label: 'Thuật ngữ', group: 'Tham chiếu', icon: 'M6 4h12v16H6zM9 8h6M9 12h6M9 16h3' },
   { id: 'so-lieu', label: 'Số liệu (Factbook)', group: 'Tham chiếu', icon: 'M4 4h16v16H4zM4 10h16M10 4v16' },
+  { id: 'registry', label: 'Metric Registry', group: 'Tham chiếu', icon: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5' },
   { id: 'gia', label: 'Giá thị trường', group: 'Tham chiếu', icon: 'M3 17l6-6 4 4 8-8M15 7h6v6' },
   { id: 'bao-mat', label: 'Bảo mật', group: 'Tham chiếu', icon: 'M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6zM9 12l2 2 4-4' },
   ...(ACCOUNTS_ENABLED ? [{ id: 'nguoi-doc', label: 'Người đọc', group: 'Tham chiếu', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' }] : [])
@@ -519,6 +521,7 @@ function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
     {tab === 'anh' && <MediaAdminPanel session={session} />}
     {tab === 'giao-dien' && <ThemeAdminPanel session={session} />}
     {tab === 'so-lieu' && <FactbookAdminPanel session={session} callFn={callFn} />}
+    {tab === 'registry' && <RegistryAdminPanel session={session} callFn={callFn} />}
     {tab === 'gia' && <PricesAdminPanel session={session} />}
     {tab === 'bao-mat' && <SecurityPanel session={session} />}
     {ACCOUNTS_ENABLED && tab === 'nguoi-doc' && <ReadersAdminPanel session={session} />}
