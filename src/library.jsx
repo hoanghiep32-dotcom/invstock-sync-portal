@@ -1713,12 +1713,16 @@ function ValuationBlock({ v }) {
   const pos = x => `${((x - lo) / (hi - lo || 1)) * 100}%`
   const names = { bear: 'Xấu', base: 'Cơ sở', bull: 'Tốt' }
   const sameMethod = scen.every(x => x.method && x.method === scen[0].method)
+  // Giá hiện tại ghi trên trục, Mua tối đa ghi dưới trục: hai vạch gần nhau không đè nhãn.
+  // Nếu giá hiện tại sát một kịch bản (nhãn kịch bản cũng ở trên), đẩy nhãn giá lên hàng thứ hai.
+  const frac = x => (x - lo) / (hi - lo || 1)
+  const priceHigh = isNum(v.price) && scen.some(s => isNum(s.value) && Math.abs(frac(s.value) - frac(v.price)) < 0.16)
   return <>
-    {marks.length > 1 && <div className="rl-scale" aria-label="Thang định giá">
+    {marks.length > 1 && <div className={`rl-scale${priceHigh ? ' price-high' : ''}`} aria-label="Thang định giá">
       <div className="rl-scale-track">
         {isNum(scen[0].value) && isNum(scen[2].value) && <div className="rl-scale-range" style={{ left: pos(scen[0].value), width: `calc(${pos(scen[2].value)} - ${pos(scen[0].value)})` }} />}
         {scen.filter(s => isNum(s.value)).map(s => <div key={s.k} className={`rl-scale-mark scen ${s.k}`} style={{ left: pos(s.value) }}><span>{names[s.k]}<b>{price(s.value)}</b></span></div>)}
-        {isNum(v.price) && <div className="rl-scale-mark price" style={{ left: pos(v.price) }}><span>Giá hiện tại<b>{price(v.price)}</b></span></div>}
+        {isNum(v.price) && <div className={`rl-scale-mark price${priceHigh ? ' high' : ''}`} style={{ left: pos(v.price) }}><span>Giá hiện tại<b>{price(v.price)}</b></span></div>}
         {isNum(v.max_buy) && <div className="rl-scale-mark maxbuy" style={{ left: pos(v.max_buy) }}><span>Mua tối đa<b>{price(v.max_buy)}</b></span></div>}
       </div>
     </div>}
