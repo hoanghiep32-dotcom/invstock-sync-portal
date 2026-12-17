@@ -9,6 +9,7 @@
 //            | { action: "reopen", obs_id, note? }                trở lại ứng viên
 //            | { action: "log", obs_id }                          nhật ký thay đổi
 // Không ghi vào lib_records/payload. Không tự nâng trạng thái.
+// Từ Metric Registry (2026-12-16): Monitor chỉ dùng mã status=active; mã draft/hold không hiện.
 import { cors, json, serviceClient, requireAdmin, HttpError } from "../_shared/common.ts";
 
 const OBS = "obs_id,ticker,exchange,metric_id,period_type,period_end,scope,definition_version,value,unit,value_raw,unit_raw,name_raw,period_raw,classification,verification_raw,source_ids,method,missing_reason,preview_ok,record_id,note_version_id,json_pointer,status,source_locator,review_note,reviewed_at,created_at";
@@ -40,7 +41,7 @@ async function sourcesFor(db: any, obs: any[]) {
 
 async function monitor(db: any, ticker: string, preview: boolean) {
   const [d, o] = await Promise.all([
-    db.from("lib_metric_defs").select(DEFS).order("grp").order("sort"),
+    db.from("lib_metric_defs").select(DEFS).eq("status", "active").order("grp").order("sort"),
     db.from("lib_observations").select(OBS).eq("ticker", ticker).neq("status", "rejected").order("period_end"),
   ]);
   if (d.error || o.error) throw d.error || o.error;

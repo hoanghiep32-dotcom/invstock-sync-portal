@@ -1,0 +1,30 @@
+/* Admin › Metric Registry */
+.reg{display:flex;flex-direction:column;gap:12px}
+.reg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.reg-head h2{margin:0 0 4px}
+.reg-tabs{display:flex;gap:4px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px}
+.reg-tabs button{background:none;border:1px solid transparent;border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--muted);font:inherit}
+.reg-tabs button.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-soft);font-weight:600}
+.reg-search{margin-left:auto;min-width:220px}
+.reg-filter{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.reg-table{width:100%;border-collapse:collapse;font-size:var(--fs-sm,14px)}
+.reg-table th{text-align:left;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
+.reg-table td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+.reg-table tr.st-draft td,.reg-table tr.st-hold td{background:var(--surface-2)}
+.reg-table tr.st-deprecated td{opacity:.55}
+.reg-table tr.reg-note td{border-bottom:1px solid var(--line);padding-top:0}
+.reg .small{font-size:var(--fs-xs,12px)}
+.reg .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}
+.reg-pill{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:var(--fs-xs,12px);background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.reg-pill.core{background:var(--accent-soft);color:var(--accent)}
+.reg-pill.ok{background:#e3f4ea;color:#1d6b3f;margin:0}
+.reg-pill.wait{background:#fdf1dc;color:#8a5a00;margin:0}
+.reg-pill.no{margin:0}
+.reg-form{border:1px solid var(--line);border-radius:var(--radius,8px);padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.reg-form-row{display:flex;gap:10px;flex-wrap:wrap}
+.reg-form label{display:flex;flex-direction:column;gap:3px;font-size:var(--fs-xs,12px);color:var(--muted);min-width:120px;flex:1}
+.reg-form label.wide{flex:2;min-width:220px}
+.reg-form-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.reg-queue h3{margin:8px 0}
+.reg-table td code{white-space:nowrap}
+.reg-table td:first-child{min-width:150px}
