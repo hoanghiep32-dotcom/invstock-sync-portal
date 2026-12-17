@@ -228,7 +228,10 @@ a.rl-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow
 .rl-scale-mark.scen span{bottom:20px}
 .rl-scale-mark.price,.rl-scale-mark.maxbuy{width:4px;height:26px;border-radius:2px;border:0}
 .rl-scale-mark.price{background:var(--text)}.rl-scale-mark.maxbuy{background:var(--green)}
-.rl-scale-mark.price span,.rl-scale-mark.maxbuy span{top:30px}
+.rl-scale-mark.maxbuy span{top:30px}
+.rl-scale-mark.price span{bottom:30px}
+.rl-scale-mark.price.high span{bottom:70px}
+.rl-scale.price-high{padding-top:96px}
 .rl-scale-mark.bear{border-color:var(--red)}.rl-scale-mark.base{border-color:var(--blue)}.rl-scale-mark.bull{border-color:var(--green)}
 .rl-scenarios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
 .rl-scen-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
