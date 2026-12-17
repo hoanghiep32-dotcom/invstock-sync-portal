@@ -20,6 +20,7 @@
 //      { action: "scan" }              (admin, hoặc lịch pg_cron với header x-cron-key)
 import { cors, json, serviceClient, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
 import { packageOf, validate } from "../_shared/intel.ts";
+import { readZip } from "../../../src/zipRead.js";
 
 const SCOPE = "openid email https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -165,6 +166,56 @@ async function registryOutbox(db: any, drive: Drive, ifaceId?: string, receiptsI
   return out;
 }
 
+/* ---------- Làn thử nghiệm _SANDBOX (Registry DB17) ----------
+   Chỉ file ZIP đúng mẫu tên trong thư mục gốc/_SANDBOX. Giải nén trong bộ nhớ, gửi nguyên văn từng file cho
+   invstock.lib_registry_stage_package (DB kiểm READY → manifest → sha256 từng file, kind/cờ sandbox, rồi validator + cổng
+   và chỉ ghi lib_observations_stage). Mỗi (file id, md5) xử lý một lần; gói bị từ chối có biên nhận rejected. */
+const SANDBOX_ZIP = /^[A-Z0-9][A-Z0-9_]*_STAGING_v\d{3}\.zip$/;
+const SANDBOX_MAX_BYTES = 5 * 1024 * 1024;
+
+async function sandboxLane(db: any, drive: Drive, sandboxId?: string) {
+  const out: unknown[] = [];
+  if (!sandboxId) return out;
+  const files = await drive.list(`'${q(sandboxId)}' in parents and trashed = false and mimeType != '${FOLDER}'`, "id,name,md5Checksum,size");
+  for (const f of files.filter((x: any) => SANDBOX_ZIP.test(x.name)).slice(0, 5)) {
+    const { data: seen } = await db.from("lib_registry_stage_packages").select("package_id").eq("drive_file_id", f.id).eq("drive_md5", f.md5Checksum ?? "").limit(1);
+    if (seen?.length) continue;
+    const { data: rej } = await db.from("lib_registry_receipts").select("receipt_id").eq("source_file_id", f.id).eq("status", "rejected").contains("body", { drive_md5: f.md5Checksum ?? "" }).limit(1);
+    if (rej?.length) continue;
+    let zipSha = "";
+    try {
+      if (Number(f.size ?? 0) > SANDBOX_MAX_BYTES) throw new Error("stage_reject: zip_too_large");
+      const bytes = await drive.bytes(f.id);
+      zipSha = await sha256Hex(bytes);
+      const entries = await readZip(new Blob([bytes]));
+      const texts: Record<string, string> = {};
+      for (const e of entries) {
+        if (e.name.startsWith("__MACOSX/") || e.name.split("/").pop()!.startsWith(".")) continue;
+        if (e.name.includes("/") || e.name.includes("\\") || e.name.includes("..")) throw new Error(`stage_reject: nested_or_unsafe_path:${e.name}`);
+        if (Object.keys(texts).length >= 20) throw new Error("stage_reject: too_many_files");
+        const b = await e.bytes();
+        if (b.length > 2 * 1024 * 1024) throw new Error(`stage_reject: file_too_large:${e.name}`);
+        texts[e.name] = new TextDecoder("utf-8", { fatal: true }).decode(b);
+      }
+      const meta = { folder: "_SANDBOX", zip_name: f.name, zip_sha256: zipSha, drive_file_id: f.id, drive_md5: f.md5Checksum ?? null };
+      const { data, error } = await db.rpc("lib_registry_stage_package", { p_meta: meta, p_files: texts, p_acl_ok: true });
+      if (error) throw new Error(error.message);
+      out.push({ name: f.name, result: data });
+    } catch (e) {
+      const msg = (e as Error).message;
+      const ts = new Date().toISOString().replace(/[-:]/g, "").slice(0, 13) + "Z";
+      const key = `RECEIPT_STAGE_${f.name.replace(/\.zip$/, "").replace(/[^A-Za-z0-9_-]/g, "_")}_${ts}_REJECTED`;
+      await db.from("lib_registry_receipts").insert({
+        receipt_key: key, batch_key: f.name, source_file_name: f.name, source_file_id: f.id,
+        source_sha256: zipSha || "0".repeat(64), status: "rejected", counts: {}, reasons: [msg],
+        body: { kind: "INVSTOCK_STAGE_PACKAGE_RECEIPT", receipt_key: key, status: "rejected", zip_name: f.name, zip_sha256: zipSha || null, drive_md5: f.md5Checksum ?? "", reason: msg, production_writes: 0 },
+      });
+      out.push({ name: f.name, error: msg });
+    }
+  }
+  return out;
+}
+
 /* ---------- Quét ---------- */
 
 const sanitize = (s: string) => s.replace(/[^A-Za-z0-9_.-]+/g, "_").slice(0, 80);
@@ -196,6 +247,8 @@ async function scan(db: any) {
 
   // 1b) Metric Registry: đẩy bản xuất (00_DATA_INTERFACE) và biên nhận lô Research (02_RECEIPTS) chưa lên Cloud 2
   detail.registry = await registryOutbox(db, drive, ifaceId, receiptsId).catch((e) => ({ error: (e as Error).message }));
+  // 1c) Làn thử nghiệm _SANDBOX: chỉ staging; biên nhận được tải ở lượt quét kế tiếp
+  detail.sandbox = await sandboxLane(db, drive, byName("_SANDBOX")).catch((e) => ({ error: (e as Error).message }));
 
   // 2) Gói READY trong 01_INTELLIGENCE (duyệt cây, sâu tối đa 4 tầng)
   const ready: { file: any; folder: string; path: string; ticker: string }[] = [];
