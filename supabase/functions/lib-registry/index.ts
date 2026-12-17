@@ -8,15 +8,20 @@
 //   alias_retire { alias_id, note }
 //   metric_status { metric_id, status, note } đổi trạng thái mã (draft | active | hold | deprecated)
 //   entity_save { entity_id, name, kind, ticker?, parent_entity_id?, members?, note? }
-//   export                                    tạo bản Registry vN (JSON + sha256) để giao cho Research qua Cloud 2
-//   export_get { version }
+//   export { effective_at? }                  tạo bản Registry vN trong database (invstock.lib_registry_build_export: nội dung = body::text,
+//                                             sha256 trên đúng chuỗi đó). Bộ quét lib-intel-drive tự đẩy file lên Cloud 2 / 00_DATA_INTERFACE.
+//   export_get { version }                    tải lại đúng từng byte, kiểm sha256
+//   export_approve { version }                Founder duyệt bản xuất sau nghiệm thu (không tự đổi trạng thái mã)
+// (2026-12-17) catalog trả thêm quan hệ mã, quan hệ đối tượng, biên nhận lô Research.
 // Không ghi lib_observations, không sửa gói gốc, không đổi trạng thái xác minh của quan sát.
 import { cors, json, serviceClient, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
 
-const DEFS = "metric_id,sector,grp,sort,is_core,name_vi,unit,flow,definition,scope_note,chart_ok,definition_version,status,kind,time_basis,formula_expr,formula_exec_allowed,unit_scale,currency,dimension_schema,parent_metric_id,review_status,review_note,valid_from,updated_at";
-const ALIAS = "alias_id,source_system,ticker,legacy_key,label_raw,unit_raw,action,target_metric_id,dims,scope,period_type_rule,alias_version,status,import_allowed,source_review_file,source_review_sha256,note,decided_at,created_at";
-const ENT = "entity_id,name,kind,ticker,parent_entity_id,members,note";
-const ACTIONS = ["REUSE_EXISTING", "NEW_DEFINITION", "HOLD_DEFINITION", "HOLD_PERIOD_SCOPE", "HOLD_STAKE_BASIS", "DERIVED_ONLY", "GAP_ONLY", "EVENT_ONLY", "SCENARIO_ONLY", "UNKNOWN"];
+const DEFS = "metric_id,sector,grp,sort,is_core,name_vi,unit,flow,definition,scope_note,chart_ok,definition_version,status,kind,time_basis,formula_expr,formula_exec_allowed,unit_scale,currency,dimension_schema,parent_metric_id,review_status,review_note,valid_from,proposal_source,updated_at";
+const ALIAS = "alias_id,source_system,ticker,legacy_key,label_raw,unit_raw,action,target_metric_id,dims,scope,period_type_rule,alias_version,status,import_allowed,source_review_file,source_review_sha256,note,decided_at,created_at,route_raw,batch_key";
+const ENT = "entity_id,name,legal_name,kind,ticker,exchange,fiscal_year_end,valid_from,valid_to,status,aliases,parent_entity_id,members,note,source";
+const EXP = "version,sha256,bytes,created_at,effective_at,approval_status,approved_at,file_name,drive_file_id,uploaded_at";
+const NULL_TARGET_OK = ["SCENARIO_ONLY", "UNKNOWN", "MODEL_ONLY", "GAP_ONLY", "EVENT_ONLY"];
+const ACTIONS = ["REUSE_EXISTING", "NEW_DEFINITION", "HOLD_DEFINITION", "HOLD_PERIOD_SCOPE", "HOLD_STAKE_BASIS", "DERIVED_ONLY", "GAP_ONLY", "EVENT_ONLY", "SCENARIO_ONLY", "MODEL_ONLY", "UNKNOWN"];
 const SCOPES = ["consolidated", "separate", "research_loan_book", "regulatory_consolidated_tbc", "proxy", "unknown"];
 
 const tickerOf = (v: unknown) => {
@@ -80,33 +85,6 @@ function classify(obs: any[], aliases: any[], defs: Map<string, any>) {
   return { mapped, held, unmapped, counts: { keys: seen.size, mapped: mapped.length, held: held.length, unmapped: unmapped.length } };
 }
 
-async function buildExport(db: any) {
-  const [{ list }, aliases, ents, last] = await Promise.all([
-    defsMap(db), activeAliases(db),
-    db.from("lib_entities").select(ENT).order("entity_id"),
-    db.from("lib_registry_exports").select("version").order("version", { ascending: false }).limit(1).maybeSingle(),
-  ]);
-  if (ents.error || last.error) throw ents.error || last.error;
-  const version = (last.data?.version ?? 0) + 1;
-  const body = {
-    kind: "INVSTOCK_METRIC_REGISTRY",
-    registry_version: version,
-    generated_at: new Date().toISOString(),
-    rules: [
-      "Chỉ mã status=active được nhập vào bảng quan sát; draft/hold chỉ để góp ý.",
-      "Ánh xạ có version; đổi ánh xạ = version mới, không ghi đè. Gói gốc và hash không bị sửa.",
-      "Khóa chuỗi: ticker + metric_id + period_type + period_start/period_end + scope + definition_version + dims; nhiều nguồn cùng tồn tại, mỗi chuỗi một nguồn ưu tiên.",
-      "null ≠ 0; null phải có lý do. Ánh xạ không nâng trạng thái xác minh.",
-    ],
-    metrics: list.map(({ updated_at, ...m }: any) => m),
-    aliases: aliases.map(({ created_at, decided_at, ...a }: any) => a),
-    entities: ents.data ?? [],
-  };
-  const text = canon(body);
-  const bytes = new TextEncoder().encode(text);
-  return { version, body, sha256: await sha256Hex(bytes), bytes: bytes.length };
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const svc = serviceClient();
@@ -121,10 +99,16 @@ Deno.serve(async (req) => {
       const [{ list }, aliases, ents, exps] = await Promise.all([
         defsMap(db), activeAliases(db),
         db.from("lib_entities").select(ENT).order("entity_id"),
-        db.from("lib_registry_exports").select("version,sha256,bytes,created_at").order("version", { ascending: false }).limit(20),
+        db.from("lib_registry_exports").select(EXP).order("version", { ascending: false }).limit(20),
       ]);
       if (ents.error || exps.error) throw ents.error || exps.error;
-      return json({ success: true, defs: list, aliases, entities: ents.data, exports: exps.data });
+      const [rel, erel, rc] = await Promise.all([
+        db.from("lib_metric_relations").select("rel_id,child_metric_id,parent_metric_id,relation,compare_allowed,condition,status,source_file").neq("status", "retired").order("rel_id"),
+        db.from("lib_entity_relations").select("rel_id,parent_entity_id,child_entity_id,basis,pct,as_of,valid_from,valid_to,status,source,note").neq("status", "retired").order("rel_id"),
+        db.from("lib_registry_receipts").select("receipt_key,batch_key,source_file_name,source_sha256,status,registry_version,counts,drive_file_id,uploaded_at,created_at").order("receipt_id", { ascending: false }).limit(50),
+      ]);
+      if (rel.error || erel.error || rc.error) throw rel.error || erel.error || rc.error;
+      return json({ success: true, defs: list, aliases, entities: ents.data, exports: exps.data, relations: rel.data, entity_relations: erel.data, receipts: rc.data });
     }
 
     if (a === "validate") {
@@ -159,13 +143,14 @@ Deno.serve(async (req) => {
       const action = String(body.action_code ?? "");
       if (!ACTIONS.includes(action)) throw new HttpError(400, "invalid_action_code");
       const target = text(body.target_metric_id, 64);
-      if (!["SCENARIO_ONLY", "UNKNOWN"].includes(action) && !target) throw new HttpError(400, "target_metric_required");
+      if (!NULL_TARGET_OK.includes(action) && !target) throw new HttpError(400, "target_metric_required");
       const { by } = await defsMap(db);
       if (target && !by.has(target)) throw new HttpError(400, "target_metric_not_found");
       const scope = text(body.scope, 40);
       if (scope && !SCOPES.includes(scope)) throw new HttpError(400, "invalid_scope");
       const dims = obj(body.dims);
-      const { data: cur, error: ce } = await db.from("lib_metric_aliases").select(ALIAS).eq("ticker", ticker).eq("legacy_key", legacy_key).neq("status", "retired").order("alias_version", { ascending: false }).limit(1).maybeSingle();
+      const ss = body.source_system === "record_path" ? "record_path" : "research_package";
+      const { data: cur, error: ce } = await db.from("lib_metric_aliases").select(ALIAS).eq("ticker", ticker).eq("legacy_key", legacy_key).eq("source_system", ss).neq("status", "retired").order("alias_version", { ascending: false }).limit(1).maybeSingle();
       if (ce) throw ce;
       const same = cur && cur.action === action && cur.target_metric_id === target && canon(cur.dims) === canon(dims) && (cur.scope ?? null) === scope;
       if (same) {
@@ -176,7 +161,7 @@ Deno.serve(async (req) => {
         return json({ success: true, alias: data });
       }
       const row = {
-        source_system: cur?.source_system ?? "research_package", ticker, legacy_key,
+        source_system: ss, ticker, legacy_key, batch_key: cur?.batch_key ?? null,
         label_raw: text(body.label_raw, 200) ?? cur?.label_raw ?? null, unit_raw: text(body.unit_raw, 40) ?? cur?.unit_raw ?? null,
         action, target_metric_id: target, dims, scope, period_type_rule: text(body.period_type_rule, 40),
         alias_version: (cur?.alias_version ?? 0) + 1, status: "accepted", note: text(body.note, 1000),
@@ -241,24 +226,34 @@ Deno.serve(async (req) => {
     }
 
     if (a === "export") {
-      const ex = await buildExport(db);
-      const { error } = await db.from("lib_registry_exports").insert({ version: ex.version, sha256: ex.sha256, bytes: ex.bytes, body: ex.body, created_by: actor });
-      if (error) {
-        if ((error as any).code === "23505") throw new HttpError(409, "export_version_conflict");
-        throw error;
-      }
-      await log(db, "export", String(ex.version), "export", actor, null, { sha256: ex.sha256, bytes: ex.bytes });
-      return json({ success: true, version: ex.version, sha256: ex.sha256, bytes: ex.bytes, text: canon(ex.body) });
+      const eff = body.effective_at ? new Date(String(body.effective_at)) : new Date();
+      if (Number.isNaN(eff.getTime())) throw new HttpError(400, "invalid_effective_at");
+      const { data, error } = await db.rpc("lib_registry_build_export", { p_effective_at: eff.toISOString(), p_actor: actor });
+      if (error) throw error;
+      const ex = Array.isArray(data) ? data[0] : data;
+      return json({ success: true, version: ex.version, sha256: ex.sha256, bytes: ex.bytes, file_name: ex.file_name });
     }
 
     if (a === "export_get") {
       const v = Number(body.version);
       if (!Number.isInteger(v) || v < 1) throw new HttpError(400, "invalid_version");
-      const { data, error } = await db.from("lib_registry_exports").select("version,sha256,bytes,body,created_at").eq("version", v).maybeSingle();
+      const { data, error } = await db.from("lib_registry_exports").select(`${EXP},body_text`).eq("version", v).maybeSingle();
       if (error) throw error;
       if (!data) throw new HttpError(404, "export_not_found");
-      const t = canon(data.body);
-      return json({ success: true, version: data.version, sha256: data.sha256, bytes: data.bytes, created_at: data.created_at, text: t, sha_ok: (await sha256Hex(new TextEncoder().encode(t))) === data.sha256 });
+      if (!data.body_text) throw new HttpError(409, "export_has_no_text");
+      const { body_text, ...meta } = data;
+      return json({ success: true, ...meta, text: body_text, sha_ok: (await sha256Hex(new TextEncoder().encode(body_text))) === data.sha256 });
+    }
+
+    if (a === "export_approve") {
+      const v = Number(body.version);
+      if (!Number.isInteger(v) || v < 1) throw new HttpError(400, "invalid_version");
+      const { data, error } = await db.from("lib_registry_exports").update({ approval_status: "approved", approved_by: actor, approved_at: new Date().toISOString() })
+        .eq("version", v).eq("approval_status", "for_acceptance").select(EXP).maybeSingle();
+      if (error) throw error;
+      if (!data) throw new HttpError(409, "export_not_pending");
+      await log(db, "export", String(v), "approve", actor, { approval_status: "for_acceptance" }, { approval_status: "approved" });
+      return json({ success: true, export: data });
     }
 
     throw new HttpError(400, "unknown_action");
