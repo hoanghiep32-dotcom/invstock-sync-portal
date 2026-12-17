@@ -32,5 +32,7 @@ alter table lib_entities drop constraint if exists lib_entities_kind_check;
 alter table lib_entities add constraint lib_entities_kind_check check (kind = any (array['company','state_holder','group','fund','other']));
 alter table lib_registry_exports drop column if exists manifest;
 delete from lib_registry_receipts where batch_key = 'REGISTRY_W1_v001';
+-- Nhật ký loại rule/plan/test chỉ có từ W1 (vd. bằng chứng DB14) bị xóa cùng khi hoàn tác toàn bộ
+delete from lib_registry_log where object in ('rule','plan','test');
 alter table lib_registry_log drop constraint if exists lib_registry_log_object_check;
 alter table lib_registry_log add constraint lib_registry_log_object_check check (object = any (array['metric','alias','entity','export','observation','relation','entity_relation','receipt','batch']));
