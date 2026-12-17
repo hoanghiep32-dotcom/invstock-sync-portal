@@ -14,7 +14,7 @@ export async function packageOf(files: unknown) {
   for (const name of FILE_NAMES) {
     if (f[name] === undefined || f[name] === null) continue;
     if (typeof f[name] !== "string") throw new HttpError(400, `file_not_text_${name}`);
-    const s = (f[name] as string).replace(/^﻿/, "");
+    const s = (f[name] as string).replace(/^\uFEFF/, "");
     const b = enc.encode(s);
     if (b.length > MAX_FILE) throw new HttpError(413, `file_too_large_${name}`);
     texts[name] = s;
