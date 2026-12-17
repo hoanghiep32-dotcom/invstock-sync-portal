@@ -8,14 +8,16 @@ import './registryAdmin.css'
 
 const MSTATUS = { active: 'Đang dùng', draft: 'Nháp', hold: 'Tạm giữ', deprecated: 'Ngừng dùng' }
 const KIND = { observation: 'Quan sát', derived: 'Dẫn xuất (chỉ tính)', event: 'Sự kiện / phương án', scenario: 'Kịch bản' }
-const SECTOR = { bank: 'Ngân hàng', cross: 'Dùng chung', real_estate: 'Bất động sản', retail_jewelry: 'Bán lẻ trang sức', technology: 'Công nghệ' }
+const SECTOR = { bank: 'Ngân hàng', cross: 'Dùng chung', market: 'Thị trường', real_estate: 'Bất động sản', retail_jewelry: 'Bán lẻ trang sức', technology: 'Công nghệ' }
 const ACTION = {
   REUSE_EXISTING: 'Dùng mã có sẵn', NEW_DEFINITION: 'Mã mới', HOLD_DEFINITION: 'Giữ: chờ định nghĩa', HOLD_PERIOD_SCOPE: 'Giữ: chờ kỳ/phạm vi',
   HOLD_STAKE_BASIS: 'Giữ: chờ loại sở hữu', DERIVED_ONLY: 'Chỉ tính, không lưu', GAP_ONLY: 'Chỉ ghi điểm trống', EVENT_ONLY: 'Đưa vào sự kiện',
-  SCENARIO_ONLY: 'Đưa vào kịch bản', UNKNOWN: 'Chưa hiểu nghĩa',
+  SCENARIO_ONLY: 'Đưa vào kịch bản', MODEL_ONLY: 'Dự phóng / mô hình, không phải quan sát', UNKNOWN: 'Chưa hiểu nghĩa',
 }
 const SCOPES = ['', 'consolidated', 'separate', 'research_loan_book', 'regulatory_consolidated_tbc', 'proxy', 'unknown']
-const TABS = [['metrics', 'Danh mục chỉ tiêu'], ['aliases', 'Ánh xạ mã cũ'], ['queue', 'Chờ ánh xạ'], ['entities', 'Đối tượng'], ['exports', 'Bản xuất']]
+const TABS = [['metrics', 'Danh mục chỉ tiêu'], ['aliases', 'Ánh xạ mã cũ'], ['queue', 'Chờ ánh xạ'], ['entities', 'Đối tượng'], ['receipts', 'Biên nhận lô'], ['exports', 'Bản xuất']]
+const APPROVAL = { for_acceptance: 'Chờ nghiệm thu', approved: 'Đã duyệt', superseded: 'Đã thay thế' }
+const RCPT = { accepted: 'Đã nhận', held: 'Tạm giữ', rejected: 'Từ chối' }
 const dimText = d => Object.entries(d || {}).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join('|') : typeof v === 'object' && v !== null ? JSON.stringify(v) : v}`).join(', ')
 
 function download(name, text) {
@@ -34,7 +36,7 @@ function AliasForm({ init, defs, onSave, onCancel, busy }) {
     e.preventDefault()
     let dims
     try { dims = JSON.parse(f.dims || '{}'); if (!dims || typeof dims !== 'object' || Array.isArray(dims)) throw 0 } catch { toastError('Chiều (dims) phải là JSON dạng {"khóa":"giá trị"}'); return }
-    onSave({ ...f, dims, scope: f.scope || null, target_metric_id: f.target_metric_id || null })
+    onSave({ ...f, dims, scope: f.scope || null, target_metric_id: f.target_metric_id || null, source_system: init.source_system || 'research_package' })
   }
   return <form className="reg-form" onSubmit={submit}>
     <div className="reg-form-row">
@@ -71,6 +73,7 @@ export default function RegistryAdminPanel({ session, callFn }) {
   const [q, setQ] = useState('')
   const [editing, setEditing] = useState(null)
   const [sector, setSector] = useState('')
+  const [batch, setBatch] = useState('')
 
   const load = useCallback(async () => {
     setError('')
@@ -100,7 +103,9 @@ export default function RegistryAdminPanel({ session, callFn }) {
   const usedBy = useMemo(() => { const m = {}; for (const a of aliases) if (a.target_metric_id) (m[a.target_metric_id] ||= []).push(a); return m }, [aliases])
   const ql = q.trim().toLowerCase()
   const fDefs = defs.filter(d => (!sector || d.sector === sector) && (!ql || `${d.metric_id} ${d.name_vi} ${d.definition}`.toLowerCase().includes(ql)))
-  const fAliases = aliases.filter(a => !ql || `${a.ticker} ${a.legacy_key} ${a.label_raw} ${a.target_metric_id} ${a.action}`.toLowerCase().includes(ql))
+  const batches = useMemo(() => [...new Set(aliases.map(a => a.batch_key || ''))].sort(), [aliases])
+  const relBy = useMemo(() => { const m = {}; for (const r of data?.relations || []) { (m[r.child_metric_id] ||= []).push(r); (m[r.parent_metric_id] ||= []).push(r) } return m }, [data])
+  const fAliases = aliases.filter(a => ql ? true : (a.batch_key || '') === batch).filter(a => !ql || `${a.ticker} ${a.legacy_key} ${a.label_raw} ${a.target_metric_id} ${a.action}`.toLowerCase().includes(ql))
   const counts = useMemo(() => {
     const c = { active: 0, draft: 0, hold: 0, deprecated: 0 }; for (const d of defs) c[d.status]++
     const a = { import: aliases.filter(x => x.import_allowed).length, total: aliases.length }
@@ -118,17 +123,22 @@ export default function RegistryAdminPanel({ session, callFn }) {
     if (r) { setEditing(null); load(); if (queue !== null) loadQueue() }
   }
   const doExport = async () => {
+    if (!window.confirm('Tạo bản Registry mới từ database? Bộ quét Cloud 2 sẽ tự đẩy file lên 00_DATA_INTERFACE trong vòng 10 phút.')) return
     const r = await call({ action: 'export' }, null)
     if (!r) return
-    download(`INVSTOCK_METRIC_REGISTRY_v${String(r.version).padStart(3, '0')}.json`, r.text)
-    toast(`Đã xuất Registry v${r.version} · sha256 ${r.sha256.slice(0, 12)}…`)
+    toast(`Đã tạo ${r.file_name} · sha256 ${r.sha256.slice(0, 12)}…`)
     load()
+  }
+  const approveExport = async v => {
+    if (!window.confirm(`Duyệt Registry v${v} sau nghiệm thu? Việc này không tự chuyển mã nào sang Đang dùng.`)) return
+    const r = await call({ action: 'export_approve', version: v }, `Đã duyệt Registry v${v}`)
+    if (r) load()
   }
   const getExport = async v => {
     const r = await call({ action: 'export_get', version: v }, null)
     if (!r) return
     if (!r.sha_ok) { toastError('Bản lưu không khớp sha256, không tải'); return }
-    download(`INVSTOCK_METRIC_REGISTRY_v${String(r.version).padStart(3, '0')}.json`, r.text)
+    download(r.file_name || `METRIC_REGISTRY_v${String(r.version).padStart(3, '0')}.json`, r.text)
   }
 
   if (error) return <div className="reg"><p className="error">{error}</p></div>
@@ -140,7 +150,7 @@ export default function RegistryAdminPanel({ session, callFn }) {
         <h2>Metric Registry</h2>
         <p className="muted">Quy định đo cái gì, đo thế nào. {counts.active} mã đang dùng · {counts.draft} nháp · {counts.hold} tạm giữ · {counts.import}/{counts.total} ánh xạ được phép nhập.</p>
       </div>
-      <button className="primary" onClick={doExport} disabled={busy}>Xuất Registry phiên bản mới</button>
+      <button className="primary" onClick={doExport} disabled={busy}>Tạo bản Registry mới</button>
     </div>
     <div className="reg-tabs" role="tablist">
       {TABS.map(([k, v]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{v}</button>)}
@@ -158,7 +168,8 @@ export default function RegistryAdminPanel({ session, callFn }) {
           <td><b>{d.name_vi}</b><div className="small">{d.definition}</div>
             {d.formula_expr && <div className="small mono">= {d.formula_expr}</div>}
             {Object.keys(d.dimension_schema || {}).length > 0 && <div className="small muted">Chiều: {dimText(d.dimension_schema)}</div>}
-            {d.review_status && d.review_status !== 'RESEARCH_REVIEWED' && <div className="small muted">Research: {d.review_status}</div>}</td>
+            {d.review_status && d.review_status !== 'RESEARCH_REVIEWED' && <div className="small muted">Research: {d.review_status}</div>}
+            {(relBy[d.metric_id] || []).map(r => <div key={r.rel_id} className="small muted">↔ {r.child_metric_id === d.metric_id ? r.parent_metric_id : r.child_metric_id} · {r.relation === 'CONDITIONAL_EQUIVALENCE' ? 'tương đương có điều kiện' : r.relation} · {r.compare_allowed ? 'được so sánh' : 'chưa được so sánh'} ({r.status})</div>)}</td>
           <td>{d.unit}</td>
           <td className="small">{(d.time_basis || []).join(' · ') || '—'}</td>
           <td className="small">{KIND[d.kind]}</td>
@@ -171,6 +182,7 @@ export default function RegistryAdminPanel({ session, callFn }) {
 
     {tab === 'aliases' && <>
       <div className="reg-filter"><button className="link-btn" onClick={() => setEditing({})}>+ Thêm ánh xạ</button>
+        <label>Lô <select value={batch} onChange={e => setBatch(e.target.value)}>{batches.map(b => <option key={b} value={b}>{b || 'MBB (giai đoạn 1)'} · {aliases.filter(a => (a.batch_key || '') === b).length}</option>)}</select></label>
         <span className="muted small">Ánh xạ chỉ được dùng để nhập khi xử lý là "Dùng mã có sẵn" hoặc "Mã mới" và mã chuẩn đang dùng.</span></div>
       {editing && !editing.alias_id && <AliasForm init={editing} defs={defs} busy={busy} onSave={saveAlias} onCancel={() => setEditing(null)} />}
       <div className="table-wrap"><table className="reg-table">
@@ -179,7 +191,7 @@ export default function RegistryAdminPanel({ session, callFn }) {
           <tr>
             <td>{a.ticker}</td>
             <td><code className="small">{a.legacy_key}</code><div>{a.label_raw}</div></td>
-            <td className="small">{ACTION[a.action]}<div className="muted">v{a.alias_version}</div></td>
+            <td className="small">{ACTION[a.action]}<div className="muted">v{a.alias_version} · {a.status === 'proposed' ? 'đề xuất' : a.status === 'accepted' ? 'đã duyệt' : a.status}{a.route_raw && ` · ${a.route_raw}`}</div></td>
             <td>{a.target_metric_id ? <code>{a.target_metric_id}</code> : '—'}</td>
             <td className="small">{dimText(a.dims) || '—'}{a.scope && <div className="muted">{a.scope}</div>}</td>
             <td>{a.import_allowed ? (defs.find(d => d.metric_id === a.target_metric_id)?.status === 'active' ? <span className="reg-pill ok">Có</span> : <span className="reg-pill wait" title="Mã chuẩn chưa ở trạng thái Đang dùng">Chờ mã</span>) : <span className="reg-pill no">Không</span>}</td>
@@ -217,12 +229,27 @@ export default function RegistryAdminPanel({ session, callFn }) {
       </tr>)}</tbody>
     </table></div>}
 
+    {tab === 'receipts' && <>
+      <p className="muted small">Mỗi lô Research giao qua Cloud 2 được Core kiểm sha256 rồi ghi biên nhận (Đã nhận / Tạm giữ / Từ chối). Biên nhận tự đẩy lên Cloud 2 / 02_RECEIPTS.</p>
+      {(data.receipts || []).length === 0 ? <p className="muted">Chưa có biên nhận.</p> :
+        <div className="table-wrap"><table className="reg-table"><thead><tr><th>Lô</th><th>File nguồn · sha256</th><th>Kết quả</th><th>Đã nạp</th><th>Cloud 2</th></tr></thead>
+          <tbody>{data.receipts.map(r => <tr key={r.receipt_key}><td><b>{r.batch_key}</b><div className="small muted">{new Date(r.created_at).toLocaleString('vi-VN')}</div></td>
+            <td className="small">{r.source_file_name}<div className="mono muted">{r.source_sha256.slice(0, 16)}…</div></td>
+            <td><span className={`reg-pill ${r.status === 'accepted' ? 'ok' : r.status === 'held' ? 'wait' : 'no'}`}>{RCPT[r.status]}</span></td>
+            <td className="small">{Object.entries(r.counts || {}).filter(([, v]) => typeof v !== 'object').map(([k, v]) => `${k}: ${v}`).join(' · ')}</td>
+            <td className="small">{r.drive_file_id ? 'Đã đẩy' : 'Chờ lần quét tới'}</td></tr>)}</tbody></table></div>}
+    </>}
+
     {tab === 'exports' && <>
-      <p className="muted small">Mỗi bản xuất là ảnh chụp toàn bộ Registry (mã, ánh xạ còn hiệu lực, đối tượng) kèm sha256. Tải về và đặt vào Cloud 2 / 00_DATA_INTERFACE để Research dùng.</p>
+      <p className="muted small">Mỗi bản xuất được dựng trong database (mã, quan hệ, đối tượng, ánh xạ còn hiệu lực, biên nhận) kèm sha256 của đúng nội dung file. Bộ quét Cloud 2 tự đẩy file lên 00_DATA_INTERFACE. Duyệt bản xuất không tự chuyển mã nào sang Đang dùng.</p>
       {(data.exports || []).length === 0 ? <p className="muted">Chưa có bản xuất nào.</p> :
-        <div className="table-wrap"><table className="reg-table"><thead><tr><th>Phiên bản</th><th>sha256</th><th>Dung lượng</th><th>Lúc</th><th></th></tr></thead>
-          <tbody>{data.exports.map(x => <tr key={x.version}><td>v{x.version}</td><td className="mono small">{x.sha256}</td><td>{(x.bytes / 1024).toFixed(1)} KB</td>
-            <td className="small">{new Date(x.created_at).toLocaleString('vi-VN')}</td><td><button className="link-btn" onClick={() => getExport(x.version)}>Tải</button></td></tr>)}</tbody></table></div>}
+        <div className="table-wrap"><table className="reg-table"><thead><tr><th>Phiên bản</th><th>sha256</th><th>Hiệu lực</th><th>Trạng thái</th><th>Cloud 2</th><th></th></tr></thead>
+          <tbody>{data.exports.map(x => <tr key={x.version}><td>v{x.version}<div className="small muted">{x.file_name} · {(x.bytes / 1024).toFixed(1)} KB</div></td><td className="mono small">{x.sha256}</td>
+            <td className="small">{new Date(x.effective_at || x.created_at).toLocaleString('vi-VN')}</td>
+            <td className="small">{APPROVAL[x.approval_status] || x.approval_status}{x.approved_at && <div className="muted">{new Date(x.approved_at).toLocaleString('vi-VN')}</div>}</td>
+            <td className="small">{x.drive_file_id ? `Đã đẩy ${new Date(x.uploaded_at).toLocaleString('vi-VN')}` : 'Chờ lần quét tới'}</td>
+            <td><button className="link-btn" onClick={() => getExport(x.version)}>Tải</button>
+              {x.approval_status === 'for_acceptance' && <button className="link-btn" onClick={() => approveExport(x.version)} disabled={busy}>Duyệt</button>}</td></tr>)}</tbody></table></div>}
     </>}
   </div>
 }

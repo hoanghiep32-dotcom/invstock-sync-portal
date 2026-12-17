@@ -86,6 +86,19 @@ class Drive {
     if (b.length > MAX_BYTES) throw new HttpError(413, "file_too_large");
     return b;
   }
+  /** Ghi đúng từng byte của chuỗi (để sha256 file trên Drive = sha256 đã lưu trong database). */
+  async createText(parent: string, name: string, text: string, mime = "application/json") {
+    const boundary = `invstock${randomHex(8)}`;
+    const meta = JSON.stringify({ name, parents: [parent], mimeType: mime });
+    const enc = new TextEncoder();
+    const parts = [enc.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`), enc.encode(text), enc.encode(`\r\n--${boundary}--`)];
+    const payload = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let o = 0; for (const p of parts) { payload.set(p, o); o += p.length; }
+    const r = await this.call(`https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,md5Checksum,size`, {
+      method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body: payload,
+    });
+    return await r.json() as { id: string; md5Checksum?: string; size?: string };
+  }
   async createJson(parent: string, name: string, body: unknown) {
     const boundary = `invstock${randomHex(8)}`;
     const meta = JSON.stringify({ name, parents: [parent], mimeType: "application/json" });
@@ -108,6 +121,33 @@ async function driveFor(db: any) {
   if (!env.id || !env.secret) throw new HttpError(500, "oauth_client_not_configured");
   const t = await tokenCall({ client_id: env.id, client_secret: env.secret, refresh_token: refresh, grant_type: "refresh_token" });
   return { drive: new Drive(t.access_token), row };
+}
+
+/* ---------- Metric Registry → Cloud 2 ---------- */
+
+async function registryOutbox(db: any, drive: Drive, ifaceId?: string, receiptsId?: string) {
+  const out: Record<string, unknown[]> = { exports: [], receipts: [] };
+  if (ifaceId) {
+    const { data, error } = await db.from("lib_registry_exports").select("export_id,version,sha256,file_name,body_text")
+      .is("drive_file_id", null).not("body_text", "is", null).order("version").limit(3);
+    if (error) throw error;
+    for (const x of data ?? []) {
+      if ((await sha256Hex(new TextEncoder().encode(x.body_text))) !== x.sha256) { out.exports.push({ version: x.version, error: "sha_mismatch" }); continue; }
+      const f = await drive.createText(ifaceId, x.file_name ?? `METRIC_REGISTRY_v${String(x.version).padStart(3, "0")}.json`, x.body_text);
+      await db.from("lib_registry_exports").update({ drive_file_id: f.id, uploaded_at: new Date().toISOString() }).eq("export_id", x.export_id);
+      out.exports.push({ version: x.version, file_id: f.id });
+    }
+  }
+  if (receiptsId) {
+    const { data, error } = await db.from("lib_registry_receipts").select("receipt_id,receipt_key,body").is("drive_file_id", null).order("receipt_id").limit(20);
+    if (error) throw error;
+    for (const r of data ?? []) {
+      const f = await drive.createText(receiptsId, `${r.receipt_key}.json`, JSON.stringify(r.body, null, 2));
+      await db.from("lib_registry_receipts").update({ drive_file_id: f.id, uploaded_at: new Date().toISOString() }).eq("receipt_id", r.receipt_id);
+      out.receipts.push({ receipt_key: r.receipt_key, file_id: f.id });
+    }
+  }
+  return out;
 }
 
 /* ---------- Quét ---------- */
@@ -138,6 +178,9 @@ async function scan(db: any) {
       }
     }
   }
+
+  // 1b) Metric Registry: đẩy bản xuất (00_DATA_INTERFACE) và biên nhận lô Research (02_RECEIPTS) chưa lên Cloud 2
+  detail.registry = await registryOutbox(db, drive, ifaceId, receiptsId).catch((e) => ({ error: (e as Error).message }));
 
   // 2) Gói READY trong 01_INTELLIGENCE (duyệt cây, sâu tối đa 4 tầng)
   const ready: { file: any; folder: string; path: string; ticker: string }[] = [];
