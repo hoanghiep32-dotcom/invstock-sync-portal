@@ -11,6 +11,7 @@ import { MissingTicker } from './tickerCatalog.jsx'
 import FactbookAdminPanel from './factbookAdmin.jsx'
 import RegistryAdminPanel from './registryAdmin.jsx'
 import IntelligenceAdminPanel from './intelligenceAdmin.jsx'
+import { useHomeTheme } from './seasonal/SeasonalHero.jsx'
 import NarrativesAdminPanel from './narrativesAdmin.jsx'
 import ArticlesAdminPanel from './articlesAdmin.jsx'
 import ArticleEditor from './articleEditor.jsx'
@@ -452,7 +453,24 @@ function AdminPalette({ open, onClose, tickers, go, setFilter }) {
 const tabFromHash = () => { const h = window.location.hash.slice(1).split('/')[0]; return ADMIN_TABS.some(t => t.id === h) ? h : 'tong-quan' }
 
 // Admin chia theo việc: mỗi tab một trang, địa chỉ #tab để quay lại đúng chỗ. Hộp việc cần làm luôn là tab đầu.
+// Nền trang admin theo giao diện đang áp dụng trên website (để đồng bộ). Riêng các mẫu nền hồng (Phụ nữ) thì dùng nền kem chung.
+const ADMIN_BG_FALLBACK = '#FAF7F2'
+function useAdminBackdrop() {
+  const theme = useHomeTheme()
+  useEffect(() => {
+    const root = document.documentElement
+    let bg = theme?.design?.c?.bg
+    if (!bg) return undefined // Giao diện đơn giản: giữ nền admin mặc định
+    if (/^#FDF8F9$/i.test(bg) || String(theme.design.id).startsWith('phu-nu')) bg = ADMIN_BG_FALLBACK
+    root.style.setProperty('--c-bg', bg)
+    root.style.setProperty('--c-surface', `color-mix(in srgb, ${bg} 55%, #ffffff)`)
+    root.classList.add('adm-season')
+    return () => { root.style.removeProperty('--c-bg'); root.style.removeProperty('--c-surface'); root.classList.remove('adm-season') }
+  }, [theme])
+}
+
 function AdminHome({ session, refreshKey, setRefreshKey, filter, setFilter }) {
+  useAdminBackdrop()
   const [hideWithdrawn, setHideWithdrawn] = useState(() => { try { return localStorage.getItem('invstock_hide_withdrawn') !== '0' } catch { return true } })
   const toggleWithdrawn = v => { setHideWithdrawn(v); try { localStorage.setItem('invstock_hide_withdrawn', v ? '1' : '0') } catch { /* ignore */ } }
   const lists = useAdminLists(session, callFn, refreshKey)
