@@ -1,5 +1,8 @@
--- Hoàn tác 20261217_reg_04_w1_gate_rules.sql (+ dữ liệu reg_05, hàm tự kiểm reg_06). Không chạy tự động; đã thử trong giao dịch (ca DB14).
+-- Hoàn tác 20261217_reg_04_w1_gate_rules.sql (+ dữ liệu reg_05, hàm tự kiểm reg_06, trigger manifest reg_07). Không chạy tự động; đã thử trong giao dịch (ca DB14).
 set search_path = invstock, public;
+-- (reg_07) trigger xếp manifest
+drop trigger if exists lib_registry_exports_queue_manifest on invstock.lib_registry_exports;
+drop function if exists invstock.lib_registry_queue_manifest();
 drop function if exists invstock.lib_registry_w1_selftest();
 drop view if exists invstock.lib_metric_aliases_effective;
 drop function if exists invstock.lib_registry_convert(numeric, text, text), invstock.lib_registry_validate_obs(jsonb),

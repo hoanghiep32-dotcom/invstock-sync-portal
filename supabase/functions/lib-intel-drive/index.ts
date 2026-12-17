@@ -126,7 +126,7 @@ async function driveFor(db: any) {
 /* ---------- Metric Registry → Cloud 2 ---------- */
 
 async function registryOutbox(db: any, drive: Drive, ifaceId?: string, receiptsId?: string) {
-  const out: Record<string, unknown[]> = { exports: [], receipts: [] };
+  const out: Record<string, unknown[]> = { exports: [], receipts: [], outbox: [] };
   if (ifaceId) {
     const { data, error } = await db.from("lib_registry_exports").select("export_id,version,sha256,file_name,body_text")
       .is("drive_file_id", null).not("body_text", "is", null).order("version").limit(3);
@@ -145,6 +145,21 @@ async function registryOutbox(db: any, drive: Drive, ifaceId?: string, receiptsI
       const f = await drive.createText(receiptsId, `${r.receipt_key}.json`, JSON.stringify(r.body, null, 2));
       await db.from("lib_registry_receipts").update({ drive_file_id: f.id, uploaded_at: new Date().toISOString() }).eq("receipt_id", r.receipt_id);
       out.receipts.push({ receipt_key: r.receipt_key, file_id: f.id });
+    }
+  }
+  // Hộp thư đi của Registry (manifest phát hành, báo cáo kiểm thử, phản hồi Core): đúng từng byte, kiểm sha256 trước khi tải
+  {
+    const { data, error } = await db.from("lib_registry_outbox").select("outbox_id,folder,file_name,mime,body_text,sha256,bytes")
+      .is("drive_file_id", null).order("outbox_id").limit(10);
+    if (error) throw error;
+    for (const x of data ?? []) {
+      const parent = x.folder === "interface" ? ifaceId : receiptsId;
+      if (!parent) { out.outbox.push({ file: x.file_name, error: "folder_missing" }); continue; }
+      const bytes = new TextEncoder().encode(x.body_text);
+      if ((await sha256Hex(bytes)) !== x.sha256 || bytes.length !== x.bytes) { out.outbox.push({ file: x.file_name, error: "sha_mismatch" }); continue; }
+      const f = await drive.createText(parent, x.file_name, x.body_text, x.mime || "application/json");
+      await db.from("lib_registry_outbox").update({ drive_file_id: f.id, uploaded_at: new Date().toISOString() }).eq("outbox_id", x.outbox_id);
+      out.outbox.push({ file: x.file_name, file_id: f.id });
     }
   }
   return out;
