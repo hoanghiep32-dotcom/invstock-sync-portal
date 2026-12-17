@@ -1,5 +1,6 @@
 // lib-intel: InvStock Intelligence (Handoff v1.2, 2026-12-16) — Hub, tab Intelligence từng mã, Admin › Intelligence.
-// Pilot: mọi hành động cần admin (intel_settings.audience = 'admin'). Khi mở cho thành viên, chỉ đọc bản đã xuất bản.
+// Pilot: mọi hành động cần admin. Khi intel_settings.audience = 'members', thành viên đã duyệt (reader_members) gọi được
+// access / hub / ticker và chỉ thấy phiên đã xuất bản (không bao giờ thấy sandbox, hash, danh sách phiên hay link nội bộ).
 //
 // POST { action: "hub" }                          tổng quan các mã đang theo dõi + sự kiện gần đây
 //      { action: "ticker", ticker }               phiên mới nhất của một mã: brief, sự kiện + tác động, giả thuyết, theo dõi, chỉ tiêu, nguồn
@@ -12,14 +13,19 @@
 //      { action: "withdraw" | "reject", run_id, reason }
 //      { action: "settings_save", ... } | { action: "schedule_save", ... } | { action: "schedule_delete", schedule_id }
 //      { action: "audit", run_id? }
+//      { action: "access" }                        ai cũng gọi được: { admin, member, audience, can_view }
+//      { action: "confirm", run_id }              (admin) người duyệt xác nhận một phiên đã tự xuất bản
+//      { action: "members" } | { action: "member_set", user_id, active, note? }  (admin) danh sách thành viên được xem
 // files = { "update.json": "<text>", "brief.md"?: "<text>", "detail.md"?: "<text>", "manifest.json"?: "<text>" }
 // SHA-256 của gói = sha256 của các dòng "tên:sha256(file)\n" xếp theo tên. Không bao giờ trả link nội bộ (Google Drive…) ra trang đọc.
-import { cors, json, serviceClient, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
+import { cors, json, serviceClient, requireAdmin, callerId, HttpError } from "../_shared/common.ts";
+import { packageOf, validate } from "../_shared/intel.ts";
 
-const enc = new TextEncoder();
-const FILE_NAMES = ["update.json", "brief.md", "detail.md", "manifest.json"];
-const MAX_FILE = 2_000_000;
-const RUN_LIST = "run_id,ticker,run_key,source,package_kind,interface_version,sandbox,template,cutoff,packaged_on,finished_at,data_status,check_status,priority,material_change,summary,package_sha256,files,counts,state,approved_sha256,approved_at,hold_until,published_at,closed_at,close_reason,created_at";
+const RUN_LIST = "run_id,ticker,run_key,source,package_kind,interface_version,sandbox,template,cutoff,packaged_on,finished_at,data_status,check_status,priority,material_change,summary,package_sha256,files,counts,state,approved_sha256,approved_by,approved_at,auto_published,hold_until,published_at,closed_at,close_reason,created_at";
+// Người đọc không phải admin chỉ nhận các trường này của một phiên.
+const MEMBER_FIELDS = ["run_id", "ticker", "template", "cutoff", "packaged_on", "finished_at", "data_status", "check_status", "priority", "material_change", "summary", "counts", "state", "published_at", "created_at"];
+const forMember = (r: any) => ({ ...Object.fromEntries(MEMBER_FIELDS.map((k) => [k, r[k] ?? null])), auto_unconfirmed: Boolean(r.auto_published && !r.approved_by), sandbox: false });
+const withFlags = (r: any) => ({ ...r, auto_unconfirmed: Boolean(r.auto_published && !r.approved_by) });
 const tickerOf = (v: unknown) => {
   const t = String(v ?? "").trim().toUpperCase();
   if (!/^[A-Z0-9]{2,10}$/.test(t)) throw new HttpError(400, "invalid_ticker");
@@ -51,76 +57,29 @@ async function settings(db: any) {
   if (error) throw error;
   return data;
 }
-async function audit(db: any, action: string, actor: string, run: { run_id?: string; ticker?: string } | null, detail: unknown = null) {
+async function audit(db: any, action: string, actor: string | null, run: { run_id?: string; ticker?: string } | null, detail: unknown = null) {
   await db.from("intel_audit").insert({ action, actor, run_id: run?.run_id ?? null, ticker: run?.ticker ?? null, detail });
-}
-
-/* ---------- Kiểm tra gói ---------- */
-
-async function packageOf(files: unknown) {
-  if (!files || typeof files !== "object") throw new HttpError(400, "files_required");
-  const f = files as Record<string, unknown>;
-  const list: { name: string; bytes: number; sha256: string }[] = [];
-  const texts: Record<string, string> = {};
-  for (const name of FILE_NAMES) {
-    if (f[name] === undefined || f[name] === null) continue;
-    if (typeof f[name] !== "string") throw new HttpError(400, `file_not_text_${name}`);
-    const s = (f[name] as string).replace(/^﻿/, "");
-    const b = enc.encode(s);
-    if (b.length > MAX_FILE) throw new HttpError(413, `file_too_large_${name}`);
-    texts[name] = s;
-    list.push({ name, bytes: b.length, sha256: await sha256Hex(b) });
-  }
-  if (!texts["update.json"]) throw new HttpError(400, "update_json_required");
-  let payload: any;
-  try { payload = JSON.parse(texts["update.json"]); } catch { throw new HttpError(400, "update_json_invalid"); }
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new HttpError(400, "update_json_not_object");
-  list.sort((a, b) => a.name.localeCompare(b.name));
-  const sha = await sha256Hex(enc.encode(list.map((x) => `${x.name}:${x.sha256}\n`).join("")));
-  return { payload, texts, list, sha };
-}
-
-// Kiểm tra theo interface (lõi bắt buộc + mảng tùy chọn). Lỗi chặn nhận gói; cảnh báo chỉ hiện cho admin.
-function validate(p: any) {
-  const errors: string[] = [], warnings: string[] = [];
-  const t = String(p.ticker ?? "").trim().toUpperCase();
-  if (!/^[A-Z0-9]{2,10}$/.test(t)) errors.push("ticker thiếu hoặc sai dạng");
-  if (!String(p.run_key ?? "").trim()) errors.push("run_key thiếu");
-  const check = p.check_status == null ? null : String(p.check_status).toUpperCase();
-  const prio = p.priority == null ? null : String(p.priority).toUpperCase();
-  if (check && !["COMPLETE", "PARTIAL", "FAILED"].includes(check)) errors.push(`check_status không hợp lệ: ${p.check_status}`);
-  if (prio && !["P0", "P1", "P2", "P3"].includes(prio)) errors.push(`priority không hợp lệ: ${p.priority}`);
-  if (prio === "P3" && check !== "COMPLETE") errors.push("P3 chỉ hợp lệ khi check_status = COMPLETE (partial/failed không bao giờ là P3)");
-  for (const k of ["events", "hypotheses", "watch", "observations", "evidence"]) {
-    if (p[k] !== undefined && p[k] !== null && !Array.isArray(p[k])) errors.push(`${k} phải là mảng`);
-  }
-  (Array.isArray(p.events) ? p.events : []).forEach((e: any, i: number) => {
-    if (!String(e?.local_key ?? e?.event_key ?? "").trim()) errors.push(`events[${i}] thiếu local_key`);
-    if (!String(e?.title ?? "").trim()) warnings.push(`events[${i}] thiếu tiêu đề`);
-  });
-  const obs = Array.isArray(p.observations) ? p.observations : [];
-  obs.forEach((o: any, i: number) => {
-    if (o?.value === null || o?.value === undefined) { if (!String(o?.null_reason ?? "").trim()) warnings.push(`observations[${i}] (${o?.label ?? o?.metric_key}) trống mà không ghi lý do`); }
-    else if (typeof o.value !== "number") errors.push(`observations[${i}] value phải là số hoặc null`);
-  });
-  if (!p.cutoff) warnings.push("Thiếu cutoff (ngày dữ liệu)");
-  if (!check) warnings.push("Chưa có check_status: phiên hiện là \"chưa xác nhận kết quả kiểm tra\"");
-  const sandbox = /SANDBOX|FIXTURE/i.test(String(p.kind ?? "")) || /SANDBOX/i.test(String(p.intended_visibility ?? "")) || p.publication_eligible === false;
-  if (sandbox) warnings.push("Gói sandbox/fixture: chỉ admin xem, không bao giờ xuất bản được");
-  const keys = obs.map((o: any) => String(o?.metric_key ?? ""));
-  const unmapped = keys.filter((k: string) => k && !/^[A-Z][A-Z0-9_]{2,60}$/.test(k)).length;
-  if (unmapped) warnings.push(`${unmapped}/${obs.length} chỉ tiêu dùng mã tạm (chưa theo Metric Registry), chỉ hiện dạng bảng`);
-  return { ticker: t, errors, warnings, sandbox, check, prio };
 }
 
 /* ---------- Đọc ---------- */
 
-function scheduleState(rows: any[], lastRunAt: string | null) {
-  const act = rows.filter((r) => r.active);
-  if (!act.length) return { state: "no_schedule" };
-  // Giờ Việt Nam = UTC+7. Tìm lượt dự kiến gần nhất đã qua (kể cả thời gian ân hạn) trong 8 ngày.
+// Trạng thái lịch theo đặc tả INTELLIGENCE_SCHEDULE_SYNC_SPEC_v001: tách khỏi trạng thái kiểm tra/ưu tiên/xuất bản.
+// NO_SCHEDULE → "Chưa có lịch" (không bao giờ quá hạn); PAUSED/EXPIRED không sinh quá hạn mới; chỉ tính các lượt nằm trong
+// khoảng hiệu lực; sau giờ dự kiến mà còn trong thời gian ân hạn → "Chờ dữ liệu phiên"; quá ân hạn chưa có gói → STALE.
+// Gói sandbox không tính là đã giao; gói đã nhận nhưng chưa duyệt vẫn tính là đã giao.
+function scheduleState(rows: any[], lastRunAt: string | null, status?: string | null) {
+  if (status === "NO_SCHEDULE") return { state: "no_schedule" };
+  if (status === "PAUSED") return { state: "paused" };
   const now = Date.now();
-  let lastDue: number | null = null, next: number | null = null;
+  const inWindow = (r: any, at: number) => (!r.effective_from || at >= Date.parse(r.effective_from)) && (!r.effective_until || at <= Date.parse(r.effective_until));
+  const act = rows.filter((r) => r.active);
+  if (status === "EXPIRED" || (act.length && act.every((r) => r.effective_until && Date.parse(r.effective_until) < now))) {
+    const until = act.map((r) => r.effective_until).filter(Boolean).sort().pop() ?? null;
+    return { state: "expired", until };
+  }
+  if (!act.length) return { state: "no_schedule" };
+  // Giờ Việt Nam = UTC+7. Tìm lượt dự kiến gần nhất đã qua và lượt kế tiếp trong ±8 ngày.
+  let lastAt: number | null = null, lastGrace = 0, next: number | null = null;
   for (let d = -8; d <= 8; d++) {
     for (const r of act) {
       const vn = new Date(now + 7 * 3600e3 + d * 86400e3);
@@ -128,13 +87,16 @@ function scheduleState(rows: any[], lastRunAt: string | null) {
       if (!(r.weekdays ?? []).includes(wd)) continue;
       const [hh, mm] = String(r.local_time).split(":").map(Number);
       const at = Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate(), hh, mm) - 7 * 3600e3;
-      const due = at + (r.grace_minutes ?? 90) * 60e3;
-      if (due <= now && (lastDue === null || at > lastDue)) lastDue = at;
+      if (!inWindow(r, at)) continue;
+      if (at <= now && (lastAt === null || at > lastAt)) { lastAt = at; lastGrace = r.grace_minutes ?? 120; }
       if (at > now && (next === null || at < next)) next = at;
     }
   }
-  const stale = lastDue !== null && (!lastRunAt || Date.parse(lastRunAt) < lastDue);
-  return { state: stale ? "stale" : "on_time", last_due: lastDue ? new Date(lastDue).toISOString() : null, next: next ? new Date(next).toISOString() : null };
+  const out = { last_due: lastAt ? new Date(lastAt).toISOString() : null, next: next ? new Date(next).toISOString() : null };
+  if (lastAt === null) return { state: "upcoming", ...out };
+  const delivered = lastRunAt && Date.parse(lastRunAt) >= lastAt;
+  if (delivered) return { state: "on_time", ...out };
+  return { state: now <= lastAt + lastGrace * 60e3 ? "waiting" : "stale", ...out };
 }
 
 async function visibleRuns(db: any, admin: boolean, tickers?: string[]) {
@@ -153,15 +115,17 @@ async function hub(db: any, admin: boolean, s: any) {
   ]);
   if (p.error || sch.error) throw p.error || sch.error;
   const runs = await visibleRuns(db, admin);
+  // Lịch tính theo mọi gói thật đã nhận (kể cả đang chờ duyệt), không theo những gì người đọc được thấy.
+  const delivered = admin ? runs : await visibleRuns(db, true);
   const rows = (p.data ?? []).map((pr: any) => {
-    const mine = runs.filter((r: any) => r.ticker === pr.ticker);
+    const mine = runs.filter((r: any) => r.ticker === pr.ticker).map(admin ? withFlags : forMember);
     const latest = mine[0] ?? null;
-    const lastReal = mine.find((r: any) => !r.sandbox) ?? null;
+    const lastReal = delivered.find((r: any) => r.ticker === pr.ticker && !r.sandbox) ?? null;
     return {
-      ticker: pr.ticker, template: pr.template, note: pr.note,
+      ticker: pr.ticker, template: pr.template, note: admin ? pr.note : null,
       latest, runs: mine.length,
       published: mine.find((r: any) => r.state === "published") ?? null,
-      schedule: scheduleState((sch.data ?? []).filter((x: any) => x.ticker === pr.ticker), lastReal?.created_at ?? null),
+      schedule: scheduleState((sch.data ?? []).filter((x: any) => x.ticker === pr.ticker), lastReal?.created_at ?? null, pr.schedule_status),
     };
   });
   // Sự kiện gần đây: theo phiên đang hiện của từng mã.
@@ -187,7 +151,10 @@ async function tickerView(db: any, ticker: string, admin: boolean) {
     db.from("intel_schedules").select("*").eq("ticker", ticker),
   ]);
   if (prof.error || sch.error) throw prof.error || sch.error;
-  if (!latest) return { ticker, profile: prof.data, run: null, runs: [], schedule: scheduleState(sch.data ?? [], null) };
+  const sstat = prof.data?.schedule_status ?? null;
+  const lastDelivered = (admin ? runs : await visibleRuns(db, true, [ticker])).find((r: any) => !r.sandbox)?.created_at ?? null;
+  const profile = prof.data ? (admin ? prof.data : { ticker: prof.data.ticker, template: prof.data.template, schedule_status: sstat }) : null;
+  if (!latest) return { ticker, profile, run: null, runs: [], schedule: scheduleState(sch.data ?? [], lastDelivered, sstat) };
   const [full, imp, hyp, wat, evd] = await Promise.all([
     db.from("intel_runs").select("brief_md,detail_md,coverage,research_impact,payload").eq("run_id", latest.run_id).single(),
     db.from("intel_event_impacts").select("impact,direction,hypothesis_keys,next_check,counterevidence,metric_id,dimension,intel_events(event_key,title,event_date,event_window,published_on,theme,status,reference_value,unit,source_refs)").eq("run_id", latest.run_id),
@@ -208,13 +175,13 @@ async function tickerView(db: any, ticker: string, admin: boolean) {
     .sort((a: any, b: any) => String(b.event_date ?? b.event_window ?? "").localeCompare(String(a.event_date ?? a.event_window ?? "")));
   const evidence = (evd.data ?? []).map((e: any) => ({ ...e, ...publicLocator(e.locator) }));
   return {
-    ticker, profile: prof.data,
-    run: { ...latest, brief_md: stripInternalLinks(full.data.brief_md), detail_md: stripInternalLinks(full.data.detail_md), coverage: full.data.coverage,
+    ticker, profile,
+    run: { ...(admin ? withFlags(latest) : forMember(latest)), brief_md: stripInternalLinks(full.data.brief_md), detail_md: stripInternalLinks(full.data.detail_md), coverage: full.data.coverage,
       research_impact: full.data.research_impact, historical_checks: Array.isArray(pl.historical_checks) ? pl.historical_checks : [],
       signals: Array.isArray(pl.signals) ? pl.signals : [], trends: Array.isArray(pl.trends) ? pl.trends : [], active_alerts: Array.isArray(pl.active_alerts) ? pl.active_alerts : [] },
     events, hypotheses: hyp.data ?? [], watch: wat.data ?? [], observations, evidence,
     runs: admin ? runs.map((r: any) => ({ run_id: r.run_id, run_key: r.run_key, state: r.state, sandbox: r.sandbox, cutoff: r.cutoff, check_status: r.check_status, priority: r.priority, created_at: r.created_at, published_at: r.published_at })) : [],
-    schedule: scheduleState(sch.data ?? [], runs.find((r: any) => !r.sandbox)?.created_at ?? null),
+    schedule: scheduleState(sch.data ?? [], lastDelivered, sstat),
   };
 }
 
@@ -235,10 +202,22 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     const s = await settings(db);
-    // Pilot: chỉ admin. Khi audience = 'members', người đọc khác chỉ thấy bản đã xuất bản (danh sách thành viên làm ở PR sau).
-    const actor = await requireAdmin(req, svc);
-    const admin = true;
+    // Admin: mọi hành động. Thành viên đã duyệt (khi audience = 'members'): chỉ access / hub / ticker, chỉ bản đã xuất bản.
+    let actor: string | null = null, member = false;
+    try { actor = await requireAdmin(req, svc); }
+    catch (e) {
+      if (!(e instanceof HttpError) || !["not_admin", "not_signed_in"].includes(e.message)) throw e;
+      const uid = e.message === "not_admin" ? await callerId(req, svc) : null;
+      if (uid) {
+        const { data } = await db.from("reader_members").select("user_id").eq("user_id", uid).eq("is_active", true).maybeSingle();
+        member = Boolean(data);
+      }
+      if (body.action === "access") return json({ success: true, admin: false, member, audience: s.audience, can_view: member && s.audience === "members" }, 200, { "Cache-Control": "no-store" });
+      if (!["hub", "ticker"].includes(body.action) || !member || s.audience !== "members") throw e.message === "not_signed_in" ? e : new HttpError(403, member ? "intel_not_open_to_members" : "not_member");
+    }
+    const admin = Boolean(actor);
     switch (body.action) {
+      case "access": return json({ success: true, admin: true, member: true, audience: s.audience, can_view: true }, 200, { "Cache-Control": "no-store" });
       case "hub": return json({ success: true, ...(await hub(db, admin, s)) }, 200, { "Cache-Control": "no-store" });
       case "ticker": return json({ success: true, ...(await tickerView(db, tickerOf(body.ticker), admin)) }, 200, { "Cache-Control": "no-store" });
       case "runs": {
@@ -308,6 +287,38 @@ Deno.serve(async (req) => {
         const { error } = await db.from("intel_runs").update({ state, close_reason: reason, closed_by: actor, closed_at: new Date().toISOString() }).eq("run_id", r.run_id).eq("state", r.state);
         if (error) throw error;
         await audit(db, body.action, actor, r, { reason });
+        return json({ success: true });
+      }
+      case "confirm": {
+        const r = await loadRun(db, uuidOf(body.run_id));
+        if (!r.auto_published || r.approved_by) throw new HttpError(409, "not_auto_or_already_confirmed");
+        if (!["approved", "published"].includes(r.state)) throw new HttpError(409, `cannot_confirm_from_${r.state}`);
+        const { error } = await db.from("intel_runs").update({ approved_by: actor }).eq("run_id", r.run_id).is("approved_by", null);
+        if (error) throw error;
+        await audit(db, "confirm", actor, r, { sha256: r.package_sha256 });
+        return json({ success: true });
+      }
+      case "members": {
+        const { data: list, error } = await svc.auth.admin.listUsers({ page: 1, perPage: 500 });
+        if (error) throw error;
+        const [{ data: mem, error: me }, { data: adm, error: ae }] = await Promise.all([
+          db.from("reader_members").select("user_id,is_active,approved_at,note"),
+          db.from("research_reviewers").select("user_id").eq("is_active", true).eq("reviewer_role", "admin"),
+        ]);
+        if (me || ae) throw me || ae;
+        const users = (list?.users ?? []).map((u: any) => {
+          const m = (mem ?? []).find((x: any) => x.user_id === u.id);
+          return { user_id: u.id, email: u.email, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at ?? null,
+            admin: (adm ?? []).some((x: any) => x.user_id === u.id), member: Boolean(m?.is_active), approved_at: m?.is_active ? m.approved_at : null, note: m?.note ?? null };
+        }).sort((a: any, b: any) => Number(b.member) - Number(a.member) || String(a.email).localeCompare(String(b.email)));
+        return json({ success: true, users, audience: s.audience }, 200, { "Cache-Control": "no-store" });
+      }
+      case "member_set": {
+        const uid = uuidOf(body.user_id, "user_id");
+        const row = { user_id: uid, is_active: Boolean(body.active), approved_by: actor, approved_at: new Date().toISOString(), updated_at: new Date().toISOString(), note: text(body.note, 200) };
+        const { error } = await db.from("reader_members").upsert(row);
+        if (error) throw error;
+        await audit(db, "member_set", actor, null, { user_id: uid, active: row.is_active });
         return json({ success: true });
       }
       case "settings_save": {
