@@ -114,13 +114,14 @@ function PilotBanner({ settings }) {
 export function IntelHubPage({ TopBar, Footer }) {
   const st = useIntel('hub', {}, [])
   useEffect(() => { document.title = 'Intelligence · InvStock Tracker' }, [])
-  return <div className="rl-page">
+  // Phải nằm trong khung .rl như mọi trang công khai: lấy màu nền, chữ, viền theo giao diện đang áp dụng (cả chế độ tối).
+  return <div className="rl in-page">
     <TopBar><div className="rl-topbar-title"><b>Intelligence</b><span>Theo dõi sự kiện và giả thuyết</span></div></TopBar>
     <main className="rl-main in-hub">
       <header className="in-head">
         <div className="in-kicker">InvStock Intelligence</div>
-        <h1>Theo dõi sự kiện, giả thuyết và chỉ tiêu của các mã đang nghiên cứu</h1>
-        <p className="in-lede">Mỗi phiên là một lần AI Research rà soát tin mới so với hồ sơ gốc. Sự kiện ghi một lần, tác động ghi theo từng mã. Giá dùng trong nghiên cứu cố định tại ngày dữ liệu (cutoff).</p>
+        <h1>Sự kiện, giả thuyết và chỉ tiêu của các mã đang nghiên cứu</h1>
+        <p className="in-lede">Mỗi phiên là một lần rà soát tin mới so với hồ sơ gốc. Giá trong nghiên cứu cố định tại ngày dữ liệu.</p>
       </header>
       {st.loading && <div className="rl-skeleton"><div /><div /><div /></div>}
       {st.error && <Locked error={st.error} what="Intelligence" />}
@@ -145,37 +146,48 @@ function HubBody({ d }) {
       <div><span>Phiên hôm nay</span><b>{runs.filter(r => r.check_status && String(r.created_at).slice(0, 10) === today).length}</b><small>{runs.some(r => !r.check_status) ? 'có mã chỉ có dữ liệu nền' : ''}</small></div>
       <div><span>Sự kiện đang theo dõi</span><b>{events.length}</b><small>{upcoming.length} sắp tới</small></div>
     </div>
-    <section className="in-card">
-      <h2>Các mã đang theo dõi</h2>
-      <div className="in-table-wrap"><table className="in-table">
-        <thead><tr><th>Mã</th><th>Mẫu</th><th>Trạng thái phiên</th><th>Ưu tiên</th><th>Dữ liệu đến</th><th className="num">Sự kiện</th><th className="num">Giả thuyết</th><th className="num">Theo dõi</th><th>Lịch chạy</th><th>Tóm tắt</th></tr></thead>
-        <tbody>{rows.map(r => {
-          const L = r.latest
-          return <tr key={r.ticker}>
-            <th scope="row"><a href={intelHref(r.ticker)} className="in-ticker">{r.ticker}</a></th>
-            <td>{TEMPLATE[r.template] || r.template}</td>
-            <td>{L ? <div className="in-chips">
-              {L.sandbox && <span className="in-chip warn" title="Gói dữ liệu lịch sử để dựng thử, không xuất bản được">Sandbox</span>}
-              <Chip v={L.check_status} map={CHECK} fallback={DATA_STATUS[L.data_status] ? 'Dữ liệu nền lịch sử' : 'Chưa có kết quả kiểm tra'} />
-              {!L.sandbox && <Chip v={L.state} map={STATE} />}<AutoChip run={L} />
-            </div> : <span className="in-muted">Chưa có gói nào</span>}</td>
-            <td>{L ? <Chip v={L.priority} map={PRIORITY} fallback="—" /> : '—'}</td>
-            <td className="nowrap">{L ? dateVi(L.cutoff) : '—'}</td>
-            <td className="num">{L?.counts?.events ?? '—'}</td>
-            <td className="num">{L?.counts?.hypotheses ?? '—'}</td>
-            <td className="num">{L?.counts?.watch ?? '—'}</td>
-            <td><Chip v={r.schedule?.state} map={SCHED} />{r.schedule?.next && <small className="in-muted in-block">Lượt tới {dateTimeVi(r.schedule.next)}</small>}</td>
-            <td className="in-summary">{L?.summary || <span className="in-muted">—</span>}</td>
-          </tr>
-        })}</tbody>
-      </table></div>
-      {d.settings?.publish_policy && <p className="in-note">Sandbox = dữ liệu lịch sử Research gửi để dựng thử website, không phải phiên AM/PM mới và không bao giờ được xuất bản. Mã chưa có lịch chạy hiện "Chưa có lịch", không bị tính là quá hạn.</p>}
+    <section className="in-section">
+      <div className="in-section-head"><h2>Các mã đang theo dõi</h2><span className="in-muted">{rows.length} mã</span></div>
+      <div className="in-grid">{rows.map(r => <TickerCard key={r.ticker} r={r} admin={!!d.settings?.publish_policy} />)}</div>
+      {d.settings?.publish_policy && <p className="in-note">Sandbox là dữ liệu lịch sử Research gửi để dựng thử, không phải phiên mới và không bao giờ được xuất bản. Mã chưa có lịch chạy không bị tính là quá hạn.</p>}
     </section>
     <div className="in-two">
-      <section className="in-card"><h2>Sắp tới</h2><EventList list={upcoming.slice(0, 12)} empty="Chưa có sự kiện nào được hẹn." /></section>
-      <section className="in-card"><h2>Đã diễn ra gần đây</h2><EventList list={recent.slice(0, 12)} empty="Chưa có sự kiện nào." /></section>
+      <section className="in-card"><h2>Sắp tới</h2><EventList list={upcoming.slice(0, 8)} empty="Chưa có sự kiện nào được hẹn." /></section>
+      <section className="in-card"><h2>Đã diễn ra gần đây</h2><EventList list={recent.slice(0, 8)} empty="Chưa có sự kiện nào." /></section>
     </div>
   </>
+}
+
+function TickerCard({ r, admin }) {
+  const L = r.latest
+  // Thành viên chỉ cần biết lượt cập nhật tới; trạng thái giao nhận (quá hạn, chờ…) là thông tin vận hành cho admin.
+  const n = v => v ?? '—'
+  return <article className="in-tcard">
+    <header className="in-tcard-top">
+      <a href={intelHref(r.ticker)} className="in-tcard-ticker">{r.ticker}</a>
+      <span className="in-tcard-tpl">{TEMPLATE[r.template] || r.template}</span>
+    </header>
+    <div className="in-chips">
+      {L ? <>
+        {L.sandbox && <span className="in-chip warn" title="Gói dữ liệu lịch sử để dựng thử, không xuất bản được">Sandbox</span>}
+        <Chip v={L.check_status} map={CHECK} fallback={DATA_STATUS[L.data_status] ? 'Dữ liệu nền' : 'Chưa kiểm tra'} />
+        {!L.sandbox && <Chip v={L.state} map={STATE} />}
+        <Chip v={L.priority} map={PRIORITY} />
+        {L.auto_unconfirmed && <span className="in-chip warn" title="Xuất bản tự động theo chính sách, người duyệt chưa xác nhận">Tự động · chưa xác nhận</span>}
+      </> : <span className="in-chip muted">{admin ? 'Chưa có gói nào' : 'Chưa có bản cập nhật'}</span>}
+    </div>
+    <p className="in-tcard-sum">{L?.summary || <span className="in-muted">Chưa có tóm tắt.</span>}</p>
+    <dl className="in-tcard-nums">
+      <div><dt>Sự kiện</dt><dd>{n(L?.counts?.events)}</dd></div>
+      <div><dt>Giả thuyết</dt><dd>{n(L?.counts?.hypotheses)}</dd></div>
+      <div><dt>Theo dõi</dt><dd>{n(L?.counts?.watch)}</dd></div>
+    </dl>
+    <footer className="in-tcard-foot">
+      <span>Dữ liệu đến <b>{L ? dateVi(L.cutoff) : '—'}</b></span>
+      <span>{admin && <Chip v={r.schedule?.state} map={SCHED} />}{r.schedule?.next ? <span className="in-muted">{admin ? 'lượt tới' : 'Cập nhật tiếp'} {dateTimeVi(r.schedule.next)}</span> : !admin && <span className="in-muted">Chưa có lịch cập nhật</span>}</span>
+    </footer>
+    <a href={intelHref(r.ticker)} className="in-tcard-go">Xem chi tiết {r.ticker} →</a>
+  </article>
 }
 
 function EventList({ list, empty }) {
