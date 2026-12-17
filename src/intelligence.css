@@ -134,3 +134,6 @@
 .in-radio{flex-direction:row!important;align-items:flex-start;gap:8px!important;flex-basis:100%;font-size:var(--fs-sm)!important}
 .in-radio input{margin-top:3px}
 .in-facts .in-chip{white-space:normal}
+.in-sched-pill{display:inline-flex;align-items:center;gap:4px;margin:0 12px 6px 0;white-space:nowrap}
+.in-filter input[type=search]{border:1px solid var(--line-2);border-radius:8px;padding:4px 10px;font:inherit;min-width:220px}
+.in-filter .muted{align-self:center}

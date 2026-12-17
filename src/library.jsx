@@ -13,7 +13,7 @@ import EnglishRoutes from './english.jsx'
 import { EN, isEnPath, enPathFor, viPathFor } from './i18n.js'
 import EnglishLink from './enLink.jsx'
 import FactbookTab from './factbook.jsx'
-import IntelTab, { IntelHubPage } from './intelligence.jsx'
+import IntelTab, { IntelHubPage, useIntelAccess } from './intelligence.jsx'
 import { SeasonProvider, useSeason, SeasonalHero, SeasonFooter, SeasonMark } from './seasonal/SeasonalHero.jsx'
 import './landing.css'
 
@@ -415,7 +415,7 @@ function LangSwitch() {
 
 function TopBar({ children, progress, lang }) {
   const ref = useRef(null)
-  const admin = useIsAdmin()
+  const intel = useIntelAccess()
   useHeadHeight(ref)
   return <header className="rl-topbar" ref={ref}>
     <div className="rl-topbar-inner">
@@ -426,7 +426,7 @@ function TopBar({ children, progress, lang }) {
       <div className="rl-topbar-mid">{children}</div>
       <nav className="rl-topbar-nav">{lang === 'en'
         ? <><a href={EN}>English</a><a href={LIB} lang="vi">Stock Tracker</a><a href="/bai-viet" lang="vi">Bài viết</a></>
-        : <><a href={LIB}>Stock Tracker</a><a href="/bai-viet">Bài viết</a><a href="/thuat-ngu">Thuật ngữ</a>{admin && <a href="/intelligence">Intelligence</a>}<a href="/admin" className="rl-nav-admin">Admin</a></>}
+        : <><a href={LIB}>Stock Tracker</a><a href="/bai-viet">Bài viết</a><a href="/thuat-ngu">Thuật ngữ</a>{intel.can_view && <a href="/intelligence">Intelligence</a>}<a href="/admin" className="rl-nav-admin">Admin</a></>}
         <LangSwitch />
         <button type="button" className="rl-find rl-icon-btn" onClick={openPalette} title="Tìm kiếm (Ctrl/⌘ K)" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></button>
         <ThemeToggle /><AccountButton /></nav>
@@ -2300,8 +2300,9 @@ const profileHref = (item, tab) => stockBase(item) + (tab && tab !== 'tong-quan'
 function ProfileTabs({ item, tab, history, noteCount = 0, narrative = false }) {
   const n = history?.items?.length || 0
   const member = useIsAdmin()
+  const intel = useIntelAccess().can_view
   return <nav className="rl-ptabs" aria-label="Hồ sơ cổ phiếu">
-    {PROFILE_TABS.filter(t => (narrative || !t.narrOnly || tab === t.id) && (!t.membersOnly || member || tab === t.id)).map(t => <a key={t.id} href={profileHref(item, t.id)} className={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}>
+    {PROFILE_TABS.filter(t => (narrative || !t.narrOnly || tab === t.id) && (!t.membersOnly || (t.id === 'intelligence' ? intel : member) || tab === t.id)).map(t => <a key={t.id} href={profileHref(item, t.id)} className={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}>
       {narrative && t.narrTitle ? t.narrTitle : t.title}{t.id === 'phien-ban' && n > 0 && <small>{n}</small>}{t.id === 'chuyen-de' && noteCount > 0 && <small>{noteCount}</small>}
     </a>)}
   </nav>

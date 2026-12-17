@@ -1,0 +1,350 @@
+// lib-intel-drive: bộ quét Google Drive Cloud 2 cho InvStock Intelligence (2026-12-17).
+//
+// Kết nối: tài khoản Google riêng của Cloud 2 cấp quyền một lần qua OAuth (Admin › Intelligence › Cloud 2).
+//   Refresh token chỉ nằm trong Supabase Vault (invstock.intel_drive_store_token). ID thư mục gốc do admin nhập, không ghi trong repo.
+//   Cần 2 secret của Edge Function: GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET.
+//   Redirect URI đăng ký trong Google Cloud = <SUPABASE_URL>/functions/v1/lib-intel-drive
+//
+// Quy ước giao nhận (Cloud 2, v0.1 phía Core):
+//   <gốc>/01_INTELLIGENCE/<MÃ>/.../<thư mục gói>/  chứa READY.json + manifest.json + update.json (+ brief.md, detail.md, CSV…)
+//   READY.json = { delivery_key, manifest_sha256 }. Bộ quét kiểm sha256(manifest.json) = manifest_sha256, rồi kiểm từng file
+//   trong manifest.files (relative_path, bytes, sha256). Đúng hết mới nhận; mã trong update.json phải trùng thư mục <MÃ>.
+//   Mỗi READY (theo id + md5) chỉ xử lý một lần; biên nhận JSON ghi vào <gốc>/02_RECEIPTS.
+//   Lịch chạy: <gốc>/00_DATA_INTERFACE/INTELLIGENCE_SCHEDULE_REGISTRY_*.json → invstock.intel_apply_schedule_registry.
+//
+// GET  ?code&state                     callback OAuth từ Google → lưu token → quay về trang Admin
+// POST { action: "status" }            (admin) trạng thái kết nối, biên nhận gần đây, các revision lịch
+//      { action: "connect", return_url } (admin) trả URL đăng nhập Google
+//      { action: "save_root", root_folder_id } (admin)
+//      { action: "disconnect" }        (admin) xóa token khỏi Vault
+//      { action: "scan" }              (admin, hoặc lịch pg_cron với header x-cron-key)
+import { cors, json, serviceClient, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
+import { packageOf, validate } from "../_shared/intel.ts";
+
+const SCOPE = "openid email https://www.googleapis.com/auth/drive";
+const DRIVE = "https://www.googleapis.com/drive/v3";
+const FOLDER = "application/vnd.google-apps.folder";
+const MAX_PER_SCAN = 5;
+const MAX_FOLDERS = 300;
+const MAX_BYTES = 5_000_000;
+const dec = new TextDecoder();
+
+const selfUrl = () => `${Deno.env.get("SUPABASE_URL")}/functions/v1/lib-intel-drive`;
+const oauthEnv = () => ({ id: Deno.env.get("GOOGLE_OAUTH_CLIENT_ID") ?? "", secret: Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET") ?? "" });
+const randomHex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const q = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+
+function jwtPayload(t: string) {
+  try {
+    const p = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(p + "===".slice((p.length + 3) % 4)));
+  } catch { return {}; }
+}
+
+async function tokenCall(params: Record<string, string>) {
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new HttpError(502, `google_token_${data.error ?? res.status}`);
+  return data;
+}
+
+/* ---------- Drive ---------- */
+
+class Drive {
+  constructor(private token: string) {}
+  private async call(url: string, init: RequestInit = {}) {
+    const res = await fetch(url, { ...init, headers: { Authorization: `Bearer ${this.token}`, ...(init.headers ?? {}) } });
+    if (!res.ok) {
+      const t = await res.text().catch(() => "");
+      throw new HttpError(502, `drive_${res.status}`, t.slice(0, 300));
+    }
+    return res;
+  }
+  async list(query: string, fields = "id,name,mimeType,md5Checksum,size,modifiedTime,parents") {
+    const out: any[] = [];
+    let page = "";
+    for (let i = 0; i < 10; i++) {
+      const u = new URL(`${DRIVE}/files`);
+      u.searchParams.set("q", query);
+      u.searchParams.set("fields", `nextPageToken,files(${fields})`);
+      u.searchParams.set("pageSize", "200");
+      u.searchParams.set("supportsAllDrives", "true");
+      u.searchParams.set("includeItemsFromAllDrives", "true");
+      if (page) u.searchParams.set("pageToken", page);
+      const data = await (await this.call(u.toString())).json();
+      out.push(...(data.files ?? []));
+      page = data.nextPageToken ?? "";
+      if (!page) break;
+    }
+    return out;
+  }
+  async bytes(id: string) {
+    const r = await this.call(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`);
+    const b = new Uint8Array(await r.arrayBuffer());
+    if (b.length > MAX_BYTES) throw new HttpError(413, "file_too_large");
+    return b;
+  }
+  async createJson(parent: string, name: string, body: unknown) {
+    const boundary = `invstock${randomHex(8)}`;
+    const meta = JSON.stringify({ name, parents: [parent], mimeType: "application/json" });
+    const payload = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(body, null, 2)}\r\n--${boundary}--`;
+    const r = await this.call(`https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id`, {
+      method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body: payload,
+    });
+    return (await r.json()).id as string;
+  }
+}
+
+async function driveFor(db: any) {
+  const { data: row, error } = await db.from("intel_drive").select("*").eq("id", 1).single();
+  if (error) throw error;
+  const { data: refresh, error: te } = await db.rpc("intel_drive_token");
+  if (te) throw te;
+  if (!refresh) throw new HttpError(409, "drive_not_connected");
+  if (!row.root_folder_id) throw new HttpError(409, "root_folder_missing");
+  const env = oauthEnv();
+  if (!env.id || !env.secret) throw new HttpError(500, "oauth_client_not_configured");
+  const t = await tokenCall({ client_id: env.id, client_secret: env.secret, refresh_token: refresh, grant_type: "refresh_token" });
+  return { drive: new Drive(t.access_token), row };
+}
+
+/* ---------- Quét ---------- */
+
+const sanitize = (s: string) => s.replace(/[^A-Za-z0-9_.-]+/g, "_").slice(0, 80);
+
+async function scan(db: any) {
+  const { drive, row } = await driveFor(db);
+  const root = row.root_folder_id as string;
+  const top = await drive.list(`'${q(root)}' in parents and trashed = false and mimeType = '${FOLDER}'`, "id,name");
+  const byName = (n: string) => top.find((f: any) => f.name === n)?.id as string | undefined;
+  const intelId = byName("01_INTELLIGENCE"), receiptsId = byName("02_RECEIPTS"), ifaceId = byName("00_DATA_INTERFACE");
+  const detail: Record<string, unknown> = { folders: { intelligence: Boolean(intelId), receipts: Boolean(receiptsId), interface: Boolean(ifaceId) }, packages: [], schedule: [] };
+
+  // 1) Lịch chạy
+  if (ifaceId) {
+    const regs = await drive.list(`'${q(ifaceId)}' in parents and trashed = false and name contains 'INTELLIGENCE_SCHEDULE_REGISTRY'`, "id,name,md5Checksum");
+    regs.sort((a: any, b: any) => a.name.localeCompare(b.name));
+    for (const f of regs.filter((x: any) => /\.json$/i.test(x.name))) {
+      try {
+        const b = await drive.bytes(f.id);
+        const sha = await sha256Hex(b);
+        const payload = JSON.parse(dec.decode(b).replace(/^\uFEFF/, ""));
+        const { data, error } = await db.rpc("intel_apply_schedule_registry", { p_payload: payload, p_sha: sha, p_file: f.id, p_actor: "scanner" });
+        (detail.schedule as any[]).push({ name: f.name, result: error ? `error:${error.message}` : data });
+      } catch (e) {
+        (detail.schedule as any[]).push({ name: f.name, result: `error:${(e as Error).message}` });
+      }
+    }
+  }
+
+  // 2) Gói READY trong 01_INTELLIGENCE (duyệt cây, sâu tối đa 4 tầng)
+  const ready: { file: any; folder: string; path: string; ticker: string }[] = [];
+  if (intelId) {
+    let queue: { id: string; path: string; ticker: string }[] = [{ id: intelId, path: "01_INTELLIGENCE", ticker: "" }];
+    let seen = 0;
+    for (let depth = 0; depth < 5 && queue.length; depth++) {
+      const next: typeof queue = [];
+      for (const f of queue) {
+        if (++seen > MAX_FOLDERS) break;
+        const kids = await drive.list(`'${q(f.id)}' in parents and trashed = false and (mimeType = '${FOLDER}' or name = 'READY.json')`);
+        for (const k of kids) {
+          if (k.mimeType === FOLDER) {
+            if (depth < 4 && !k.name.startsWith("_")) next.push({ id: k.id, path: `${f.path}/${k.name}`, ticker: f.ticker || k.name.toUpperCase() });
+          } else if (f.ticker) ready.push({ file: k, folder: f.id, path: f.path, ticker: f.ticker });
+        }
+      }
+      queue = next;
+    }
+  }
+  const todo: typeof ready = [];
+  for (const r of ready) {
+    const { data } = await db.from("intel_receipts").select("receipt_id").eq("ready_file_id", r.file.id).eq("ready_md5", r.file.md5Checksum ?? "").maybeSingle();
+    if (!data) todo.push(r);
+  }
+  todo.sort((a, b) => String(a.file.modifiedTime).localeCompare(String(b.file.modifiedTime)));
+  for (const r of todo.slice(0, MAX_PER_SCAN)) (detail.packages as any[]).push(await ingestOne(db, drive, r, receiptsId));
+  detail.ready_found = ready.length;
+  detail.pending_after = Math.max(0, todo.length - MAX_PER_SCAN);
+
+  const status = !intelId ? "missing_intelligence_folder" : "ok";
+  await db.from("intel_drive").update({ last_scan_at: new Date().toISOString(), last_scan_status: status, last_scan_detail: detail, updated_at: new Date().toISOString() }).eq("id", 1);
+  return { status, ...detail };
+}
+
+async function ingestOne(db: any, drive: Drive, r: { file: any; folder: string; path: string; ticker: string }, receiptsId?: string) {
+  const errors: string[] = [];
+  let warnings: string[] = [];
+  let status: "accepted" | "duplicate" | "rejected" | "error" = "rejected";
+  let deliveryKey: string | null = null, runKey: string | null = null, pkgSha: string | null = null, runId: string | null = null, policy: string | null = null, manifestSha: string | null = null, state: string | null = null;
+  try {
+    const readyJson = JSON.parse(dec.decode(await drive.bytes(r.file.id)).replace(/^\uFEFF/, ""));
+    deliveryKey = String(readyJson.delivery_key ?? "").trim() || null;
+    if (!deliveryKey) errors.push("READY.json thiếu delivery_key");
+    if (!/^[0-9a-f]{64}$/.test(String(readyJson.manifest_sha256 ?? ""))) errors.push("READY.json thiếu manifest_sha256 (64 ký tự hex)");
+    const files = await drive.list(`'${q(r.folder)}' in parents and trashed = false and mimeType != '${FOLDER}'`, "id,name,size,md5Checksum");
+    const byName = new Map(files.map((f: any) => [f.name, f]));
+    const mf = byName.get("manifest.json");
+    if (!mf) errors.push("Thiếu manifest.json");
+    if (errors.length) throw new Error("stop");
+    const mBytes = await drive.bytes(mf.id);
+    manifestSha = await sha256Hex(mBytes);
+    if (manifestSha !== readyJson.manifest_sha256) { errors.push("SHA-256 của manifest.json không khớp READY.json"); throw new Error("stop"); }
+    const manifest = JSON.parse(dec.decode(mBytes).replace(/^\uFEFF/, ""));
+    const listed = Array.isArray(manifest.files) ? manifest.files : [];
+    if (!listed.length) errors.push("manifest.files trống");
+    if (manifest.delivery_key && deliveryKey && manifest.delivery_key !== deliveryKey) errors.push("delivery_key trong manifest khác READY.json");
+    const texts: Record<string, string> = { "manifest.json": dec.decode(mBytes) };
+    for (const it of listed) {
+      const name = String(it?.relative_path ?? "");
+      if (!name || name.includes("/") || name.includes("\\")) { errors.push(`Đường dẫn không hỗ trợ: ${name || "(trống)"}`); continue; }
+      const f = byName.get(name);
+      if (!f) { errors.push(`Thiếu file ${name}`); continue; }
+      const b = await drive.bytes(f.id);
+      if (typeof it.bytes === "number" && it.bytes !== b.length) errors.push(`${name}: kích thước ${b.length} khác manifest ${it.bytes}`);
+      if ((await sha256Hex(b)) !== String(it.sha256 ?? "").toLowerCase()) errors.push(`${name}: SHA-256 không khớp manifest`);
+      if (["update.json", "brief.md", "detail.md"].includes(name)) texts[name] = dec.decode(b);
+    }
+    if (!texts["update.json"]) errors.push("manifest không liệt kê update.json");
+    if (errors.length) throw new Error("stop");
+    const pk = await packageOf(texts);
+    pkgSha = pk.sha;
+    if (!pk.payload.run_key && deliveryKey) pk.payload.run_key = deliveryKey;
+    const v = validate(pk.payload);
+    warnings = v.warnings;
+    runKey = String(pk.payload.run_key ?? "") || null;
+    if (v.ticker && v.ticker !== r.ticker) errors.push(`Mã trong update.json (${v.ticker}) khác thư mục ${r.ticker}`);
+    errors.push(...v.errors);
+    if (errors.length) throw new Error("stop");
+    const { data: dup } = await db.from("intel_runs").select("run_id,package_sha256,state").eq("run_key", runKey).maybeSingle();
+    if (dup && dup.package_sha256 === pk.sha) { status = "duplicate"; runId = dup.run_id; state = dup.state; }
+    else {
+      const { data, error } = await db.rpc("intel_ingest", { p_payload: pk.payload, p_brief: pk.texts["brief.md"] ?? null, p_detail: pk.texts["detail.md"] ?? null,
+        p_sha: pk.sha, p_files: pk.list, p_source: "scanner", p_actor: null });
+      if (error) { errors.push(String(error.message || error).replace(/^intel: /, "")); throw new Error("stop"); }
+      runId = data; status = "accepted";
+      const pr = await db.rpc("intel_apply_policy", { p_run: runId });
+      policy = pr.error ? `error:${pr.error.message}` : pr.data;
+      const { data: after } = await db.from("intel_runs").select("state").eq("run_id", runId).single();
+      state = after?.state ?? null;
+      await db.from("intel_audit").insert({ action: "scan_ingest", actor: null, run_id: runId, ticker: r.ticker, detail: { delivery_key: deliveryKey, policy } });
+    }
+  } catch (e) {
+    if (e instanceof HttpError) { status = "rejected"; errors.push(e.message); }
+    else if ((e as Error).message !== "stop") { status = "error"; errors.push((e as Error).message); }
+    else status = "rejected";
+  }
+  const at = new Date().toISOString();
+  const receipt = {
+    kind: "INTELLIGENCE_RECEIPT", receipt_version: "0.1", scanner: "lib-intel-drive v1",
+    delivery_key: deliveryKey, ticker: r.ticker, run_key: runKey, folder_path: r.path,
+    ready_file_id: r.file.id, ready_md5: r.file.md5Checksum ?? null,
+    status, errors, warnings, manifest_sha256: manifestSha, package_sha256: pkgSha,
+    run_state: state, policy_result: policy, received_at: at,
+    note: status === "accepted" ? "Đã nhận vào website. Xuất bản theo chính sách hiện hành; gói sandbox không bao giờ xuất bản." : null,
+  };
+  let receiptFile: string | null = null;
+  if (receiptsId) {
+    try { receiptFile = await drive.createJson(receiptsId, `RECEIPT_${sanitize(r.ticker)}_${sanitize(deliveryKey ?? r.file.id)}_${at.replace(/[-:]/g, "").slice(0, 15)}Z_${status}.json`, receipt); }
+    catch (e) { warnings.push(`Không ghi được biên nhận lên Drive: ${(e as Error).message}`); }
+  }
+  await db.from("intel_receipts").upsert({ ready_file_id: r.file.id, ready_md5: r.file.md5Checksum ?? "", folder_id: r.folder, folder_path: r.path, ticker: r.ticker,
+    run_key: runKey, status, errors, warnings, package_sha256: pkgSha, run_id: runId, policy_result: policy, receipt_file_id: receiptFile }, { onConflict: "ready_file_id,ready_md5", ignoreDuplicates: true });
+  return { path: r.path, status, errors: errors.slice(0, 5), policy };
+}
+
+/* ---------- Máy chủ ---------- */
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const svc = serviceClient();
+  const db = svc.schema("invstock");
+  try {
+    if (req.method === "GET") {
+      // Callback OAuth từ Google.
+      const u = new URL(req.url);
+      const state = u.searchParams.get("state") ?? "", code = u.searchParams.get("code") ?? "";
+      const { data: row } = await db.from("intel_drive").select("oauth_state,oauth_state_at,oauth_return").eq("id", 1).single();
+      const back = (msg: string) => {
+        const to = row?.oauth_return && /^https?:\/\//.test(row.oauth_return) ? row.oauth_return : null;
+        if (!to) return new Response(msg === "ok" ? "Đã kết nối Google Drive. Có thể đóng trang này." : `Lỗi: ${msg}`, { status: msg === "ok" ? 200 : 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+        return new Response(null, { status: 302, headers: { Location: `${to}?drive=${encodeURIComponent(msg)}#intelligence` } });
+      };
+      if (!state || !row?.oauth_state || state !== row.oauth_state) return back("state_mismatch");
+      if (Date.now() - Date.parse(row.oauth_state_at) > 15 * 60e3) return back("state_expired");
+      if (u.searchParams.get("error")) return back(`google_${u.searchParams.get("error")}`);
+      const env = oauthEnv();
+      let t: any;
+      try { t = await tokenCall({ code, client_id: env.id, client_secret: env.secret, redirect_uri: selfUrl(), grant_type: "authorization_code" }); }
+      catch (e) { return back((e as Error).message); }
+      if (!t.refresh_token) return back("no_refresh_token");
+      const email = jwtPayload(t.id_token ?? "").email ?? null;
+      const { error } = await db.rpc("intel_drive_store_token", { p_token: t.refresh_token, p_email: email });
+      if (error) throw error;
+      await db.from("intel_audit").insert({ action: "drive_connect", actor: null, detail: { email } });
+      return back("ok");
+    }
+    if (req.method !== "POST") return json({ success: false, error: "method_not_allowed" }, 405);
+    const body = await req.json().catch(() => ({}));
+
+    if (body.action === "scan" && req.headers.get("x-cron-key")) {
+      const { data } = await db.rpc("service_key_ok", { p_name: "intel_scan_cron", p_key: req.headers.get("x-cron-key") });
+      if (data !== true) throw new HttpError(401, "bad_cron_key");
+      return json({ success: true, ...(await scan(db)) });
+    }
+    const actor = await requireAdmin(req, svc);
+    switch (body.action) {
+      case "status": {
+        const env = oauthEnv();
+        const [d, rc, sv] = await Promise.all([
+          db.from("intel_drive").select("root_folder_id,account_email,connected_at,token_secret_id,last_scan_at,last_scan_status,last_scan_detail").eq("id", 1).single(),
+          db.from("intel_receipts").select("receipt_id,folder_path,ticker,run_key,status,errors,warnings,package_sha256,run_id,policy_result,receipt_file_id,created_at").order("created_at", { ascending: false }).limit(50),
+          db.from("intel_schedule_versions").select("revision,sha256,verified_on,grace_minutes,imported_at,imported_by").order("revision", { ascending: false }).limit(20),
+        ]);
+        if (d.error || rc.error || sv.error) throw d.error || rc.error || sv.error;
+        const { token_secret_id, ...drive } = d.data;
+        return json({ success: true, configured: Boolean(env.id && env.secret), redirect_uri: selfUrl(), connected: Boolean(token_secret_id), drive, receipts: rc.data, schedule_versions: sv.data });
+      }
+      case "connect": {
+        const env = oauthEnv();
+        if (!env.id || !env.secret) throw new HttpError(409, "oauth_client_not_configured");
+        const ret = String(body.return_url ?? "");
+        if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?\/admin$/.test(ret) && !/^http:\/\/localhost(:\d+)?\/admin$/.test(ret)) throw new HttpError(400, "invalid_return_url");
+        const state = randomHex(24);
+        const { error } = await db.from("intel_drive").update({ oauth_state: state, oauth_state_at: new Date().toISOString(), oauth_return: ret, updated_at: new Date().toISOString() }).eq("id", 1);
+        if (error) throw error;
+        const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+        u.searchParams.set("client_id", env.id);
+        u.searchParams.set("redirect_uri", selfUrl());
+        u.searchParams.set("response_type", "code");
+        u.searchParams.set("scope", SCOPE);
+        u.searchParams.set("access_type", "offline");
+        u.searchParams.set("prompt", "consent");
+        u.searchParams.set("include_granted_scopes", "false");
+        u.searchParams.set("state", state);
+        return json({ success: true, url: u.toString() });
+      }
+      case "save_root": {
+        const id = String(body.root_folder_id ?? "").trim();
+        if (!/^[A-Za-z0-9_-]{10,100}$/.test(id)) throw new HttpError(400, "invalid_folder_id");
+        const { error } = await db.from("intel_drive").update({ root_folder_id: id, updated_at: new Date().toISOString() }).eq("id", 1);
+        if (error) throw error;
+        await db.from("intel_audit").insert({ action: "drive_root", actor, detail: { set: true } });
+        return json({ success: true });
+      }
+      case "disconnect": {
+        const { error } = await db.rpc("intel_drive_disconnect");
+        if (error) throw error;
+        await db.from("intel_audit").insert({ action: "drive_disconnect", actor });
+        return json({ success: true });
+      }
+      case "scan": return json({ success: true, ...(await scan(db)) });
+      default: throw new HttpError(400, "unknown_action");
+    }
+  } catch (e) {
+    if (e instanceof HttpError) return json({ success: false, error: e.message, details: e.details ?? null }, e.status);
+    console.error(e);
+    return json({ success: false, error: "internal_error" }, 500);
+  }
+});

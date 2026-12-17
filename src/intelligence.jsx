@@ -1,19 +1,17 @@
 // InvStock Intelligence (Handoff v1.2, 2026-12-16): lớp nghiên cứu "sống" theo dõi sự kiện, giả thuyết, chỉ tiêu.
 //   Hub /intelligence: bảng tất cả mã đang theo dõi (option A) + sự kiện gần đây.
 //   Tab /co-phieu/<MÃ>/intelligence: phiên mới nhất của mã.
-// Pilot: chỉ admin xem (lib-intel từ chối người khác). Intelligence không đổi FV/Scorecard, chỉ gợi ý Revision.
+// Quyền xem: admin luôn xem; thành viên được admin duyệt chỉ xem khi Chính sách mở cho thành viên, và chỉ bản đã xuất bản. Intelligence không đổi FV/Scorecard, chỉ gợi ý Revision.
 // Không hiện null thành 0; không dùng đỏ/xanh để đánh giá; không hiện link nội bộ (máy chủ đã lọc).
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from './supabaseClient.js'
 import { NarrativeBody } from './narrative.jsx'
 import './intelligence.css'
 
-const API = `${SUPABASE_URL}/functions/v1/lib-intel`
-
-export async function intelApi(action, body = {}) {
+export async function intelApi(action, body = {}, fn = 'lib-intel') {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session?.access_token) { const e = new Error('not_signed_in'); e.status = 401; throw e }
-  const r = await fetch(API, {
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/${fn}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify({ action, ...body })
@@ -21,6 +19,18 @@ export async function intelApi(action, body = {}) {
   const d = await r.json().catch(() => ({}))
   if (!r.ok || !d.success) { const e = new Error(d.error || `HTTP ${r.status}`); e.status = r.status; e.details = d.details; throw e }
   return d
+}
+
+// Ai được xem Intelligence: hỏi máy chủ một lần mỗi lần tải trang (khách chưa đăng nhập không gọi gì).
+let accessCheck = null
+export function intelAccess() {
+  if (!accessCheck) accessCheck = intelApi('access').catch(() => ({ can_view: false, admin: false }))
+  return accessCheck
+}
+export function useIntelAccess() {
+  const [v, set] = useState({ can_view: false, admin: false })
+  useEffect(() => { let on = true; intelAccess().then(x => { if (on) set(x) }); return () => { on = false } }, [])
+  return v
 }
 
 /* ---------- Nhãn ---------- */
@@ -32,7 +42,12 @@ export const STATE = {
 }
 export const CHECK = { COMPLETE: ['Kiểm tra đủ', 'ok'], PARTIAL: ['Kiểm tra một phần', 'warn'], FAILED: ['Phiên lỗi', 'warn'] }
 export const PRIORITY = { P0: ['P0 · khẩn', 'warn'], P1: ['P1 · quan trọng', 'info'], P2: ['P2 · đáng chú ý', 'info'], P3: ['P3 · không đổi trọng yếu', 'muted'] }
-const SCHED = { no_schedule: ['Chưa có lịch', 'muted'], on_time: ['Đúng lịch', 'ok'], stale: ['Quá hạn (STALE)', 'warn'] }
+export const SCHED = {
+  no_schedule: ['Chưa có lịch', 'muted'], upcoming: ['Chờ lượt đầu', 'muted'], on_time: ['Đúng lịch', 'ok'], waiting: ['Chờ dữ liệu phiên', 'info'],
+  stale: ['Quá hạn giao nhận', 'warn'], paused: ['Tạm dừng lịch', 'muted'], expired: ['Hết hạn lịch', 'muted']
+}
+// Phiên tự xuất bản theo chính sách mà chưa có người duyệt xác nhận.
+export const AutoChip = ({ run }) => run?.auto_unconfirmed ? <span className="in-chip warn" title="Xuất bản tự động theo chính sách, người duyệt chưa xác nhận">Tự động · chưa được người duyệt xác nhận</span> : null
 const DATA_STATUS = { HISTORICAL_BASELINE_NOT_CURRENT_CHECK: 'Dữ liệu nền lịch sử · chưa xác nhận phiên hôm nay' }
 const IMPACT = { BASELINE_REVIEW_ONLY: 'Chỉ rà soát dữ liệu nền', NONE: 'Không đề xuất', SUGGEST_REVISION: 'Gợi ý rà soát Revision', REVIEW: 'Cần rà soát' }
 const THEME = { liquidity: 'Thanh khoản', legal: 'Pháp lý', capital: 'Vốn', debt: 'Nợ', bond: 'Trái phiếu', operations: 'Hoạt động', earnings: 'Kết quả kinh doanh', governance: 'Quản trị' }
@@ -81,13 +96,16 @@ function Locked({ error, what }) {
   return <section className="in-locked">
     <h2>🔒 {what}</h2>
     {s === 401 ? <p>InvStock Intelligence đang chạy thử nội bộ. Hãy đăng nhập bằng tài khoản được cấp quyền.</p>
-      : s === 403 ? <p>Giai đoạn thử nghiệm: Intelligence hiện chỉ mở cho quản trị viên. Thành viên sẽ được cấp quyền theo từng người sau khi kết thúc pilot.</p>
+      : s === 403 ? <p>{error?.message === 'intel_not_open_to_members' ? 'Tài khoản của bạn đã có quyền thành viên, nhưng Intelligence vẫn đang chạy thử nội bộ. Trang sẽ mở khi kết thúc pilot.'
+        : 'Intelligence chỉ mở cho thành viên được cấp quyền. Liên hệ quản trị viên nếu bạn cần quyền xem.'}</p>
         : <p>Không tải được dữ liệu Intelligence ({error?.message || 'lỗi không rõ'}).</p>}
   </section>
 }
 
+const POLICY_VI = { MANUAL_PILOT: 'duyệt tay từng phiên', AUTO_PHASE_1: 'tự động giai đoạn 1 (P2/P3 tự xuất bản)', AUTO_PHASE_2: 'tự động giai đoạn 2 (P0 giữ trước khi hiện)' }
 function PilotBanner({ settings }) {
-  return <p className="in-banner"><b>PILOT</b>Chỉ quản trị viên xem được. Chính sách xuất bản: {settings?.publish_policy === 'MANUAL_PILOT' || !settings?.publish_policy ? 'duyệt tay từng phiên' : settings.publish_policy}.
+  if (!settings?.publish_policy) return null // người đọc là thành viên: không cần thông tin vận hành
+  return <p className="in-banner"><b>{settings.audience === 'members' ? 'ADMIN' : 'PILOT'}</b>{settings.audience === 'members' ? 'Đang mở cho thành viên được cấp quyền; thành viên chỉ thấy phiên đã xuất bản.' : 'Chỉ quản trị viên xem được.'} Chính sách xuất bản: {POLICY_VI[settings.publish_policy] || settings.publish_policy}.
     {settings?.kill_switch ? ' Đang bật dừng khẩn: mọi xuất bản mới bị chặn.' : ''} Intelligence không thay đổi giá trị hợp lý hay Scorecard của hồ sơ nghiên cứu.</p>
 }
 
@@ -139,7 +157,7 @@ function HubBody({ d }) {
             <td>{L ? <div className="in-chips">
               {L.sandbox && <span className="in-chip warn" title="Gói dữ liệu lịch sử để dựng thử, không xuất bản được">Sandbox</span>}
               <Chip v={L.check_status} map={CHECK} fallback={DATA_STATUS[L.data_status] ? 'Dữ liệu nền lịch sử' : 'Chưa có kết quả kiểm tra'} />
-              {!L.sandbox && <Chip v={L.state} map={STATE} />}
+              {!L.sandbox && <Chip v={L.state} map={STATE} />}<AutoChip run={L} />
             </div> : <span className="in-muted">Chưa có gói nào</span>}</td>
             <td>{L ? <Chip v={L.priority} map={PRIORITY} fallback="—" /> : '—'}</td>
             <td className="nowrap">{L ? dateVi(L.cutoff) : '—'}</td>
@@ -151,7 +169,7 @@ function HubBody({ d }) {
           </tr>
         })}</tbody>
       </table></div>
-      <p className="in-note">Sandbox = dữ liệu lịch sử Research gửi để dựng thử website, không phải phiên AM/PM mới và không bao giờ được xuất bản. Mã chưa có lịch chạy hiện "Chưa có lịch", không bị tính là quá hạn.</p>
+      {d.settings?.publish_policy && <p className="in-note">Sandbox = dữ liệu lịch sử Research gửi để dựng thử website, không phải phiên AM/PM mới và không bao giờ được xuất bản. Mã chưa có lịch chạy hiện "Chưa có lịch", không bị tính là quá hạn.</p>}
     </section>
     <div className="in-two">
       <section className="in-card"><h2>Sắp tới</h2><EventList list={upcoming.slice(0, 12)} empty="Chưa có sự kiện nào được hẹn." /></section>
@@ -212,7 +230,7 @@ function RunHeader({ d }) {
       <div><dt>Dữ liệu đến</dt><dd>{dateVi(r.cutoff)}</dd></div>
       <div><dt>Kết quả kiểm tra</dt><dd><Chip v={r.check_status} map={CHECK} fallback={DATA_STATUS[r.data_status] ? 'Dữ liệu nền lịch sử' : 'Chưa có'} /></dd></div>
       <div><dt>Ưu tiên</dt><dd><Chip v={r.priority} map={PRIORITY} fallback="Chưa xếp" /></dd></div>
-      <div><dt>Trạng thái</dt><dd>{r.sandbox ? <span className="in-chip warn">Sandbox · chỉ dựng thử</span> : <Chip v={r.state} map={STATE} />}</dd></div>
+      <div><dt>Trạng thái</dt><dd>{r.sandbox ? <span className="in-chip warn">Sandbox · chỉ dựng thử</span> : <Chip v={r.state} map={STATE} />}<AutoChip run={r} /></dd></div>
       <div><dt>Lịch chạy</dt><dd><Chip v={d.schedule?.state} map={SCHED} /></dd></div>
       <div><dt>Ảnh hưởng tới hồ sơ gốc</dt><dd>{IMPACT[ri.action] || (ri.action ? human(ri.action) : '—')}{ri.canonical_change === false && <small className="in-block in-muted">Không đổi FV/Scorecard</small>}</dd></div>
     </dl>
