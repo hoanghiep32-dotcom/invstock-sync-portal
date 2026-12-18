@@ -11,6 +11,7 @@
 //   trong manifest.files (relative_path, bytes, sha256). Đúng hết mới nhận; mã trong update.json phải trùng thư mục <MÃ>.
 //   Mỗi READY (theo id + md5) chỉ xử lý một lần; biên nhận JSON ghi vào <gốc>/02_RECEIPTS.
 //   Lịch chạy: <gốc>/00_DATA_INTERFACE/INTELLIGENCE_SCHEDULE_REGISTRY_*.json → invstock.intel_apply_schedule_registry.
+//   Trạng thái nội bộ cho Research: <gốc>/00_DATA_INTERFACE/SITE_STATUS_latest.json (xem site_status.ts), ghi khi đổi.
 //
 // GET  ?code&state                     callback OAuth từ Google → lưu token → quay về trang Admin
 // POST { action: "status" }            (admin) trạng thái kết nối, biên nhận gần đây, các revision lịch
@@ -21,6 +22,7 @@
 import { cors, json, serviceClient, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
 import { packageOf, validate } from "../_shared/intel.ts";
 import { readZip } from "../../../src/zipRead.js";
+import { buildSiteStatus, SITE_STATUS_FILE } from "./site_status.ts";
 
 const SCOPE = "openid email https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -100,6 +102,17 @@ class Drive {
     });
     return await r.json() as { id: string; md5Checksum?: string; size?: string };
   }
+  /** Ghi đè (hoặc tạo) một file theo tên trong thư mục; appProperties lưu kèm để so lần sau. */
+  async putText(parent: string, name: string, text: string, appProperties: Record<string, string>, existingId?: string) {
+    const boundary = `invstock${randomHex(8)}`;
+    const meta = JSON.stringify(existingId ? { appProperties } : { name, parents: [parent], mimeType: "application/json", appProperties });
+    const payload = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${boundary}--`;
+    const url = existingId
+      ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(existingId)}?uploadType=multipart&supportsAllDrives=true&fields=id`
+      : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id`;
+    const r = await this.call(url, { method: existingId ? "PATCH" : "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body: payload });
+    return (await r.json()).id as string;
+  }
   async createJson(parent: string, name: string, body: unknown) {
     const boundary = `invstock${randomHex(8)}`;
     const meta = JSON.stringify({ name, parents: [parent], mimeType: "application/json" });
@@ -164,6 +177,17 @@ async function registryOutbox(db: any, drive: Drive, ifaceId?: string, receiptsI
     }
   }
   return out;
+}
+
+async function siteStatusOut(db: any, drive: Drive, ifaceId: string) {
+  const body = await buildSiteStatus(db);
+  const contentSha = await sha256Hex(new TextEncoder().encode(JSON.stringify(body)));
+  const found = await drive.list(`'${q(ifaceId)}' in parents and trashed = false and name = '${q(SITE_STATUS_FILE)}'`, "id,appProperties,modifiedTime");
+  const cur = found[0];
+  if (cur?.appProperties?.content_sha256 === contentSha) return { changed: false, file_id: cur.id, content_sha256: contentSha };
+  const text = JSON.stringify({ generated_at: new Date().toISOString(), content_sha256: contentSha, ...body }, null, 2);
+  const id = await drive.putText(ifaceId, SITE_STATUS_FILE, text, { content_sha256: contentSha, kind: "INVSTOCK_SITE_STATUS" }, cur?.id);
+  return { changed: true, file_id: id, content_sha256: contentSha, summary: body.summary };
 }
 
 /* ---------- Làn thử nghiệm _SANDBOX (Registry DB17) ----------
@@ -247,6 +271,8 @@ async function scan(db: any) {
 
   // 1b) Metric Registry: đẩy bản xuất (00_DATA_INTERFACE) và biên nhận lô Research (02_RECEIPTS) chưa lên Cloud 2
   detail.registry = await registryOutbox(db, drive, ifaceId, receiptsId).catch((e) => ({ error: (e as Error).message }));
+  // 1b2) Ảnh chụp trạng thái nội bộ cho Research (00_DATA_INTERFACE/SITE_STATUS_latest.json), chỉ ghi khi đổi
+  detail.site_status = ifaceId ? await siteStatusOut(db, drive, ifaceId).catch((e) => ({ error: (e as Error).message })) : { skipped: "no_interface_folder" };
   // 1c) Làn thử nghiệm _SANDBOX: chỉ staging; biên nhận được tải ở lượt quét kế tiếp
   detail.sandbox = await sandboxLane(db, drive, byName("_SANDBOX")).catch((e) => ({ error: (e as Error).message }));
 
