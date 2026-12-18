@@ -1,0 +1,541 @@
+{
+ "snapshot_match": {
+  "research_v002_rows": 64,
+  "prod_rows": 64,
+  "md5_fields": "obs_id|metric_id|period_type|period_start|period_end|scope|value|is_preferred|status",
+  "md5": "455345adebceed03bcf1c6e9a2fd66d1",
+  "equal": true
+ },
+ "comparison_counts": {
+  "EXACT_AT_DISCLOSED_SCALE": 45,
+  "ROUND_PERCENT_1DP": 1,
+  "INSUFFICIENT_EVIDENCE": 2,
+  "RECALCULATED": 6,
+  "REPRODUCED_WITH_ROUNDED_NUMERATOR_ONLY": 2,
+  "ROUND_BILLION": 8
+ },
+ "as_stored_validation_now": {
+  "reject": 64
+ },
+ "proposals_validation_now": {
+  "proposals": 61,
+  "valid": 61,
+  "with_calendar_warning": 0,
+  "research_v002_with_calendar_warning": 25,
+  "status_differences_vs_research": 0
+ },
+ "validation_method": "Validator sau reg_13 chạy trên bản sao DB cục bộ có bảng quy tắc trùng md5 với máy chủ (f09305f8…, 66 quy tắc) và ENT_MBB = source_checked; chỉ đọc, không nhập.",
+ "preferred_legacy": 20,
+ "preferred_with_proposal": 19,
+ "preferred_without_proposal": [
+  "BANK_ROE FY2025 (thiếu phương pháp bình quân vốn)"
+ ],
+ "scope_changes": {
+  "regulatory_consolidated_tbc→consolidated": 1,
+  "consolidated→issuer": 1,
+  "research_loan_book→consolidated": 18,
+  "proxy→consolidated": 2
+ },
+ "cases_needing_action": [
+  {
+   "index": 3,
+   "obs_id": "2560e202-b6db-4927-9a47-f689f4796e20",
+   "metric_id": "BANK_CAR_CONSOL",
+   "period_type": "POINT",
+   "period_end": "2025-12-31",
+   "legacy_value": "11",
+   "is_preferred": true,
+   "status": "verified",
+   "source_based": "11.02",
+   "delta": "0.02",
+   "reasons": [
+    "value:ROUND_PERCENT_1DP",
+    "scope:regulatory_consolidated_tbc→consolidated"
+   ]
+  },
+  {
+   "index": 4,
+   "obs_id": "ab5c717c-4a27-4536-8be9-ac83de156b18",
+   "metric_id": "BANK_CAR_CURRENT",
+   "period_type": "Q",
+   "period_end": "2026-09-30",
+   "legacy_value": null,
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": null,
+   "delta": null,
+   "reasons": [
+    "value:INSUFFICIENT_EVIDENCE",
+    "no_proposal:BANK_CAR_CURRENT hold_only. Không gán CAR 2025 sang quý III/2026. Giữ null."
+   ]
+  },
+  {
+   "index": 5,
+   "obs_id": "23267a0c-4c16-4994-89f4-61e0007eb53f",
+   "metric_id": "BANK_CHARTER_CAPITAL",
+   "period_type": "POINT",
+   "period_end": "2026-09-30",
+   "legacy_value": "100687.499",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "100687.499",
+   "delta": "0.000",
+   "reasons": [
+    "scope:consolidated→issuer"
+   ]
+  },
+  {
+   "index": 6,
+   "obs_id": "0afb411c-3df8-4dbf-b263-24496d610f41",
+   "metric_id": "BANK_COVERAGE_RESEARCH",
+   "period_type": "POINT",
+   "period_end": "2025-12-31",
+   "legacy_value": "93.74868472605517",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "93.74868472605517",
+   "delta": "0E-14",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 7,
+   "obs_id": "44aaa0a6-83e4-4986-b100-88910bcbf870",
+   "metric_id": "BANK_COVERAGE_RESEARCH",
+   "period_type": "POINT",
+   "period_end": "2026-09-30",
+   "legacy_value": "84.66802171113542",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "84.66802171113542",
+   "delta": "0E-14",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 14,
+   "obs_id": "97656ac4-de5f-488c-8662-d00a9ccb9efc",
+   "metric_id": "BANK_GROUP2_AMT",
+   "period_type": "POINT",
+   "period_end": "2025-12-31",
+   "legacy_value": "10210.04",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "10210.04",
+   "delta": "0.00",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 15,
+   "obs_id": "07fed886-0077-4bb5-a79d-55f21648d007",
+   "metric_id": "BANK_GROUP2_AMT",
+   "period_type": "POINT",
+   "period_end": "2026-09-30",
+   "legacy_value": "17013.532",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "17013.532",
+   "delta": "0.000",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 16,
+   "obs_id": "24759e34-d336-4bce-b15e-f8b20e75e8d2",
+   "metric_id": "BANK_GROUP2_RESEARCH",
+   "period_type": "POINT",
+   "period_end": "2025-12-31",
+   "legacy_value": "0.9418687785994082",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "0.9418687785994082",
+   "delta": "0E-16",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 17,
+   "obs_id": "53bc1dab-2f1e-49ac-9abc-8063682dd6d7",
+   "metric_id": "BANK_GROUP2_RESEARCH",
+   "period_type": "POINT",
+   "period_end": "2026-09-30",
+   "legacy_value": "1.3207946841369451",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "1.3207946841369451",
+   "delta": "0E-16",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 18,
+   "obs_id": "5977f801-80ad-4c26-92ce-eaad374c22ce",
+   "metric_id": "BANK_GROUP3_AMT",
+   "period_type": "POINT",
+   "period_end": "2025-12-31",
+   "legacy_value": "3276.216",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "3276.216",
+   "delta": "0.000",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 19,
+   "obs_id": "47f64625-7e80-4ff2-ad8c-09fbae1c1933",
+   "metric_id": "BANK_GROUP3_AMT",
+   "period_type": "POINT",
+   "period_end": "2026-09-30",
+   "legacy_value": "7230.947",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "7230.947",
+   "delta": "0.000",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 20,
+   "obs_id": "d5a0eaef-1699-40d7-a03c-67a31f04bec7",
+   "metric_id": "BANK_GROUP4_AMT",
+   "period_type": "POINT",
+   "period_end": "2025-12-31",
+   "legacy_value": "4330.016",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "4330.016",
+   "delta": "0.000",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 21,
+   "obs_id": "714e51d0-f20f-4ad8-9019-bffeea5a65ed",
+   "metric_id": "BANK_GROUP4_AMT",
+   "period_type": "POINT",
+   "period_end": "2026-09-30",
+   "legacy_value": "4778.315",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "4778.315",
+   "delta": "0.000",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 22,
+   "obs_id": "d28ca67d-0dc4-424f-a0a9-2f99dca257d2",
+   "metric_id": "BANK_GROUP5_AMT",
+   "period_type": "POINT",
+   "period_end": "2025-12-31",
+   "legacy_value": "6421.264",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "6421.264",
+   "delta": "0.000",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 23,
+   "obs_id": "7a8265b5-4ce4-4799-853c-a6536489cf32",
+   "metric_id": "BANK_GROUP5_AMT",
+   "period_type": "POINT",
+   "period_end": "2026-09-30",
+   "legacy_value": "9465.064",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "9465.064",
+   "delta": "0.000",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 25,
+   "obs_id": "68e8e756-44f0-4214-85c2-78954dd6f6ff",
+   "metric_id": "BANK_LDR_PROXY",
+   "period_type": "POINT",
+   "period_end": "2025-12-31",
+   "legacy_value": "117.65319011489319",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "117.65323027256602",
+   "delta": "0.00004015767283",
+   "reasons": [
+    "value:REPRODUCED_WITH_ROUNDED_NUMERATOR_ONLY",
+    "scope:proxy→consolidated"
+   ]
+  },
+  {
+   "index": 26,
+   "obs_id": "97292475-1031-4408-842f-36aed1311624",
+   "metric_id": "BANK_LDR_PROXY",
+   "period_type": "POINT",
+   "period_end": "2026-09-30",
+   "legacy_value": "129.59190106635106",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "129.59194563429165",
+   "delta": "0.00004456794059",
+   "reasons": [
+    "value:REPRODUCED_WITH_ROUNDED_NUMERATOR_ONLY",
+    "scope:proxy→consolidated"
+   ]
+  },
+  {
+   "index": 27,
+   "obs_id": "e5067b6a-f489-4a5b-afa6-16449d85a6b2",
+   "metric_id": "BANK_LLR",
+   "period_type": "POINT",
+   "period_end": "2025-12-31",
+   "legacy_value": "13150.593",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "13150.593",
+   "delta": "0.000",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 28,
+   "obs_id": "44eb0562-0840-4658-80df-5ffc65ae56b4",
+   "metric_id": "BANK_LLR",
+   "period_type": "POINT",
+   "period_end": "2026-09-30",
+   "legacy_value": "18181.887",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "18181.887",
+   "delta": "0.000",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 29,
+   "obs_id": "f0951c74-23de-4822-b6be-b9eade80f4fc",
+   "metric_id": "BANK_LOANS_RESEARCH",
+   "period_type": "POINT",
+   "period_end": "2025-12-31",
+   "legacy_value": "1084019.37",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "1084019.37",
+   "delta": "0.00",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 30,
+   "obs_id": "536e4698-77d2-40e9-a759-90deeafde029",
+   "metric_id": "BANK_LOANS_RESEARCH",
+   "period_type": "POINT",
+   "period_end": "2026-09-30",
+   "legacy_value": "1288128.443",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "1288128.443",
+   "delta": "0.000",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 35,
+   "obs_id": "82e7e994-4d04-464a-bca7-cff73b3f0a86",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_end": "2024-12-31",
+   "legacy_value": "6284",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "6284.154",
+   "delta": "0.154",
+   "reasons": [
+    "value:ROUND_BILLION"
+   ]
+  },
+  {
+   "index": 36,
+   "obs_id": "955fa4a4-bcdf-427a-a137-c54ccbdbcc3c",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_end": "2025-03-31",
+   "legacy_value": "6568",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "6567.74",
+   "delta": "-0.26",
+   "reasons": [
+    "value:ROUND_BILLION"
+   ]
+  },
+  {
+   "index": 37,
+   "obs_id": "9a69b325-e3e5-490a-84e9-4b2de00e61d7",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_end": "2025-06-30",
+   "legacy_value": "5878",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "5877.605",
+   "delta": "-0.395",
+   "reasons": [
+    "value:ROUND_BILLION"
+   ]
+  },
+  {
+   "index": 38,
+   "obs_id": "b8e33f4a-d327-4d9e-bf7d-c29eb186f4f5",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_end": "2025-09-30",
+   "legacy_value": "5571",
+   "is_preferred": true,
+   "status": "verified",
+   "source_based": "5571.024",
+   "delta": "0.024",
+   "reasons": [
+    "value:ROUND_BILLION"
+   ]
+  },
+  {
+   "index": 39,
+   "obs_id": "a52b2439-c384-4cf2-af85-bffb8e928de5",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_end": "2025-12-31",
+   "legacy_value": "8763",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "8762.57",
+   "delta": "-0.43",
+   "reasons": [
+    "value:ROUND_BILLION"
+   ]
+  },
+  {
+   "index": 40,
+   "obs_id": "b0f857f6-dc75-4a2a-9068-577f9edcac0d",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_end": "2026-03-31",
+   "legacy_value": "7516",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "7515.513",
+   "delta": "-0.487",
+   "reasons": [
+    "value:ROUND_BILLION"
+   ]
+  },
+  {
+   "index": 41,
+   "obs_id": "95597dbb-e844-404a-a7de-e456aebc6699",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_end": "2026-06-30",
+   "legacy_value": "8229",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "8229.062",
+   "delta": "0.062",
+   "reasons": [
+    "value:ROUND_BILLION"
+   ]
+  },
+  {
+   "index": 42,
+   "obs_id": "5b76f547-6556-4412-971a-d35744e7a7ac",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_end": "2026-09-30",
+   "legacy_value": "8039",
+   "is_preferred": true,
+   "status": "verified",
+   "source_based": "8039.497",
+   "delta": "0.497",
+   "reasons": [
+    "value:ROUND_BILLION"
+   ]
+  },
+  {
+   "index": 44,
+   "obs_id": "aadc3d69-d962-4403-9b40-2581eaa2d0d1",
+   "metric_id": "BANK_NPL_RESEARCH",
+   "period_type": "POINT",
+   "period_end": "2025-12-31",
+   "legacy_value": "1.2940263235333145",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "1.2940263235333147",
+   "delta": "2E-16",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 45,
+   "obs_id": "5b6ff42e-7bda-49d0-ac6d-43d15afd558b",
+   "metric_id": "BANK_NPL_RESEARCH",
+   "period_type": "POINT",
+   "period_end": "2026-09-30",
+   "legacy_value": "1.667095087970199",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": "1.6670950879701987",
+   "delta": "-3E-16",
+   "reasons": [
+    "scope:research_loan_book→consolidated"
+   ]
+  },
+  {
+   "index": 62,
+   "obs_id": "b6550dda-4b43-4fee-b798-fea2202ad0c2",
+   "metric_id": "BANK_ROE",
+   "period_type": "FY",
+   "period_end": "2025-12-31",
+   "legacy_value": "21.1",
+   "is_preferred": true,
+   "status": "verified",
+   "source_based": "21.1",
+   "delta": "0.0",
+   "reasons": [
+    "no_proposal:Khớp công bố FY. Chưa xác nhận cách lấy bình quân vốn và phạm vi lợi nhuận."
+   ]
+  },
+  {
+   "index": 63,
+   "obs_id": "988176da-5f59-4535-8cd5-f02f3ab61605",
+   "metric_id": "BANK_ROE_TTM",
+   "period_type": "TTM",
+   "period_end": "2026-09-30",
+   "legacy_value": "22.9",
+   "is_preferred": false,
+   "status": "candidate",
+   "source_based": null,
+   "delta": null,
+   "reasons": [
+    "value:INSUFFICIENT_EVIDENCE",
+    "no_proposal:Thiếu nguồn gốc, phương pháp ROE TTM và đối chiếu độc lập. Không thay bằng ROE FY hoặc 9T."
+   ]
+  }
+ ]
+}
