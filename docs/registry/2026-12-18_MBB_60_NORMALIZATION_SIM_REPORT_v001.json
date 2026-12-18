@@ -1,0 +1,3530 @@
+{
+ "kind": "MBB_60_NORMALIZATION_SIM_REPORT",
+ "version": "v001",
+ "as_of_utc": "2026-12-18T09:36Z",
+ "mode": "READ_ONLY_SELECT_ON_PRODUCTION_NO_WRITE",
+ "inputs": {
+  "research_handoff_md_sha256": "3f458b23…",
+  "manifest": "MBB_REGISTRY_8_MANIFEST_v001.json",
+  "manifest_sha256_prefix": "73237ea4",
+  "decisions_file": "MBB_64_RESEARCH_DECISIONS_v003.json",
+  "decisions_sha256_prefix": "32d996ec",
+  "source_checks_sha256_prefix": "50b26d3e",
+  "all_manifest_hashes_match": true,
+  "registry_v004_sha256": "eeacf64d2cb8da498f629247edda1ac31f8973a0549b9e2d0c1e062f91ebdab4"
+ },
+ "checks": {
+  "obs_ids_total": 64,
+  "obs_ids_distinct": 64,
+  "obs_ids_exist_on_prod": 64,
+  "mbb_obs_on_prod": 64,
+  "missing": 0,
+  "duplicates": 0,
+  "grouped_rows": 33,
+  "grouped_with_proposal": 29,
+  "carry_forward_rows": 31,
+  "held_rows_without_proposal": [
+   4,
+   6,
+   7,
+   62
+  ],
+  "proposals_validated": 60,
+  "valid": 60,
+  "errors": 0,
+  "holds": 0,
+  "warnings": 0,
+  "calendar_warnings": 0,
+  "same_economic_key_other_obs": 0,
+  "db17_trial_overlap_rows": [
+   34,
+   42,
+   43,
+   53,
+   55
+  ],
+  "reference_suite_BANK35_v001": {
+   "total": 122,
+   "passed": 122,
+   "structure_pass_not_approved": 42,
+   "hold": 44,
+   "reject": 36,
+   "matches_research": true
+  },
+  "ttm_selftest": "7/7 pass (pháp nhân chưa source_checked + calendar_checked=true vẫn bị giữ)"
+ },
+ "counts_before_and_after": {
+  "lib_observations": 64,
+  "preferred": 20,
+  "trial": 5,
+  "stage": 70,
+  "obs_md5_formula": "md5(string_agg(obs_id||value||is_preferred||status order by obs_id))",
+  "obs_md5": "bce5ad8258133185b6dd6bec5b4c1ad5",
+  "changed": false,
+  "note": "Chỉ SELECT, trước = sau."
+ },
+ "classification_counts": {
+  "IDENTICAL_VALUE_TYPED_DIMS_ONLY": 31,
+  "PRECISION_AND_SCOPE_REPRESENTATION": 1,
+  "HOLD_NO_PROPOSAL": 4,
+  "SCOPE_REPRESENTATION_ONLY": 13,
+  "RECALC_SAME_INPUTS_SCOPE_REPRESENTATION": 2,
+  "STANDALONE_USE_ONLY": 2,
+  "PRECISION_SAME_DOCUMENT": 8,
+  "FLOAT_NOISE_SCOPE_REPRESENTATION": 2,
+  "EXTERNAL_PROVIDER_TTM": 1
+ },
+ "draft_write_scope": {
+  "scope_key": "MBB_NORM_SCOPE_v001 (đề xuất)",
+  "rows": 60,
+  "canonical": "json.dumps([{index,obs_id,proposed_only} cho 60 dòng], sort_keys=True, separators=(\",\",\":\"), ensure_ascii=False)",
+  "sha256": "2f6ce2c6e1fe376b9331802cccb81794275a61bb8619a36c23ae4a3a261c6625",
+  "note": "Nội dung scope chỉ nằm trong DB/Cloud 2, không đưa lên repo. Có thể điều chỉnh theo quyết định Founder; nếu đổi thì hash đổi."
+ },
+ "rows": [
+  {
+   "index": 1,
+   "obs_id": "985c44ab-9238-4c59-9148-7b1dd11ca311",
+   "metric_id": "BANK_ASSETS",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "1615763.927",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "1615763.927",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 2,
+   "obs_id": "235ddd0a-30ce-4e5e-a41e-e67d2ceeba8d",
+   "metric_id": "BANK_ASSETS",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "1837857.452",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "1837857.452",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 3,
+   "obs_id": "2560e202-b6db-4927-9a47-f689f4796e20",
+   "metric_id": "BANK_CAR_CONSOL",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    2,
+    3
+   ],
+   "legacy": {
+    "value": "11",
+    "scope": "regulatory_consolidated_tbc",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "11.02",
+    "scope": "consolidated",
+    "unit": "%",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis",
+     "regulatory_method",
+     "regulatory_scope"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-05-26"
+   },
+   "value_delta": "0.02",
+   "scope_change": "regulatory_consolidated_tbc -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "PRECISION_AND_SCOPE_REPRESENTATION",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "PRECISION_OF (cùng chứng từ, không phải nguồn mới)",
+   "core_note": null
+  },
+  {
+   "index": 4,
+   "obs_id": "ab5c717c-4a27-4536-8be9-ac83de156b18",
+   "metric_id": "BANK_CAR_CURRENT",
+   "period_type": "Q",
+   "period_start": "2026-07-01",
+   "period_end": "2026-09-30",
+   "research_disposition": "HOLD",
+   "groups": [
+    6
+   ],
+   "legacy": {
+    "value": null,
+    "scope": "unknown",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": null,
+   "validator": null,
+   "classification": "HOLD_NO_PROPOSAL",
+   "write_candidate": false,
+   "core_note": "Giữ nguyên; không lập quan sát mới (Research yêu cầu tạm giữ)."
+  },
+  {
+   "index": 5,
+   "obs_id": "23267a0c-4c16-4994-89f4-61e0007eb53f",
+   "metric_id": "BANK_CHARTER_CAPITAL",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "100687.499",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "100687.499",
+    "scope": "issuer",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": "consolidated -> issuer",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 6,
+   "obs_id": "0afb411c-3df8-4dbf-b263-24496d610f41",
+   "metric_id": "BANK_COVERAGE_RESEARCH",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "HOLD",
+   "groups": [
+    3,
+    5
+   ],
+   "legacy": {
+    "value": "93.74868472605517",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": null,
+   "validator": null,
+   "classification": "HOLD_NO_PROPOSAL",
+   "write_candidate": false,
+   "core_note": "Giữ nguyên; không lập quan sát mới (Research yêu cầu tạm giữ)."
+  },
+  {
+   "index": 7,
+   "obs_id": "44aaa0a6-83e4-4986-b100-88910bcbf870",
+   "metric_id": "BANK_COVERAGE_RESEARCH",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "HOLD",
+   "groups": [
+    3,
+    5
+   ],
+   "legacy": {
+    "value": "84.66802171113542",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": null,
+   "validator": null,
+   "classification": "HOLD_NO_PROPOSAL",
+   "write_candidate": false,
+   "core_note": "Giữ nguyên; không lập quan sát mới (Research yêu cầu tạm giữ)."
+  },
+  {
+   "index": 8,
+   "obs_id": "643ab3df-38a3-4192-8e93-808b270c907c",
+   "metric_id": "BANK_DEPOSITS",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "921368.132",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "921368.132",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 9,
+   "obs_id": "8fc74e59-dc3e-4a22-9adc-5215aa07d6cf",
+   "metric_id": "BANK_DEPOSITS",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "993988.042",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "993988.042",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 10,
+   "obs_id": "fb1a94b6-218f-42e5-b4ca-9f91df85c797",
+   "metric_id": "BANK_EQUITY",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "142022.525",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "142022.525",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 11,
+   "obs_id": "833fd31e-6d52-4b45-8984-23039177c3fb",
+   "metric_id": "BANK_EQUITY",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "164141.608",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "164141.608",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 12,
+   "obs_id": "e1b6d478-9078-4e05-9c3d-d8c5f216b988",
+   "metric_id": "BANK_FEE_INCOME",
+   "period_type": "Q",
+   "period_start": "2025-07-01",
+   "period_end": "2025-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "1326.555",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "1326.555",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 13,
+   "obs_id": "d72c8419-4d11-41d8-abfe-125e1fc03051",
+   "metric_id": "BANK_FEE_INCOME",
+   "period_type": "Q",
+   "period_start": "2026-07-01",
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "1677.762",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "1677.762",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 14,
+   "obs_id": "97656ac4-de5f-488c-8662-d00a9ccb9efc",
+   "metric_id": "BANK_GROUP2_AMT",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "10210.04",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "10210.04",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "classification_basis",
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.00",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 15,
+   "obs_id": "07fed886-0077-4bb5-a79d-55f21648d007",
+   "metric_id": "BANK_GROUP2_AMT",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "17013.532",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "17013.532",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "classification_basis",
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 16,
+   "obs_id": "24759e34-d336-4bce-b15e-f8b20e75e8d2",
+   "metric_id": "BANK_GROUP2_RESEARCH",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "0.9418687785994082",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "0.9418687785994082",
+    "scope": "consolidated",
+    "unit": "%",
+    "nature": "CALCULATED",
+    "dims_keys": [
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": true,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0E-16",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 17,
+   "obs_id": "53bc1dab-2f1e-49ac-9abc-8063682dd6d7",
+   "metric_id": "BANK_GROUP2_RESEARCH",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "1.3207946841369451",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "1.3207946841369451",
+    "scope": "consolidated",
+    "unit": "%",
+    "nature": "CALCULATED",
+    "dims_keys": [
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": true,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0E-16",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 18,
+   "obs_id": "5977f801-80ad-4c26-92ce-eaad374c22ce",
+   "metric_id": "BANK_GROUP3_AMT",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "3276.216",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "3276.216",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "classification_basis",
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 19,
+   "obs_id": "47f64625-7e80-4ff2-ad8c-09fbae1c1933",
+   "metric_id": "BANK_GROUP3_AMT",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "7230.947",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "7230.947",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "classification_basis",
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 20,
+   "obs_id": "d5a0eaef-1699-40d7-a03c-67a31f04bec7",
+   "metric_id": "BANK_GROUP4_AMT",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "4330.016",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "4330.016",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "classification_basis",
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 21,
+   "obs_id": "714e51d0-f20f-4ad8-9019-bffeea5a65ed",
+   "metric_id": "BANK_GROUP4_AMT",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "4778.315",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "4778.315",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "classification_basis",
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 22,
+   "obs_id": "d28ca67d-0dc4-424f-a0a9-2f99dca257d2",
+   "metric_id": "BANK_GROUP5_AMT",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "6421.264",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "6421.264",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "classification_basis",
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 23,
+   "obs_id": "7a8265b5-4ce4-4799-853c-a6536489cf32",
+   "metric_id": "BANK_GROUP5_AMT",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "9465.064",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "9465.064",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "classification_basis",
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 24,
+   "obs_id": "2c13384c-6378-45df-bd2e-b131cad102ee",
+   "metric_id": "BANK_INTERBANK",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "265848",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "265848.0",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "balance_side",
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.0",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": "balance_side=LIABILITY đúng định nghĩa (bên nợ: tiền gửi và vay TCTD / giấy tờ có giá phát hành)."
+  },
+  {
+   "index": 25,
+   "obs_id": "68e8e756-44f0-4214-85c2-78954dd6f6ff",
+   "metric_id": "BANK_LDR_PROXY",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3,
+    4
+   ],
+   "legacy": {
+    "value": "117.65319011489319",
+    "scope": "proxy",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "117.65323027256602",
+    "scope": "consolidated",
+    "unit": "%",
+    "nature": "CALCULATED",
+    "dims_keys": [
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": true,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.00004015767283",
+   "scope_change": "proxy -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "RECALC_SAME_INPUTS_SCOPE_REPRESENTATION",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 26,
+   "obs_id": "97292475-1031-4408-842f-36aed1311624",
+   "metric_id": "BANK_LDR_PROXY",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3,
+    4
+   ],
+   "legacy": {
+    "value": "129.59190106635106",
+    "scope": "proxy",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "129.59194563429165",
+    "scope": "consolidated",
+    "unit": "%",
+    "nature": "CALCULATED",
+    "dims_keys": [
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": true,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.00004456794059",
+   "scope_change": "proxy -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "RECALC_SAME_INPUTS_SCOPE_REPRESENTATION",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 27,
+   "obs_id": "e5067b6a-f489-4a5b-afa6-16449d85a6b2",
+   "metric_id": "BANK_LLR",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "STANDALONE_ONLY",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "13150.593",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "13150.593",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis",
+     "provision_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "STANDALONE_USE_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": "Research cho dùng riêng, không ghép với tập dư nợ III.5. Hàng quan sát không có trường diễn đạt hạn chế này: đề xuất ghi usage_restriction=STANDALONE_ONLY trong bảng quan hệ."
+  },
+  {
+   "index": 28,
+   "obs_id": "44eb0562-0840-4658-80df-5ffc65ae56b4",
+   "metric_id": "BANK_LLR",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "STANDALONE_ONLY",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "18181.887",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "18181.887",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis",
+     "provision_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "STANDALONE_USE_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": "Research cho dùng riêng, không ghép với tập dư nợ III.5. Hàng quan sát không có trường diễn đạt hạn chế này: đề xuất ghi usage_restriction=STANDALONE_ONLY trong bảng quan hệ."
+  },
+  {
+   "index": 29,
+   "obs_id": "f0951c74-23de-4822-b6be-b9eade80f4fc",
+   "metric_id": "BANK_LOANS_RESEARCH",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "1084019.37",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "1084019.37",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.00",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 30,
+   "obs_id": "536e4698-77d2-40e9-a759-90deeafde029",
+   "metric_id": "BANK_LOANS_RESEARCH",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "1288128.443",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "1288128.443",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "SCOPE_REPRESENTATION_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 31,
+   "obs_id": "ca1c7925-a7a5-4aae-9d22-4fd945c771de",
+   "metric_id": "BANK_NCI",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "5886.495",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "5886.495",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 32,
+   "obs_id": "e94bf205-57c2-4944-9134-39be80304613",
+   "metric_id": "BANK_NCI",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "7124.845",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "7124.845",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 33,
+   "obs_id": "6505d124-39e9-4d59-a843-cd6bd7e6f619",
+   "metric_id": "BANK_NII",
+   "period_type": "Q",
+   "period_start": "2025-07-01",
+   "period_end": "2025-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "12990.524",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "12990.524",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 34,
+   "obs_id": "d9565795-e20d-480a-8508-d15a2eb5c923",
+   "metric_id": "BANK_NII",
+   "period_type": "Q",
+   "period_start": "2026-07-01",
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "17835.974",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 1,
+    "value": "17835.974"
+   },
+   "stage_overlap": 1,
+   "proposal": {
+    "value": "17835.974",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": "Trùng khóa kinh tế với vùng thử DB17 (giá trị thử 17835.974); vùng thử không bị đụng tới, không chạy lại DB17."
+  },
+  {
+   "index": 35,
+   "obs_id": "82e7e994-4d04-464a-bca7-cff73b3f0a86",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_start": "2024-10-01",
+   "period_end": "2024-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    1
+   ],
+   "legacy": {
+    "value": "6284",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "6284.154",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-01-28"
+   },
+   "value_delta": "0.154",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "PRECISION_SAME_DOCUMENT",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "PRECISION_OF (cùng chứng từ, không phải nguồn mới)",
+   "core_note": null
+  },
+  {
+   "index": 36,
+   "obs_id": "955fa4a4-bcdf-427a-a137-c54ccbdbcc3c",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_start": "2025-01-01",
+   "period_end": "2025-03-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    1
+   ],
+   "legacy": {
+    "value": "6568",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "6567.74",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-04-28"
+   },
+   "value_delta": "-0.26",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "PRECISION_SAME_DOCUMENT",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "PRECISION_OF (cùng chứng từ, không phải nguồn mới)",
+   "core_note": null
+  },
+  {
+   "index": 37,
+   "obs_id": "9a69b325-e3e5-490a-84e9-4b2de00e61d7",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_start": "2025-04-01",
+   "period_end": "2025-06-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    1
+   ],
+   "legacy": {
+    "value": "5878",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "5877.605",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-07-30"
+   },
+   "value_delta": "-0.395",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "PRECISION_SAME_DOCUMENT",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "PRECISION_OF (cùng chứng từ, không phải nguồn mới)",
+   "core_note": null
+  },
+  {
+   "index": 38,
+   "obs_id": "b8e33f4a-d327-4d9e-bf7d-c29eb186f4f5",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_start": "2025-07-01",
+   "period_end": "2025-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    1
+   ],
+   "legacy": {
+    "value": "5571",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "5571.024",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.024",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "PRECISION_SAME_DOCUMENT",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "PRECISION_OF (cùng chứng từ, không phải nguồn mới)",
+   "core_note": null
+  },
+  {
+   "index": 39,
+   "obs_id": "a52b2439-c384-4cf2-af85-bffb8e928de5",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_start": "2025-10-01",
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    1
+   ],
+   "legacy": {
+    "value": "8763",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "8762.57",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-01-28"
+   },
+   "value_delta": "-0.43",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "PRECISION_SAME_DOCUMENT",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "PRECISION_OF (cùng chứng từ, không phải nguồn mới)",
+   "core_note": null
+  },
+  {
+   "index": 40,
+   "obs_id": "b0f857f6-dc75-4a2a-9068-577f9edcac0d",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_start": "2026-01-01",
+   "period_end": "2026-03-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    1
+   ],
+   "legacy": {
+    "value": "7516",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "7515.513",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-04-28"
+   },
+   "value_delta": "-0.487",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "PRECISION_SAME_DOCUMENT",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "PRECISION_OF (cùng chứng từ, không phải nguồn mới)",
+   "core_note": null
+  },
+  {
+   "index": 41,
+   "obs_id": "95597dbb-e844-404a-a7de-e456aebc6699",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_start": "2026-04-01",
+   "period_end": "2026-06-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    1
+   ],
+   "legacy": {
+    "value": "8229",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "8229.062",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-07-30"
+   },
+   "value_delta": "0.062",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "PRECISION_SAME_DOCUMENT",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "PRECISION_OF (cùng chứng từ, không phải nguồn mới)",
+   "core_note": null
+  },
+  {
+   "index": 42,
+   "obs_id": "5b76f547-6556-4412-971a-d35744e7a7ac",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "Q",
+   "period_start": "2026-07-01",
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    1
+   ],
+   "legacy": {
+    "value": "8039",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 1,
+    "value": "8039.497"
+   },
+   "stage_overlap": 1,
+   "proposal": {
+    "value": "8039.497",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.497",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "PRECISION_SAME_DOCUMENT",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "PRECISION_OF (cùng chứng từ, không phải nguồn mới)",
+   "core_note": "Trùng khóa kinh tế với vùng thử DB17 (giá trị thử 8039.497); vùng thử không bị đụng tới, không chạy lại DB17."
+  },
+  {
+   "index": 43,
+   "obs_id": "f877b4b8-34a7-44ad-b63e-1b6de3024f92",
+   "metric_id": "BANK_NPAT_PARENT",
+   "period_type": "YTD",
+   "period_start": "2026-01-01",
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "23784.072",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 1,
+    "value": "23784.072"
+   },
+   "stage_overlap": 1,
+   "proposal": {
+    "value": "23784.072",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": "Trùng khóa kinh tế với vùng thử DB17 (giá trị thử 23784.072); vùng thử không bị đụng tới, không chạy lại DB17."
+  },
+  {
+   "index": 44,
+   "obs_id": "aadc3d69-d962-4403-9b40-2581eaa2d0d1",
+   "metric_id": "BANK_NPL_RESEARCH",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "1.2940263235333145",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "1.2940263235333147",
+    "scope": "consolidated",
+    "unit": "%",
+    "nature": "CALCULATED",
+    "dims_keys": [
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": true,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "2E-16",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "FLOAT_NOISE_SCOPE_REPRESENTATION",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": "Chênh lệch ~1e-16 là sai số dấu phẩy động khi tính lại; đề xuất giữ đúng giá trị số cũ để không tạo chênh lệch giả."
+  },
+  {
+   "index": 45,
+   "obs_id": "5b6ff42e-7bda-49d0-ac6d-43d15afd558b",
+   "metric_id": "BANK_NPL_RESEARCH",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [
+    3
+   ],
+   "legacy": {
+    "value": "1.667095087970199",
+    "scope": "research_loan_book",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "1.6670950879701987",
+    "scope": "consolidated",
+    "unit": "%",
+    "nature": "CALCULATED",
+    "dims_keys": [
+     "consolidation_basis",
+     "loan_book_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": true,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "-3E-16",
+   "scope_change": "research_loan_book -> consolidated",
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "FLOAT_NOISE_SCOPE_REPRESENTATION",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": "Chênh lệch ~1e-16 là sai số dấu phẩy động khi tính lại; đề xuất giữ đúng giá trị số cũ để không tạo chênh lệch giả."
+  },
+  {
+   "index": 46,
+   "obs_id": "c819389c-90a5-478b-b214-708114931961",
+   "metric_id": "BANK_OPEX",
+   "period_type": "Q",
+   "period_start": "2025-07-01",
+   "period_end": "2025-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "4545.266",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "4545.266",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "expense_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 47,
+   "obs_id": "6b15aefb-5007-4578-8f17-5ac6146d7de2",
+   "metric_id": "BANK_OPEX",
+   "period_type": "Q",
+   "period_start": "2026-07-01",
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "5520.053",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "5520.053",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "expense_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 48,
+   "obs_id": "8f071c69-9041-4d56-9c3f-5234f4ad572d",
+   "metric_id": "BANK_PBT",
+   "period_type": "FY",
+   "period_start": "2022-01-01",
+   "period_end": "2022-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "22729",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "22729.0",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2025-04-20"
+   },
+   "value_delta": "0.0",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 49,
+   "obs_id": "63a05c44-e7a3-48a1-80fc-c4a88cc02d2b",
+   "metric_id": "BANK_PBT",
+   "period_type": "FY",
+   "period_start": "2023-01-01",
+   "period_end": "2023-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "26306",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "26306.0",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2025-04-20"
+   },
+   "value_delta": "0.0",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 50,
+   "obs_id": "57b665df-7188-4a58-a15e-2cbebf660067",
+   "metric_id": "BANK_PBT",
+   "period_type": "FY",
+   "period_start": "2024-01-01",
+   "period_end": "2024-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "28829",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "28829.0",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2025-04-20"
+   },
+   "value_delta": "0.0",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 51,
+   "obs_id": "716cddf0-fd9b-4345-91e0-a64171fafec0",
+   "metric_id": "BANK_PBT",
+   "period_type": "Q",
+   "period_start": "2025-07-01",
+   "period_end": "2025-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "7249.92",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "7249.92",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.00",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 52,
+   "obs_id": "37e0d0e0-3e2f-49fc-9453-229c0528e5a3",
+   "metric_id": "BANK_PBT",
+   "period_type": "FY",
+   "period_start": "2025-01-01",
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "34268",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "34268.0",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-03-30"
+   },
+   "value_delta": "0.0",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 53,
+   "obs_id": "314bc4fe-dc94-415e-8538-71b7985ac062",
+   "metric_id": "BANK_PBT",
+   "period_type": "Q",
+   "period_start": "2026-07-01",
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "10330.1",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 1,
+    "value": "10330.1"
+   },
+   "stage_overlap": 1,
+   "proposal": {
+    "value": "10330.1",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.0",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": "Trùng khóa kinh tế với vùng thử DB17 (giá trị thử 10330.1); vùng thử không bị đụng tới, không chạy lại DB17."
+  },
+  {
+   "index": 54,
+   "obs_id": "23b864ce-b337-4cb7-a75d-a6dfec810096",
+   "metric_id": "BANK_PPOP",
+   "period_type": "Q",
+   "period_start": "2025-07-01",
+   "period_end": "2025-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "11051.428",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "11051.428",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 55,
+   "obs_id": "91d0b841-1ffc-46cf-af28-90a38bb9bc41",
+   "metric_id": "BANK_PPOP",
+   "period_type": "Q",
+   "period_start": "2026-07-01",
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "15571.39",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 1,
+    "value": "15571.39"
+   },
+   "stage_overlap": 1,
+   "proposal": {
+    "value": "15571.39",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.00",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": "Trùng khóa kinh tế với vùng thử DB17 (giá trị thử 15571.39); vùng thử không bị đụng tới, không chạy lại DB17."
+  },
+  {
+   "index": 56,
+   "obs_id": "a15781b5-8311-4d93-913f-48e5bd7ef160",
+   "metric_id": "BANK_PROVISION_EXP",
+   "period_type": "Q",
+   "period_start": "2025-07-01",
+   "period_end": "2025-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "3801.508",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "3801.508",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "expense_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 57,
+   "obs_id": "4458be70-2afc-41f6-8e56-97c13f915821",
+   "metric_id": "BANK_PROVISION_EXP",
+   "period_type": "Q",
+   "period_start": "2026-07-01",
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "5241.29",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "5241.29",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "expense_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.00",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=true; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 58,
+   "obs_id": "054a71f7-52e0-48da-8cac-fd08e122e093",
+   "metric_id": "BANK_RE_LOANS",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "121188.714",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "121188.714",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "industry_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 59,
+   "obs_id": "9ca9958b-6370-483b-a1c3-af22036a6fb4",
+   "metric_id": "BANK_RE_LOANS",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "179755.906",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "179755.906",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "industry_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.000",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 60,
+   "obs_id": "6bb27422-07e7-49d9-8276-1568b1751fa1",
+   "metric_id": "BANK_RE_LOANS_SHARE",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2025-12-31",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "11.18",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "11.18",
+    "scope": "consolidated",
+    "unit": "%",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "industry_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.00",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 61,
+   "obs_id": "3a795aeb-50d0-495d-a426-0ad3a1ee9796",
+   "metric_id": "BANK_RE_LOANS_SHARE",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "13.95",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "13.95",
+    "scope": "consolidated",
+    "unit": "%",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "industry_basis",
+     "loan_book_definition",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.00",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": null
+  },
+  {
+   "index": 62,
+   "obs_id": "b6550dda-4b43-4fee-b798-fea2202ad0c2",
+   "metric_id": "BANK_ROE",
+   "period_type": "FY",
+   "period_start": "2025-01-01",
+   "period_end": "2025-12-31",
+   "research_disposition": "HOLD",
+   "groups": [
+    8
+   ],
+   "legacy": {
+    "value": "21.1",
+    "scope": "consolidated",
+    "status": "verified",
+    "is_preferred": true,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": null,
+   "validator": null,
+   "classification": "HOLD_NO_PROPOSAL",
+   "write_candidate": false,
+   "core_note": "Giữ nguyên; không lập quan sát mới (Research yêu cầu tạm giữ)."
+  },
+  {
+   "index": 63,
+   "obs_id": "988176da-5f59-4535-8cd5-f02f3ab61605",
+   "metric_id": "BANK_ROE_TTM",
+   "period_type": "TTM",
+   "period_start": "2025-10-01",
+   "period_end": "2026-09-30",
+   "research_disposition": "EXTERNAL_TTM_ONLY",
+   "groups": [
+    7
+   ],
+   "legacy": {
+    "value": "22.9",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "22.9",
+    "scope": "consolidated",
+    "unit": "%",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "consolidation_basis",
+     "equity_basis",
+     "measurement_basis",
+     "profit_basis",
+     "provider_id",
+     "roe_method"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-11-09"
+   },
+   "value_delta": "0.0",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "EXTERNAL_PROVIDER_TTM",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "EXTERNAL_SOURCE (TCBS, bên thứ ba)",
+   "core_note": "TTM hợp lệ vì ENT_MBB đã source_checked. Tách khỏi ROE năm và ngoài DB17."
+  },
+  {
+   "index": 64,
+   "obs_id": "2eeef980-a9cf-4cd4-8653-90ed39e6109b",
+   "metric_id": "BANK_SECURITIES",
+   "period_type": "POINT",
+   "period_start": null,
+   "period_end": "2026-09-30",
+   "research_disposition": "DRY_RUN_REVIEW",
+   "groups": [],
+   "legacy": {
+    "value": "302399.2",
+    "scope": "consolidated",
+    "status": "candidate",
+    "is_preferred": false,
+    "source_vintage": "v1",
+    "definition_version": "1",
+    "dims_key": "{}",
+    "id_and_key_match": true,
+    "value_equals_research_original": true
+   },
+   "same_economic_key_obs": 1,
+   "db17_trial_overlap": {
+    "rows": 0,
+    "value": null
+   },
+   "stage_overlap": 0,
+   "proposal": {
+    "value": "302399.2",
+    "scope": "consolidated",
+    "unit": "tỷ VND",
+    "nature": "REPORTED",
+    "dims_keys": [
+     "balance_side",
+     "consolidation_basis",
+     "measurement_basis"
+    ],
+    "has_lineage": false,
+    "source_disclosed_on": "2026-10-30"
+   },
+   "value_delta": "0.0",
+   "scope_change": null,
+   "validator": {
+    "status": "valid",
+    "errors": 0,
+    "holds": 0,
+    "warnings": 0,
+    "rule_version": 1
+   },
+   "classification": "IDENTICAL_VALUE_TYPED_DIMS_ONLY",
+   "write_candidate": true,
+   "preference_impact": "Không đổi. Dòng cũ giữ is_preferred=false; dòng chuẩn hóa nếu ghi sẽ là candidate, is_preferred=false.",
+   "source_relation": "NORMALIZED_REPRESENTATION_OF (cùng nguồn)",
+   "core_note": "balance_side=LIABILITY đúng định nghĩa (bên nợ: tiền gửi và vay TCTD / giấy tờ có giá phát hành)."
+  }
+ ]
+}
