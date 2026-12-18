@@ -10,10 +10,13 @@
 //            | { action: "log", obs_id }                          nhật ký thay đổi
 // Không ghi vào lib_records/payload. Không tự nâng trạng thái.
 // Từ Metric Registry (2026-12-16): Monitor chỉ dùng mã status=active; mã draft/hold không hiện.
+// reg_14 (2026-12-18): dòng chuẩn hóa (source_vintage 'NORM:…') bị ẩn khỏi monitor, danh sách và bộ đếm cho tới khi Founder
+// quyết định ưu tiên riêng; không duyệt/loại/mở lại được qua hàm này (đọc lại qua lib_registry_norm_readback).
 import { cors, json, serviceClient, requireAdmin, HttpError } from "../_shared/common.ts";
 
 const OBS = "obs_id,ticker,exchange,metric_id,period_type,period_end,scope,definition_version,value,unit,value_raw,unit_raw,name_raw,period_raw,classification,verification_raw,source_ids,method,missing_reason,preview_ok,record_id,note_version_id,json_pointer,status,source_locator,review_note,reviewed_at,created_at";
 const DEFS = "metric_id,sector,grp,sort,is_core,name_vi,unit,flow,definition,scope_note,chart_ok";
+const NORM = "NORM:*"; // mẫu PostgREST cho source_vintage của dòng chuẩn hóa
 const tickerOf = (v: unknown) => {
   const t = String(v ?? "").trim().toUpperCase();
   if (!/^[A-Z0-9]{2,10}$/.test(t)) throw new HttpError(400, "invalid_ticker");
@@ -42,7 +45,7 @@ async function sourcesFor(db: any, obs: any[]) {
 async function monitor(db: any, ticker: string, preview: boolean) {
   const [d, o] = await Promise.all([
     db.from("lib_metric_defs").select(DEFS).eq("status", "active").order("grp").order("sort"),
-    db.from("lib_observations").select(OBS).eq("ticker", ticker).neq("status", "rejected").order("period_end"),
+    db.from("lib_observations").select(OBS).eq("ticker", ticker).neq("status", "rejected").not("source_vintage", "like", NORM).order("period_end"),
   ]);
   if (d.error || o.error) throw d.error || o.error;
   const all = o.data ?? [];
@@ -63,10 +66,12 @@ async function monitor(db: any, ticker: string, preview: boolean) {
 
 async function one(db: any, id: unknown) {
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400, "obs_id_required");
-  const { data, error } = await db.from("lib_observations").select(OBS).eq("obs_id", id).maybeSingle();
+  const { data, error } = await db.from("lib_observations").select(OBS + ",source_vintage").eq("obs_id", id).maybeSingle();
   if (error) throw error;
   if (!data) throw new HttpError(404, "obs_not_found");
-  return data;
+  if (String(data.source_vintage ?? "").startsWith("NORM:")) throw new HttpError(409, "normalized_row_locked");
+  const { source_vintage: _sv, ...obs } = data;
+  return obs;
 }
 
 Deno.serve(async (req) => {
@@ -89,13 +94,13 @@ Deno.serve(async (req) => {
       const ticker = tickerOf(body.ticker);
       const [d, o] = await Promise.all([
         db.from("lib_metric_defs").select(DEFS).order("grp").order("sort"),
-        db.from("lib_observations").select(OBS).eq("ticker", ticker).order("metric_id").order("period_end"),
+        db.from("lib_observations").select(OBS).eq("ticker", ticker).not("source_vintage", "like", NORM).order("metric_id").order("period_end"),
       ]);
       if (d.error || o.error) throw d.error || o.error;
       return json({ success: true, defs: d.data, obs: o.data, sources: await sourcesFor(db, o.data ?? []) });
     }
     if (body.action === "tickers") {
-      const { data, error } = await db.from("lib_observations").select("ticker,status");
+      const { data, error } = await db.from("lib_observations").select("ticker,status").not("source_vintage", "like", NORM);
       if (error) throw error;
       const by: Record<string, { ticker: string; total: number; verified: number; candidate: number; rejected: number }> = {};
       for (const r of data ?? []) {
