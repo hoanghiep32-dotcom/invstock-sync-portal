@@ -1,0 +1,129 @@
+{
+ "kind": "INVSTOCK_REG14_TEST_REPORT",
+ "version": 1,
+ "date": "2026-12-18",
+ "status": "NOT_WRITTEN_AWAITING_FOUNDER_APPROVAL",
+ "scopes": {
+  "MBB_NORM_SCOPE_v002": {
+   "kind": "NORMALIZE",
+   "rows": 60,
+   "sha256": "6ae553541fc07b97a9115a7605abc74ed05527568a0dd408d7f3c9899cea5ba2",
+   "bytes": 52898
+  },
+  "STAGE_NVL_CORP_W1_SCOPE_v001": {
+   "kind": "STAGE",
+   "rows": 22,
+   "sha256": "01ca585a6eb2aae89a2d19d4a9d8a9f012fdd31462a7060c5f178a9d32e8c252",
+   "bytes": 18193
+  },
+  "STAGE_PNJ_RECON_SCOPE_v001": {
+   "kind": "STAGE",
+   "rows": 7,
+   "sha256": "2b5dffb0597f1b1b0192bcb4759bf3337acf15e451eb3787a75cd6e3aa48ba26",
+   "bytes": 6303
+  }
+ },
+ "migration": {
+  "commit": "5989f7b6a79378f39e473c8527dc7ee9eab766ad",
+  "up_sha256": "cb1f93e0b4886f6eb82bf28454f18f25d4204f3831fec430f5628809c4ce4ae8",
+  "down_sha256": "100cacd4374f9939c353cbd675370331b54c4b7d9c210ec1e0e616e0df245950",
+  "applied_to_prod": false
+ },
+ "lib_observations_fn": {
+  "changed": true,
+  "deployed": false,
+  "behaviour": "hide source_vintage NORM:* from monitor/admin list/tickers; single NORM row -> 409 normalized_row_locked"
+ },
+ "isolated_env": {
+  "engine": "PostgreSQL 16 local replica",
+  "legacy_md5": "bce5ad8258133185b6dd6bec5b4c1ad5",
+  "norm_selftest": "29/29",
+  "pnj_stage_selftest": "pass",
+  "down_up": "pass"
+ },
+ "prod_undone_block": {
+  "run_at_utc": "2026-12-18T11:52Z",
+  "log_ids": {
+   "REG14_PROD_DRYRUN": 560,
+   "REG14_PROD_DRYRUN_WRITE": 568
+  },
+  "checks": {
+   "MBB": "ok",
+   "NVL": "ok",
+   "PNJ": "ok"
+  },
+  "norm_selftest": "29/29",
+  "stage_selftest": {
+   "NVL": "pass 22",
+   "PNJ": "pass 7"
+  },
+  "existing_suites": {
+   "b35": "11/11",
+   "w1": "19/19",
+   "ttm": "7/7",
+   "trial_DB17": "26/26",
+   "ref_BANK35": "122/122"
+  },
+  "simulated_write": {
+   "observations": 124,
+   "preferred": 20,
+   "norm_preferred": 0,
+   "relations": 60,
+   "usage": {
+    "NONE": 57,
+    "STANDALONE_ONLY": 2,
+    "EXTERNAL_TTM_ONLY": 1
+   },
+   "relation_types": {
+    "NORMALIZED_REPRESENTATION_OF": 48,
+    "PRECISION_OF": 9,
+    "RECALCULATED_FROM_SAME_INPUTS": 2,
+    "EXTERNAL_SOURCE": 1
+   },
+   "trial": 5,
+   "stage": 99,
+   "stage_new": {
+    "CORP_W1_NVL_SOURCE_RECHECK_v001": 22,
+    "PNJ_RECONCILIATION_STAGE_v001": 7
+   },
+   "legacy_md5_unchanged": true,
+   "mbb_replay": "idempotent_noop"
+  },
+  "rollback": {
+   "MBB": {
+    "rows": 60,
+    "relations": 60
+   },
+   "NVL": 22,
+   "PNJ": 7,
+   "snapshot_equal": true
+  },
+  "down_after_write": "refused",
+  "up_down_clean": true,
+  "prod_after": {
+   "observations": 64,
+   "preferred": 20,
+   "md5": "bce5ad8258133185b6dd6bec5b4c1ad5",
+   "trial": 5,
+   "stage": 70,
+   "reg14_tables": 0
+  }
+ },
+ "research_followups": [
+  "NVL idx11 CORP_EPS_BASIC missing dims eps_basis/share_adjustment_basis -> staged as hold, no inference",
+  "PNJ disclosed_on null vs existing PNJ stage rows 2026-04-29/2026-07-30",
+  "ENT_NVL/ENT_PNJ unverified -> no preferred possible"
+ ],
+ "rollback_commands": [
+  "select invstock.lib_registry_norm_rollback('MBB_NORM_SCOPE_v002','<reason>');",
+  "select invstock.lib_registry_stage_scope_rollback('STAGE_NVL_CORP_W1_SCOPE_v001','<reason>');",
+  "select invstock.lib_registry_stage_scope_rollback('STAGE_PNJ_RECON_SCOPE_v001','<reason>');"
+ ],
+ "not_approved": [
+  "Registry v004 full",
+  "auto import",
+  "member release",
+  "overwrite legacy",
+  "preferred change"
+ ]
+}
