@@ -11,10 +11,6 @@
 //      thêm nguồn HOSE_BCTC (mục Báo cáo tài chính của từng mã trên HOSE); báo khoảng thời gian HOSE bao phủ.
 // POST { action: "bulletin", from?, to? }        admin: tin theo ngày + tình trạng nguồn + cảnh báo
 // POST { action: "status" }                      admin: các lần chạy gần đây, lịch hằng ngày đang bật hay tắt
-// POST { action: "fs_fetch", ticker, period_label, period_end, statement, news_id, file_name, download? }
-//      admin, hoặc header x-fs-key (service_key_hashes tên "fs_fetch"). Tải BCTC PDF đăng trên HOSE (Founder cho phép 22/12 khi trang
-//      doanh nghiệp chặn máy chủ), kiểm đúng là PDF, tính SHA-256, ghi invstock.lib_fs_documents (nguồn HOSE, link tin, ngày đăng).
-//      download=true trả về đúng các byte PDF (để phiên trích đọc), kèm header x-pdf-sha256.
 // POST { action: "daily", on: boolean, reason }  chỉ Founder: bật/tắt chạy hằng ngày (18:30 giờ VN mọi ngày, mỗi lượt lùi 5 ngày)
 import { cors, json, serviceClient, requireAdmin, requireFounder, HttpError, sha256Hex } from "../_shared/common.ts";
 import { classify, groupEvents, RULE_SET } from "./rules.ts";
@@ -253,7 +249,7 @@ function alerts(runs: any[]) {
 const isoDay = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...cors, "Access-Control-Allow-Headers": `${cors["Access-Control-Allow-Headers"]}, x-cron-key, x-fs-key` } });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...cors, "Access-Control-Allow-Headers": `${cors["Access-Control-Allow-Headers"]}, x-cron-key` } });
   const svc = serviceClient();
   const db = svc.schema("invstock");
   try {
@@ -265,58 +261,7 @@ Deno.serve(async (req) => {
       const { data } = await db.rpc("service_key_ok", { p_name: "intel_scan_cron", p_key: key });
       cron = data === true;
     }
-    let fsKey = false;
-    const fk = req.headers.get("x-fs-key");
-    if (action === "fs_fetch" && fk) {
-      const { data } = await db.rpc("service_key_ok", { p_name: "fs_fetch", p_key: fk });
-      fsKey = data === true;
-    }
-    if (!cron && !fsKey) actor = await requireAdmin(req, svc);
-
-    if (action === "fs_fetch") {
-      const ticker = String(body.ticker ?? "").toUpperCase();
-      if (!HOSE_ID[ticker]) throw new HttpError(400, "invalid_ticker");
-      const newsId = String(body.news_id ?? "");
-      if (!/^\d{5,9}$/.test(newsId)) throw new HttpError(400, "invalid_news_id");
-      const fileName = String(body.file_name ?? "");
-      if (!/^[\w .,()\-]+\.pdf$/i.test(fileName)) throw new HttpError(400, "invalid_file_name");
-      const periodEnd = isoDay(body.period_end);
-      if (!periodEnd) throw new HttpError(400, "invalid_period_end");
-      // Tin trên HOSE: lấy ngày đăng và kiểm file thuộc đúng tin, đúng mã.
-      const n = await get(`https://api.hsx.vn/n/api/v1/1/news/${newsId}`);
-      const news = n.status === 200 ? JSON.parse(n.text)?.data : null;
-      if (!news || news.code !== ticker) throw new HttpError(409, "news_not_found_or_wrong_ticker");
-      const f = await get(`https://api.hsx.vn/m/api/v1/1/mediafiles/1/${newsId}?pageIndex=1&pageSize=50&year=0`);
-      const files = f.status === 200 ? (JSON.parse(f.text)?.data?.list ?? []) as any[] : [];
-      const meta = files.find((x) => x.fileName === fileName);
-      if (!meta) throw new HttpError(409, "file_not_in_news");
-      const url = `https://www.hsx.vn/Uploads/UploadDocuments/${newsId}/${encodeURIComponent(fileName)}`;
-      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 90000);
-      let bytes: Uint8Array;
-      try {
-        const r = await fetch(url, { headers: { "User-Agent": UA, "Accept": "application/pdf,*/*" }, signal: ctl.signal });
-        bytes = new Uint8Array(await r.arrayBuffer());
-        if (r.status !== 200) throw new HttpError(502, `pdf_http_${r.status}`);
-      } finally { clearTimeout(tm); }
-      if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") throw new HttpError(502, "not_a_pdf");
-      const sha = await sha256Hex(bytes);
-      const postedAt = new Date(Number(meta.createdDate ?? news.createdDate) * 1000);
-      const disclosed = vnDate(postedAt);
-      const row = { ticker, period_label: String(body.period_label ?? "").slice(0, 20), period_end: periodEnd, statement: String(body.statement ?? "BCTC").slice(0, 80),
-        source_page_url: `https://www.hsx.vn/tin-tuc/${slug(String(news.title ?? ticker))}/${newsId}`, pdf_url: url, pdf_sha256: sha, pdf_bytes: bytes.length,
-        disclosed_on: disclosed, extraction_mode: "claude_session",
-        mode_reason: "Nguồn HOSE (Founder cho phép 22/12 vì trang doanh nghiệp chặn máy chủ). BCTC ngân hàng là bản quét, bảng và thuyết minh đổi bố cục theo kỳ: trích theo đợt bằng phiên Claude; code tải file, tính SHA-256, chạy bộ kiểm và ghi stage.",
-        status: "fetched", missing_reason: null };
-      const { data: ex } = await db.from("lib_fs_documents").select("doc_id").eq("pdf_sha256", sha).eq("status", "fetched").maybeSingle();
-      let docId = ex?.doc_id ?? null;
-      if (!docId) {
-        const { data: ins, error } = await db.from("lib_fs_documents").insert(row).select("doc_id").single();
-        if (error) throw error;
-        docId = ins.doc_id;
-      }
-      if (body.download === true) return new Response(bytes as BodyInit, { headers: { ...cors, "Content-Type": "application/pdf", "x-pdf-sha256": sha, "x-doc-id": String(docId), "x-disclosed-on": disclosed, "Cache-Control": "no-store" } });
-      return json({ success: true, doc_id: docId, sha256: sha, bytes: bytes.length, disclosed_on: disclosed, posted_at: postedAt.toISOString(), pdf_url: url, source_page_url: row.source_page_url });
-    }
+    if (!cron) actor = await requireAdmin(req, svc);
 
     if (action === "run") {
       const today = vnDate(new Date());
