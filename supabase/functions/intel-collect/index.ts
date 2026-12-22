@@ -22,7 +22,7 @@ const VN = 7 * 3600 * 1000;
 
 type Item = { ticker: string; source: string; source_item_id: string | null; title: string; published_at: string; url: string };
 type SourceResult = { source: string; label: string; ok: boolean; error: string | null; http_status: number | null; parsed: number; in_window: number; note?: string;
-  coverage?: { oldest_vn: string | null; newest_vn: string | null; covers_window: boolean; pages: number }; by_ticker?: Record<string, number> };
+  coverage?: { oldest_vn: string | null; newest_vn: string | null; covers_window: boolean; pages: number; all_tickers_in_window: number }; by_ticker?: Record<string, number> };
 // Mã chứng khoán trên HOSE (relatedId) để đọc mục Báo cáo tài chính.
 const HOSE_ID: Record<string, number> = { FPT: 2129, KOS: 2223, MBB: 2481, NVL: 2219, PNJ: 2310 };
 const vnStamp = (d: Date) => new Date(d.getTime() + VN).toISOString().slice(0, 16).replace("T", " ");
@@ -51,7 +51,7 @@ const errText = (e: unknown) => { const m = (e as Error)?.message ?? String(e); 
 async function hose(from: string, to: string): Promise<{ r: SourceResult; items: Item[] }> {
   const r: SourceResult = { source: "HOSE", label: "HOSE – tin tổ chức niêm yết", ok: false, error: null, http_status: null, parsed: 0, in_window: 0 };
   const items: Item[] = [];
-  let oldest: number | null = null, newest: number | null = null, pages = 0;
+  let oldest: number | null = null, newest: number | null = null, pages = 0, allIn = 0;
   // API lọc theo ngày hiệu lực (publishFrom), không theo giờ đăng: tin đăng sáng sớm ngày D có thể mang ngày D-1.
   // Nên hỏi rộng hơn 2 ngày trước và 1 ngày sau, rồi lọc theo giờ đăng (postedDate, giờ Việt Nam).
   const qFrom = vnDate(new Date(new Date(`${from}T00:00:00Z`).getTime() - 2 * 86400e3));
@@ -67,7 +67,10 @@ async function hose(from: string, to: string): Promise<{ r: SourceResult; items:
       r.parsed += list.length;
       for (const x of list) {
         const ts = Number(x.postedDate) * 1000;
-        if (Number.isFinite(ts) && ts > 0) { oldest = oldest === null ? ts : Math.min(oldest, ts); newest = newest === null ? ts : Math.max(newest, ts); }
+        if (Number.isFinite(ts) && ts > 0) {
+          oldest = oldest === null ? ts : Math.min(oldest, ts); newest = newest === null ? ts : Math.max(newest, ts);
+          const dd = vnDate(new Date(ts)); if (dd >= from && dd <= to) allIn++;
+        }
         const m = /^([A-Z0-9]{3})\s*:\s*(.+)$/.exec(String(x.title ?? "").trim());
         if (!m || !TICKERS.includes(m[1])) continue;
         const at = new Date(ts);
@@ -82,7 +85,7 @@ async function hose(from: string, to: string): Promise<{ r: SourceResult; items:
   } catch (e) { r.error = errText(e); }
   // Khoảng thời gian thực sự đọc được: tin cũ nhất và mới nhất trong mọi trang. Chưa phủ tới ngày "from" thì ghi rõ.
   r.coverage = { oldest_vn: oldest ? vnStamp(new Date(oldest)) : null, newest_vn: newest ? vnStamp(new Date(newest)) : null,
-    covers_window: oldest !== null && vnDate(new Date(oldest)) <= from, pages };
+    covers_window: oldest !== null && vnDate(new Date(oldest)) <= from, pages, all_tickers_in_window: allIn };
   if (r.ok && !r.coverage.covers_window) r.note = `Tin cũ nhất đọc được là ${r.coverage.oldest_vn}, chưa phủ tới ${from} (có thể do không có tin những ngày đầu).`;
   r.in_window = items.length;
   r.by_ticker = Object.fromEntries(TICKERS.map((t) => [t, items.filter((x) => x.ticker === t).length]));
