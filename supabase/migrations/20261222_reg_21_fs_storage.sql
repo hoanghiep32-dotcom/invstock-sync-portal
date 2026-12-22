@@ -44,7 +44,7 @@ begin
   insert into invstock.lib_fs_documents (ticker, period_label, period_end, statement, source_page_url, pdf_url, pdf_sha256, pdf_bytes,
     disclosed_on, text_layer, extraction_mode, mode_reason, status, storage_path, file_name, fetched_at, fetched_by, checked_at)
   values (p_ticker, p_period_label, p_period_end, p_statement, p_source_page_url, p_pdf_url, p_sha256, p_bytes,
-    p_disclosed_on, null, null, 'Máy chủ tự tải từ HOSE (lệnh Founder 22/12/2026 bước 3 mục 2); SHA-256 tính trên đúng các byte đã tải.',
+    p_disclosed_on, null, 'claude_session', 'Máy chủ tự tải từ HOSE (lệnh Founder 22/12/2026 bước 3 mục 2); SHA-256 tính trên đúng các byte đã tải. Chưa trích; phiên trích đọc bản lưu trong kho fs-documents.',
     'fetched', p_storage_path, p_file_name, now(), p_actor, now())
   returning doc_id into nid;
   insert into invstock.lib_registry_log (object, object_id, action, actor, after)
