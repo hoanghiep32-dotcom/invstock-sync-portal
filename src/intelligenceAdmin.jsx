@@ -210,7 +210,7 @@ function Import({ reload, done }) {
 // Admin › Intelligence › Bản tin ngày (lệnh 22/12/2026 mục B8): tin công bố thông tin do máy chủ thu (intel-collect), chỉ admin xem.
 // Mức P0–P3 là gợi ý của máy theo luật từ khóa. Chạy hằng ngày chỉ Founder bật.
 const PRI_CLS = { P0: 'warn', P1: 'warn', P2: '', P3: 'muted' }
-const SRC_LABEL = { HOSE: 'HOSE', IR_PNJ: 'Trang PNJ', IR_FPT: 'Trang FPT', IR_NVL: 'Trang NVL', IR_KOS: 'Trang KOS', IR_MBB: 'Trang MB', HNX: 'HNX', UBCKNN: 'UBCKNN' }
+const SRC_LABEL = { HOSE: 'HOSE', HOSE_BCTC: 'HOSE – BCTC', IR_PNJ: 'Trang PNJ', IR_FPT: 'Trang FPT', IR_NVL: 'Trang NVL', IR_KOS: 'Trang KOS', IR_MBB: 'Trang MB', HNX: 'HNX', UBCKNN: 'UBCKNN' }
 const vnDay = iso => new Date(new Date(iso).getTime() + 7 * 3600e3).toISOString().slice(0, 10)
 function Bulletin() {
   const today = vnDay(new Date().toISOString())
@@ -228,7 +228,7 @@ function Bulletin() {
   }
   const toggleDaily = async () => {
     const on = !b.daily_enabled
-    const reason = window.prompt(`${on ? 'BẬT' : 'TẮT'} chạy hằng ngày (18:30 giờ VN, T2–T6)? Chỉ tài khoản Founder.\n\nLý do (bắt buộc, ghi nhật ký):`)
+    const reason = window.prompt(`${on ? 'BẬT' : 'TẮT'} chạy hằng ngày (18:30 giờ VN, mọi ngày, mỗi lượt lùi 5 ngày)? Chỉ tài khoản Founder.\n\nLý do (bắt buộc, ghi nhật ký):`)
     if (!reason || !reason.trim()) return
     try { await collectApi('daily', { on, reason: reason.trim() }); toast(on ? 'Đã bật chạy hằng ngày.' : 'Đã tắt chạy hằng ngày.'); load() } catch (e) { toastError(msg(e)) }
   }
@@ -238,7 +238,7 @@ function Bulletin() {
   const days = [...new Set(items.map(x => vnDay(x.published_at)))].sort().reverse()
   const lr = b.last_run
   return <>
-    <p className="muted">Tin công bố thông tin của FPT, KOS, MBB, NVL, PNJ do máy chủ thu từ HOSE và trang quan hệ cổ đông. <b>Mức P0–P3 là gợi ý của máy</b> theo luật từ khóa, chưa phải đánh giá của Research. Chỉ admin xem, không hiện cho thành viên.</p>
+    <p className="muted">Tin công bố thông tin của FPT, KOS, MBB, NVL, PNJ do máy chủ thu từ HOSE và trang quan hệ cổ đông. <b>Mức P0–P3 là gợi ý của máy</b> theo luật từ khóa (chuẩn pilot 16/12: P0 khẩn, P1 cao, P2 theo dõi, P3 lưu), chưa phải đánh giá của Research. Tin trùng ở nhiều nguồn được gộp làm một, giữ link mọi nguồn. Chỉ admin xem, không hiện cho thành viên.</p>
     {b.alerts.length > 0 && <section className="in-card"><h3>Cảnh báo nguồn</h3><ul>{b.alerts.map((a, i) => <li key={i}><span className={`in-chip ${a.level === 'error' ? 'warn' : ''}`}>{a.level === 'error' ? 'Lỗi' : '0 tin 2 ngày'}</span> {a.message}</li>)}</ul></section>}
     <section className="in-card in-form">
       <label>Từ <input type="date" value={range.from} max={range.to} onChange={e => setRange(r => ({ ...r, from: e.target.value }))} /></label>
@@ -253,9 +253,9 @@ function Bulletin() {
       <h3>{dateVi(day)}</h3>
       <div className="in-table-wrap"><table className="in-table"><thead><tr><th>Mã</th><th>Giờ</th><th>Gợi ý máy</th><th>Loại tin</th><th>Tiêu đề</th><th>Nguồn</th></tr></thead>
         <tbody>{items.filter(x => vnDay(x.published_at) === day).map(x => <tr key={x.disclosure_id}>
-          <td><b>{x.ticker}</b></td><td className="nowrap">{x.source === 'HOSE' ? new Date(new Date(x.published_at).getTime() + 7 * 3600e3).toISOString().slice(11, 16) : '—'}</td>
+          <td><b>{x.ticker}</b></td><td className="nowrap">{x.source.startsWith('HOSE') ? new Date(new Date(x.published_at).getTime() + 7 * 3600e3).toISOString().slice(11, 16) : '—'}</td>
           <td><span className={`in-chip ${PRI_CLS[x.priority_suggested] || ''}`} title={`Luật ${x.rule_hit} (${x.suggested_by})`}>{x.priority_suggested}</span></td>
-          <td><small>{x.category}</small></td><td><a href={x.url} target="_blank" rel="noreferrer">{x.title}</a></td><td><small>{SRC_LABEL[x.source] || x.source}</small></td>
+          <td><small>{x.category}</small></td><td><a href={x.url} target="_blank" rel="noreferrer">{x.title}</a>{(x.sources || []).length > 1 && <div><small className="muted">Cùng sự kiện: {x.sources.filter(o => o.url !== x.url).map(o => <a key={o.url} href={o.url} target="_blank" rel="noreferrer" title={o.title}>{SRC_LABEL[o.source] || o.source} </a>)}</small></div>}</td><td><small>{(x.sources || [x]).map(o => SRC_LABEL[o.source] || o.source).filter((v, i, a) => a.indexOf(v) === i).join(', ')}</small></td>
         </tr>)}</tbody></table></div>
     </section>)}
   </>

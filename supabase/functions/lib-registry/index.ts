@@ -257,6 +257,8 @@ Deno.serve(async (req) => {
       if (!data) throw new HttpError(404, "export_not_found");
       const { data: sc } = await db.from("lib_registry_exports").select("scope:body->import_scope").eq("version", v).maybeSingle();
       const scope = (sc as any)?.scope ?? null;
+      const { data: top } = await db.from("lib_registry_exports").select("version").order("version", { ascending: false }).limit(1).maybeSingle();
+      if (top && top.version !== v) throw new HttpError(409, "not_latest");
       return json({ success: true, version: v, file_name: data.file_name, sha256: data.sha256, bytes: data.bytes, approval_status: data.approval_status,
         counts: data.manifest?.counts ?? null, import_scope: scope ? { counts: scope.counts, importable: (scope.importable ?? []).map((x: any) => x.metric_id), hold_only: (scope.importable ?? []).filter((x: any) => x.hold_only).map((x: any) => x.metric_id) } : null,
         diff: data.manifest?.diff ?? null, predecessor: data.manifest?.predecessor ?? null, activation: data.manifest?.activation ?? null }, 200, { "Cache-Control": "no-store" });
@@ -272,7 +274,7 @@ Deno.serve(async (req) => {
       const { data, error } = await db.rpc("lib_registry_approve_export", { p_version: v, p_sha256: sha, p_actor: founder, p_shown: shown });
       if (error) {
         const m = String(error.message ?? "");
-        const known = ["not_founder", "export_not_found", "export_not_pending", "sha256_mismatch", "stored_text_sha_mismatch"].find((k) => m.includes(k));
+        const known = ["not_founder", "not_latest", "export_not_found", "export_not_pending", "sha256_mismatch", "stored_text_sha_mismatch"].find((k) => m.includes(k));
         if (known) throw new HttpError(known === "not_founder" ? 403 : 409, known);
         throw error;
       }

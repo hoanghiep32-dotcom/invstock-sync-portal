@@ -93,7 +93,7 @@ export default function RegistryAdminPanel({ session, callFn }) {
     setBusy(true)
     const r = await callFn('lib-registry', body, session)
     setBusy(false)
-    if (!r.ok) { toastError(r.data.error === 'not_founder' ? 'Chỉ tài khoản Founder được duyệt bản phát hành.' : (r.data.error || `Lỗi ${r.status}`)); return null }
+    if (!r.ok) { toastError(r.data.error === 'not_founder' ? 'Chỉ tài khoản Founder được duyệt bản phát hành.' : r.data.error === 'not_latest' ? 'Chỉ duyệt được bản Registry mới nhất.' : (r.data.error || `Lỗi ${r.status}`)); return null }
     if (ok) toast(ok)
     return r.data
   }
@@ -259,7 +259,7 @@ export default function RegistryAdminPanel({ session, callFn }) {
     </>}
 
     {tab === 'exports' && <>
-      <p className="muted small">Mỗi bản xuất được dựng trong database (mã, quan hệ, đối tượng, ánh xạ còn hiệu lực, biên nhận) kèm sha256 của đúng nội dung file. Bộ quét Cloud 2 tự đẩy file lên 04_SYNC_REPORTS. Duyệt bản xuất không tự chuyển mã nào sang Đang dùng.</p>
+      <p className="muted small">Mỗi bản xuất được dựng trong database (mã, quan hệ, đối tượng, ánh xạ còn hiệu lực, biên nhận) kèm sha256 của đúng nội dung file. Bộ quét Cloud 2 tự đẩy file lên 04_SYNC_REPORTS. Duyệt bản xuất không tự chuyển mã nào sang Đang dùng. Chỉ bản mới nhất có nút duyệt (chỉ Founder).</p>
       {(data.exports || []).length === 0 ? <p className="muted">Chưa có bản xuất nào.</p> :
         <div className="table-wrap"><table className="reg-table"><thead><tr><th>Phiên bản</th><th>sha256</th><th>Hiệu lực</th><th>Trạng thái</th><th>Cloud 2</th><th></th></tr></thead>
           <tbody>{data.exports.map(x => <tr key={x.version}><td>v{x.version}<div className="small muted">{x.file_name} · {(x.bytes / 1024).toFixed(1)} KB</div></td><td className="mono small">{x.sha256}</td>
@@ -267,7 +267,7 @@ export default function RegistryAdminPanel({ session, callFn }) {
             <td className="small">{APPROVAL[x.approval_status] || x.approval_status}{x.approved_at && <div className="muted">{new Date(x.approved_at).toLocaleString('vi-VN')}</div>}</td>
             <td className="small">{x.drive_file_id ? `Đã đẩy ${new Date(x.uploaded_at).toLocaleString('vi-VN')}` : 'Chờ lần quét tới'}</td>
             <td><button className="link-btn" onClick={() => getExport(x.version)}>Tải</button>
-              {x.approval_status === 'for_acceptance' && <button className="link-btn" onClick={() => approveExport(x.version)} disabled={busy} title="Chỉ tài khoản Founder">Duyệt (Founder)</button>}</td></tr>)}</tbody></table></div>}
+              {x.approval_status === 'for_acceptance' && x.version === Math.max(...data.exports.map(e => e.version)) && <button className="link-btn" onClick={() => approveExport(x.version)} disabled={busy} title="Chỉ tài khoản Founder">Duyệt (Founder)</button>}</td></tr>)}</tbody></table></div>}
     </>}
   </div>
 }
