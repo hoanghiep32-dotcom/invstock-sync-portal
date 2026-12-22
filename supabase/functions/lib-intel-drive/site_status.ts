@@ -1,6 +1,6 @@
 // Ảnh chụp trạng thái nội bộ cho Research (2026-12-18).
 //
-// Mỗi lượt quét, lib-intel-drive dựng SITE_STATUS_latest.json và ghi vào Cloud 2 / 00_DATA_INTERFACE.
+// Mỗi lượt quét, lib-intel-drive dựng SITE_STATUS_latest.json và ghi vào Cloud 2 / 04_SYNC_REPORTS.
 // Chỉ ghi khi nội dung đổi (so content_sha256 lưu trong appProperties của file trên Drive), nên
 // generated_at = lúc trạng thái đổi lần cuối.
 //
@@ -112,7 +112,7 @@ export async function buildSiteStatus(db: any) {
   return {
     kind: SITE_STATUS_KIND,
     version: SITE_STATUS_VERSION,
-    note: "Read-only snapshot for Research. No full text, no user data. profile_id = invstock.securities.id. Times are UTC.",
+    note: "Read-only snapshot for Research. No full text, no user data. profile_id = invstock.securities.id. Times are UTC. Location since 2026-12-22: 04_SYNC_REPORTS (same file ID).",
     states: {
       record: "uploaded | published | superseded | withdrawn",
       narrative: "draft | scheduled | schedule_failed | published | superseded | withdrawn",

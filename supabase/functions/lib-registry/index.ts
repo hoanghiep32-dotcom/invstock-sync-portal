@@ -9,7 +9,7 @@
 //   metric_status { metric_id, status, note } đổi trạng thái mã (draft | active | hold | deprecated)
 //   entity_save { entity_id, name, kind, ticker?, parent_entity_id?, members?, note? }
 //   export { effective_at? }                  tạo bản Registry vN trong database (invstock.lib_registry_build_export: nội dung = body::text,
-//                                             sha256 trên đúng chuỗi đó). Bộ quét lib-intel-drive tự đẩy file lên Cloud 2 / 00_DATA_INTERFACE.
+//                                             sha256 trên đúng chuỗi đó). Bộ quét lib-intel-drive tự đẩy file lên Cloud 2 / 04_SYNC_REPORTS.
 //   export_get { version }                    tải lại đúng từng byte, kiểm sha256
 //   export_approve { version }                Founder duyệt bản xuất sau nghiệm thu (không tự đổi trạng thái mã)
 // (2026-12-17) catalog trả thêm quan hệ mã, quan hệ đối tượng, biên nhận lô Research.

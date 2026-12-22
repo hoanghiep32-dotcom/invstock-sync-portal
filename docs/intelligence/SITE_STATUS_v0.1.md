@@ -2,7 +2,7 @@
 
 Read-only snapshot of the website's internal status, written for Research.
 
-- **Where:** Cloud 2 / `00_DATA_INTERFACE/SITE_STATUS_latest.json`. There is one file, overwritten in place.
+- **Where:** Cloud 2 / `04_SYNC_REPORTS/SITE_STATUS_latest.json` (moved from `00_DATA_INTERFACE` on 2026-12-22, same file ID). There is one file, overwritten in place.
 - **When:** the `lib-intel-drive` scanner runs every 10 minutes. It rewrites the file only when its content changes, so `generated_at` is the last time the status changed. `content_sha256` is the SHA-256 of the body without `generated_at` and `content_sha256`.
 - **Times:** all times are UTC (ISO 8601).
 

@@ -11,7 +11,10 @@
 //   trong manifest.files (relative_path, bytes, sha256). Đúng hết mới nhận; mã trong update.json phải trùng thư mục <MÃ>.
 //   Mỗi READY (theo id + md5) chỉ xử lý một lần; biên nhận JSON ghi vào <gốc>/02_RECEIPTS.
 //   Lịch chạy: <gốc>/00_DATA_INTERFACE/INTELLIGENCE_SCHEDULE_REGISTRY_*.json → invstock.intel_apply_schedule_registry.
-//   Trạng thái nội bộ cho Research: <gốc>/00_DATA_INTERFACE/SITE_STATUS_latest.json (xem site_status.ts), ghi khi đổi.
+//   Trạng thái nội bộ cho Research: <gốc>/04_SYNC_REPORTS/SITE_STATUS_latest.json (xem site_status.ts), ghi khi đổi.
+//   Chiều ra (quy ước Cloud 2 bản 1, 22/12/2026): báo cáo → 04_SYNC_REPORTS, phản hồi → 03_ADMIN_FEEDBACK, biên nhận → 02_RECEIPTS.
+//   Bản 2 (22/12/2026): bản xuất METRIC_REGISTRY_* và manifest phát hành cũng ghi vào 04_SYNC_REPORTS.
+//   Website không ghi file nào vào 00_DATA_INTERFACE ngoài việc chuyển gói đã nhận vào _DA_NHAN.
 //
 // GET  ?code&state                     callback OAuth từ Google → lưu token → quay về trang Admin
 // POST { action: "status" }            (admin) trạng thái kết nối, biên nhận gần đây, các revision lịch
@@ -19,10 +22,13 @@
 //      { action: "save_root", root_folder_id } (admin)
 //      { action: "disconnect" }        (admin) xóa token khỏi Vault
 //      { action: "scan" }              (admin, hoặc lịch pg_cron với header x-cron-key)
+//      { action: "inventory" }         (header x-cron-key) kiểm kê Cloud 2, chỉ đọc
+//      { action: "moves", batch, group } (header x-cron-key) chuyển một nhóm trong lib_cloud2_moves (xem cloud2.ts)
 import { cors, json, serviceClient, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
 import { packageOf, validate } from "../_shared/intel.ts";
 import { readZip } from "../../../src/zipRead.js";
-import { buildSiteStatus, SITE_STATUS_FILE } from "./site_status.ts";
+import { buildSiteStatus, SITE_STATUS_FILE, SITE_STATUS_KIND } from "./site_status.ts";
+import { inventory, runMoves } from "./cloud2.ts";
 
 const SCOPE = "openid email https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -83,6 +89,20 @@ class Drive {
     }
     return out;
   }
+  async meta(id: string, fields: string) {
+    return await (await this.call(`${DRIVE}/files/${encodeURIComponent(id)}?supportsAllDrives=true&fields=${encodeURIComponent(fields)}`)).json();
+  }
+  /** Chỉ đổi thư mục cha; giữ ID, tên, nội dung. */
+  async move(id: string, from: string, to: string) {
+    const u = `${DRIVE}/files/${encodeURIComponent(id)}?supportsAllDrives=true&addParents=${encodeURIComponent(to)}&removeParents=${encodeURIComponent(from)}&fields=id,parents`;
+    return await (await this.call(u, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" })).json();
+  }
+  async createFolder(parent: string, name: string) {
+    const r = await this.call(`${DRIVE}/files?supportsAllDrives=true&fields=id`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, parents: [parent], mimeType: FOLDER }),
+    });
+    return (await r.json()).id as string;
+  }
   async bytes(id: string) {
     const r = await this.call(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`);
     const b = new Uint8Array(await r.arrayBuffer());
@@ -139,15 +159,18 @@ async function driveFor(db: any) {
 
 /* ---------- Metric Registry → Cloud 2 ---------- */
 
-async function registryOutbox(db: any, drive: Drive, ifaceId?: string, receiptsId?: string) {
+type OutFolders = { root?: string; receipts?: string; reports?: string; feedback?: string };
+
+async function registryOutbox(db: any, drive: Drive, to: OutFolders) {
+  const reportsId = to.reports, receiptsId = to.receipts;
   const out: Record<string, unknown[]> = { exports: [], receipts: [], outbox: [] };
-  if (ifaceId) {
+  if (reportsId) {
     const { data, error } = await db.from("lib_registry_exports").select("export_id,version,sha256,file_name,body_text")
       .is("drive_file_id", null).not("body_text", "is", null).order("version").limit(3);
     if (error) throw error;
     for (const x of data ?? []) {
       if ((await sha256Hex(new TextEncoder().encode(x.body_text))) !== x.sha256) { out.exports.push({ version: x.version, error: "sha_mismatch" }); continue; }
-      const f = await drive.createText(ifaceId, x.file_name ?? `METRIC_REGISTRY_v${String(x.version).padStart(3, "0")}.json`, x.body_text);
+      const f = await drive.createText(reportsId, x.file_name ?? `METRIC_REGISTRY_v${String(x.version).padStart(3, "0")}.json`, x.body_text);
       await db.from("lib_registry_exports").update({ drive_file_id: f.id, uploaded_at: new Date().toISOString() }).eq("export_id", x.export_id);
       out.exports.push({ version: x.version, file_id: f.id });
     }
@@ -167,7 +190,9 @@ async function registryOutbox(db: any, drive: Drive, ifaceId?: string, receiptsI
       .is("drive_file_id", null).order("outbox_id").limit(10);
     if (error) throw error;
     for (const x of data ?? []) {
-      const parent = x.folder === "interface" ? ifaceId : receiptsId;
+      // 00_DATA_INTERFACE là chiều vào: website không ghi. Gốc Cloud 2 chỉ nhận file quy ước.
+      if (x.folder === "interface" || (x.folder === "root" && !x.file_name.startsWith("README_CLOUD2_"))) { out.outbox.push({ file: x.file_name, error: "wrong_folder" }); continue; }
+      const parent = to[x.folder as keyof OutFolders];
       if (!parent) { out.outbox.push({ file: x.file_name, error: "folder_missing" }); continue; }
       const bytes = new TextEncoder().encode(x.body_text);
       if ((await sha256Hex(bytes)) !== x.sha256 || bytes.length !== x.bytes) { out.outbox.push({ file: x.file_name, error: "sha_mismatch" }); continue; }
@@ -179,14 +204,17 @@ async function registryOutbox(db: any, drive: Drive, ifaceId?: string, receiptsI
   return out;
 }
 
-async function siteStatusOut(db: any, drive: Drive, ifaceId: string) {
+/** Luôn cập nhật đúng file đã có theo ID, dù file đang ở thư mục nào; chỉ tạo mới (trong 04_SYNC_REPORTS) khi chưa từng có. */
+async function siteStatusOut(db: any, drive: Drive, reportsId?: string, lastId?: string) {
   const body = await buildSiteStatus(db);
   const contentSha = await sha256Hex(new TextEncoder().encode(JSON.stringify(body)));
-  const found = await drive.list(`'${q(ifaceId)}' in parents and trashed = false and name = '${q(SITE_STATUS_FILE)}'`, "id,appProperties,modifiedTime");
-  const cur = found[0];
+  const found = await drive.list(`trashed = false and name = '${q(SITE_STATUS_FILE)}' and appProperties has { key='kind' and value='${SITE_STATUS_KIND}' }`, "id,appProperties,parents");
+  const cur = found.find((f: any) => f.id === lastId) ?? (found.length === 1 ? found[0] : undefined);
+  if (!cur && (found.length || lastId)) throw new Error(found.length ? "site_status_not_unique" : "site_status_file_missing");
   if (cur?.appProperties?.content_sha256 === contentSha) return { changed: false, file_id: cur.id, content_sha256: contentSha };
+  if (!cur && !reportsId) return { skipped: "no_reports_folder" };
   const text = JSON.stringify({ generated_at: new Date().toISOString(), content_sha256: contentSha, ...body }, null, 2);
-  const id = await drive.putText(ifaceId, SITE_STATUS_FILE, text, { content_sha256: contentSha, kind: "INVSTOCK_SITE_STATUS" }, cur?.id);
+  const id = await drive.putText(reportsId ?? "", SITE_STATUS_FILE, text, { content_sha256: contentSha, kind: SITE_STATUS_KIND }, cur?.id);
   return { changed: true, file_id: id, content_sha256: contentSha, summary: body.summary };
 }
 
@@ -250,7 +278,8 @@ async function scan(db: any) {
   const top = await drive.list(`'${q(root)}' in parents and trashed = false and mimeType = '${FOLDER}'`, "id,name");
   const byName = (n: string) => top.find((f: any) => f.name === n)?.id as string | undefined;
   const intelId = byName("01_INTELLIGENCE"), receiptsId = byName("02_RECEIPTS"), ifaceId = byName("00_DATA_INTERFACE");
-  const detail: Record<string, unknown> = { folders: { intelligence: Boolean(intelId), receipts: Boolean(receiptsId), interface: Boolean(ifaceId) }, packages: [], schedule: [] };
+  const feedbackId = byName("03_ADMIN_FEEDBACK"), reportsId = byName("04_SYNC_REPORTS");
+  const detail: Record<string, unknown> = { folders: { intelligence: Boolean(intelId), receipts: Boolean(receiptsId), interface: Boolean(ifaceId), feedback: Boolean(feedbackId), reports: Boolean(reportsId) }, packages: [], schedule: [] };
 
   // 1) Lịch chạy
   if (ifaceId) {
@@ -269,10 +298,12 @@ async function scan(db: any) {
     }
   }
 
-  // 1b) Metric Registry: đẩy bản xuất (00_DATA_INTERFACE) và biên nhận lô Research (02_RECEIPTS) chưa lên Cloud 2
-  detail.registry = await registryOutbox(db, drive, ifaceId, receiptsId).catch((e) => ({ error: (e as Error).message }));
-  // 1b2) Ảnh chụp trạng thái nội bộ cho Research (00_DATA_INTERFACE/SITE_STATUS_latest.json), chỉ ghi khi đổi
-  detail.site_status = ifaceId ? await siteStatusOut(db, drive, ifaceId).catch((e) => ({ error: (e as Error).message })) : { skipped: "no_interface_folder" };
+  // 1b) Metric Registry: đẩy bản xuất và báo cáo (04), biên nhận (02), phản hồi (03) chưa lên Cloud 2
+  detail.registry = await registryOutbox(db, drive, { root, receipts: receiptsId, reports: reportsId, feedback: feedbackId }).catch((e) => ({ error: (e as Error).message }));
+  // 1b2) Ảnh chụp trạng thái nội bộ cho Research (04_SYNC_REPORTS/SITE_STATUS_latest.json), chỉ ghi khi đổi
+  const lastStatusId = row.last_scan_detail?.site_status?.file_id as string | undefined;
+  detail.site_status = await siteStatusOut(db, drive, reportsId, lastStatusId)
+    .catch((e) => ({ error: (e as Error).message, ...(lastStatusId ? { file_id: lastStatusId } : {}) }));
   // 1c) Làn thử nghiệm _SANDBOX: chỉ staging; biên nhận được tải ở lượt quét kế tiếp
   detail.sandbox = await sandboxLane(db, drive, byName("_SANDBOX")).catch((e) => ({ error: (e as Error).message }));
 
@@ -425,10 +456,13 @@ Deno.serve(async (req) => {
     if (req.method !== "POST") return json({ success: false, error: "method_not_allowed" }, 405);
     const body = await req.json().catch(() => ({}));
 
-    if (body.action === "scan" && req.headers.get("x-cron-key")) {
+    if (["scan", "inventory", "moves"].includes(body.action) && req.headers.get("x-cron-key")) {
       const { data } = await db.rpc("service_key_ok", { p_name: "intel_scan_cron", p_key: req.headers.get("x-cron-key") });
       if (data !== true) throw new HttpError(401, "bad_cron_key");
-      return json({ success: true, ...(await scan(db)) });
+      if (body.action === "scan") return json({ success: true, ...(await scan(db)) });
+      const { drive, row } = await driveFor(db);
+      if (body.action === "inventory") return json({ success: true, ...(await inventory(drive, row.root_folder_id)) });
+      return json({ success: true, ...(await runMoves(db, drive, row.root_folder_id, String(body.batch ?? ""), String(body.group ?? ""))) });
     }
     const actor = await requireAdmin(req, svc);
     switch (body.action) {
