@@ -15,8 +15,14 @@
 //   export_approve_preview { version }        (chỉ Founder) số chỉ tiêu nhập được/chưa nhập được, sha256, khác biệt so với bản trước
 //   export_approve { version, sha256, shown } (chỉ Founder) duyệt đúng sha256 vừa xem; ghi nhật ký kèm thông tin đã hiện.
 //                                             Website không bao giờ tự gọi; không tự đổi trạng thái mã.
+// (2026-12-22, reg_20) Luồng ghi theo lô: stage → Founder duyệt → áp vào kho chính → hoàn tác theo lô.
+//   batch_list                                các lô đã đăng ký và trạng thái
+//   batch_preview { batch_key }               số dòng, mã băm lô, bộ kiểm, phạm vi Registry đã duyệt, bảng khớp / lệch / mới
+//   batch_approve { batch_key, sha256, shown } (chỉ Founder) duyệt đúng mã băm vừa xem
+//   batch_apply { batch_key, sha256 }         (chỉ Founder) áp lô đã duyệt: chỉ thêm dòng mới candidate, không đổi cờ ưu tiên
+//   batch_rollback { batch_key, reason }      (chỉ Founder) xóa đúng các dòng lô đã thêm
 // (2026-12-17) catalog trả thêm quan hệ mã, quan hệ đối tượng, biên nhận lô Research.
-// Không ghi lib_observations, không sửa gói gốc, không đổi trạng thái xác minh của quan sát.
+// Ngoài batch_apply/batch_rollback (qua hàm database lib_write_batch_*): không ghi lib_observations, không sửa gói gốc, không đổi trạng thái xác minh của quan sát.
 import { cors, json, serviceClient, requireAdmin, requireFounder, HttpError, sha256Hex } from "../_shared/common.ts";
 
 const DEFS = "metric_id,sector,grp,sort,is_core,name_vi,unit,flow,definition,scope_note,chart_ok,definition_version,status,kind,time_basis,formula_expr,formula_exec_allowed,unit_scale,currency,dimension_schema,parent_metric_id,review_status,review_note,valid_from,proposal_source,updated_at";
@@ -279,6 +285,51 @@ Deno.serve(async (req) => {
         throw error;
       }
       return json({ success: true, export: data });
+    }
+
+    if (a === "batch_list") {
+      const { data, error } = await db.from("lib_write_batches")
+        .select("batch_key,source,ticker,fs_doc_id,status,registered_rows_sha256,registered_row_count,approved_at,applied_at,applied_rows,rolled_back_at,created_at")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return json({ success: true, batches: data ?? [] }, 200, { "Cache-Control": "no-store" });
+    }
+
+    if (a.startsWith("batch_")) {
+      const key = String(body.batch_key ?? "");
+      if (!/^[A-Za-z0-9_.:-]{3,120}$/.test(key)) throw new HttpError(400, "invalid_batch_key");
+      const known = ["not_founder", "batch_not_registered", "batch_not_staged", "batch_not_approved", "batch_not_applied", "batch_changed_since_register",
+        "batch_changed_since_approval", "sha256_mismatch", "no_approved_registry", "nothing_to_apply", "reason_required", "apply_count_mismatch", "rollback_count_mismatch"];
+      const rpc = async (fn: string, args: Record<string, unknown>) => {
+        const { data, error } = await db.rpc(fn, args);
+        if (error) {
+          const m = String(error.message ?? "");
+          const k = known.find((x) => m.includes(x));
+          if (k) throw new HttpError(k === "not_founder" ? 403 : k === "batch_not_registered" ? 404 : 409, k);
+          throw error;
+        }
+        return data;
+      };
+      if (a === "batch_preview") return json({ success: true, preview: await rpc("lib_write_batch_preview", { p_batch: key }) }, 200, { "Cache-Control": "no-store" });
+      if (a === "batch_approve") {
+        const founder = await requireFounder(req, svc);
+        const sha = String(body.sha256 ?? "");
+        if (!/^[0-9a-f]{64}$/.test(sha)) throw new HttpError(400, "sha256_required");
+        const shown = body.shown && typeof body.shown === "object" ? body.shown : {};
+        return json({ success: true, result: await rpc("lib_write_batch_approve", { p_batch: key, p_sha256: sha, p_actor: founder, p_shown: shown }) });
+      }
+      if (a === "batch_apply") {
+        const founder = await requireFounder(req, svc);
+        const pv: any = await rpc("lib_write_batch_preview", { p_batch: key });
+        if (String(body.sha256 ?? "") !== pv.sha256) throw new HttpError(409, "sha256_mismatch");
+        return json({ success: true, result: await rpc("lib_write_batch_apply", { p_batch: key, p_actor: founder }) });
+      }
+      if (a === "batch_rollback") {
+        const founder = await requireFounder(req, svc);
+        const reason = text(body.reason, 500);
+        if (!reason) throw new HttpError(400, "reason_required");
+        return json({ success: true, result: await rpc("lib_write_batch_rollback", { p_batch: key, p_reason: reason, p_actor: founder }) });
+      }
     }
 
     throw new HttpError(400, "unknown_action");

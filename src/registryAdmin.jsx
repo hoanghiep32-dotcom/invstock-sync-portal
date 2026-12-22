@@ -5,6 +5,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast, toastError } from './adminToast.jsx'
 import './registryAdmin.css'
+import WriteBatchPanel from './writeBatchAdmin.jsx'
 
 const MSTATUS = { active: 'Đang dùng', draft: 'Nháp', hold: 'Tạm giữ', deprecated: 'Ngừng dùng' }
 const KIND = { observation: 'Quan sát', derived: 'Dẫn xuất (chỉ tính)', event: 'Sự kiện / phương án', scenario: 'Kịch bản' }
@@ -15,7 +16,7 @@ const ACTION = {
   SCENARIO_ONLY: 'Đưa vào kịch bản', MODEL_ONLY: 'Dự phóng / mô hình, không phải quan sát', UNKNOWN: 'Chưa hiểu nghĩa',
 }
 const SCOPES = ['', 'consolidated', 'separate', 'research_loan_book', 'regulatory_consolidated_tbc', 'proxy', 'unknown']
-const TABS = [['metrics', 'Danh mục chỉ tiêu'], ['aliases', 'Ánh xạ mã cũ'], ['queue', 'Chờ ánh xạ'], ['entities', 'Đối tượng'], ['receipts', 'Biên nhận lô'], ['exports', 'Bản xuất']]
+const TABS = [['metrics', 'Danh mục chỉ tiêu'], ['aliases', 'Ánh xạ mã cũ'], ['queue', 'Chờ ánh xạ'], ['entities', 'Đối tượng'], ['receipts', 'Biên nhận lô'], ['exports', 'Bản xuất'], ['batches', 'Lô ghi']]
 const APPROVAL = { for_acceptance: 'Chờ nghiệm thu', approved: 'Đã duyệt', superseded: 'Đã thay thế' }
 const RCPT = { accepted: 'Đã nhận', held: 'Tạm giữ', rejected: 'Từ chối' }
 const dimText = d => Object.entries(d || {}).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join('|') : typeof v === 'object' && v !== null ? JSON.stringify(v) : v}`).join(', ')
@@ -269,5 +270,6 @@ export default function RegistryAdminPanel({ session, callFn }) {
             <td><button className="link-btn" onClick={() => getExport(x.version)}>Tải</button>
               {x.approval_status === 'for_acceptance' && x.version === Math.max(...data.exports.map(e => e.version)) && <button className="link-btn" onClick={() => approveExport(x.version)} disabled={busy} title="Chỉ tài khoản Founder">Duyệt (Founder)</button>}</td></tr>)}</tbody></table></div>}
     </>}
+    {tab === 'batches' && <WriteBatchPanel session={session} callFn={callFn} />}
   </div>
 }
