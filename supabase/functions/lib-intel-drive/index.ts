@@ -13,7 +13,8 @@
 //   Lịch chạy: <gốc>/00_DATA_INTERFACE/INTELLIGENCE_SCHEDULE_REGISTRY_*.json → invstock.intel_apply_schedule_registry.
 //   Trạng thái nội bộ cho Research: <gốc>/04_SYNC_REPORTS/SITE_STATUS_latest.json (xem site_status.ts), ghi khi đổi.
 //   Chiều ra (quy ước Cloud 2 bản 1, 22/12/2026): báo cáo → 04_SYNC_REPORTS, phản hồi → 03_ADMIN_FEEDBACK, biên nhận → 02_RECEIPTS.
-//   00_DATA_INTERFACE chỉ còn nhận bản xuất METRIC_REGISTRY_* do website tạo.
+//   Bản 2 (22/12/2026): bản xuất METRIC_REGISTRY_* và manifest phát hành cũng ghi vào 04_SYNC_REPORTS.
+//   Website không ghi file nào vào 00_DATA_INTERFACE ngoài việc chuyển gói đã nhận vào _DA_NHAN.
 //
 // GET  ?code&state                     callback OAuth từ Google → lưu token → quay về trang Admin
 // POST { action: "status" }            (admin) trạng thái kết nối, biên nhận gần đây, các revision lịch
@@ -158,18 +159,18 @@ async function driveFor(db: any) {
 
 /* ---------- Metric Registry → Cloud 2 ---------- */
 
-type OutFolders = { root?: string; interface?: string; receipts?: string; reports?: string; feedback?: string };
+type OutFolders = { root?: string; receipts?: string; reports?: string; feedback?: string };
 
 async function registryOutbox(db: any, drive: Drive, to: OutFolders) {
-  const ifaceId = to.interface, receiptsId = to.receipts;
+  const reportsId = to.reports, receiptsId = to.receipts;
   const out: Record<string, unknown[]> = { exports: [], receipts: [], outbox: [] };
-  if (ifaceId) {
+  if (reportsId) {
     const { data, error } = await db.from("lib_registry_exports").select("export_id,version,sha256,file_name,body_text")
       .is("drive_file_id", null).not("body_text", "is", null).order("version").limit(3);
     if (error) throw error;
     for (const x of data ?? []) {
       if ((await sha256Hex(new TextEncoder().encode(x.body_text))) !== x.sha256) { out.exports.push({ version: x.version, error: "sha_mismatch" }); continue; }
-      const f = await drive.createText(ifaceId, x.file_name ?? `METRIC_REGISTRY_v${String(x.version).padStart(3, "0")}.json`, x.body_text);
+      const f = await drive.createText(reportsId, x.file_name ?? `METRIC_REGISTRY_v${String(x.version).padStart(3, "0")}.json`, x.body_text);
       await db.from("lib_registry_exports").update({ drive_file_id: f.id, uploaded_at: new Date().toISOString() }).eq("export_id", x.export_id);
       out.exports.push({ version: x.version, file_id: f.id });
     }
@@ -189,8 +190,8 @@ async function registryOutbox(db: any, drive: Drive, to: OutFolders) {
       .is("drive_file_id", null).order("outbox_id").limit(10);
     if (error) throw error;
     for (const x of data ?? []) {
-      // 00_DATA_INTERFACE là chiều vào: chỉ manifest phát hành của bản xuất Registry được ghi ở đó. Gốc Cloud 2 chỉ nhận file quy ước.
-      if ((x.folder === "interface" && !x.file_name.startsWith("METRIC_REGISTRY_")) || (x.folder === "root" && !x.file_name.startsWith("README_CLOUD2_"))) { out.outbox.push({ file: x.file_name, error: "wrong_folder" }); continue; }
+      // 00_DATA_INTERFACE là chiều vào: website không ghi. Gốc Cloud 2 chỉ nhận file quy ước.
+      if (x.folder === "interface" || (x.folder === "root" && !x.file_name.startsWith("README_CLOUD2_"))) { out.outbox.push({ file: x.file_name, error: "wrong_folder" }); continue; }
       const parent = to[x.folder as keyof OutFolders];
       if (!parent) { out.outbox.push({ file: x.file_name, error: "folder_missing" }); continue; }
       const bytes = new TextEncoder().encode(x.body_text);
@@ -297,8 +298,8 @@ async function scan(db: any) {
     }
   }
 
-  // 1b) Metric Registry: đẩy bản xuất (00_DATA_INTERFACE), biên nhận (02), phản hồi (03) và báo cáo (04) chưa lên Cloud 2
-  detail.registry = await registryOutbox(db, drive, { root, interface: ifaceId, receipts: receiptsId, reports: reportsId, feedback: feedbackId }).catch((e) => ({ error: (e as Error).message }));
+  // 1b) Metric Registry: đẩy bản xuất và báo cáo (04), biên nhận (02), phản hồi (03) chưa lên Cloud 2
+  detail.registry = await registryOutbox(db, drive, { root, receipts: receiptsId, reports: reportsId, feedback: feedbackId }).catch((e) => ({ error: (e as Error).message }));
   // 1b2) Ảnh chụp trạng thái nội bộ cho Research (04_SYNC_REPORTS/SITE_STATUS_latest.json), chỉ ghi khi đổi
   const lastStatusId = row.last_scan_detail?.site_status?.file_id as string | undefined;
   detail.site_status = await siteStatusOut(db, drive, reportsId, lastStatusId)

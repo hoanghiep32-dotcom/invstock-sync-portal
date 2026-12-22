@@ -123,7 +123,7 @@ export default function RegistryAdminPanel({ session, callFn }) {
     if (r) { setEditing(null); load(); if (queue !== null) loadQueue() }
   }
   const doExport = async () => {
-    if (!window.confirm('Tạo bản Registry mới từ database? Bộ quét Cloud 2 sẽ tự đẩy file lên 00_DATA_INTERFACE trong vòng 10 phút.')) return
+    if (!window.confirm('Tạo bản Registry mới từ database? Bộ quét Cloud 2 sẽ tự đẩy file lên 04_SYNC_REPORTS trong vòng 10 phút.')) return
     const r = await call({ action: 'export' }, null)
     if (!r) return
     toast(`Đã tạo ${r.file_name} · sha256 ${r.sha256.slice(0, 12)}…`)
@@ -241,7 +241,7 @@ export default function RegistryAdminPanel({ session, callFn }) {
     </>}
 
     {tab === 'exports' && <>
-      <p className="muted small">Mỗi bản xuất được dựng trong database (mã, quan hệ, đối tượng, ánh xạ còn hiệu lực, biên nhận) kèm sha256 của đúng nội dung file. Bộ quét Cloud 2 tự đẩy file lên 00_DATA_INTERFACE. Duyệt bản xuất không tự chuyển mã nào sang Đang dùng.</p>
+      <p className="muted small">Mỗi bản xuất được dựng trong database (mã, quan hệ, đối tượng, ánh xạ còn hiệu lực, biên nhận) kèm sha256 của đúng nội dung file. Bộ quét Cloud 2 tự đẩy file lên 04_SYNC_REPORTS. Duyệt bản xuất không tự chuyển mã nào sang Đang dùng.</p>
       {(data.exports || []).length === 0 ? <p className="muted">Chưa có bản xuất nào.</p> :
         <div className="table-wrap"><table className="reg-table"><thead><tr><th>Phiên bản</th><th>sha256</th><th>Hiệu lực</th><th>Trạng thái</th><th>Cloud 2</th><th></th></tr></thead>
           <tbody>{data.exports.map(x => <tr key={x.version}><td>v{x.version}<div className="small muted">{x.file_name} · {(x.bytes / 1024).toFixed(1)} KB</div></td><td className="mono small">{x.sha256}</td>
