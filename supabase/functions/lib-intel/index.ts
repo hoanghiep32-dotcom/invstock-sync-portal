@@ -11,14 +11,16 @@
 //      { action: "approve", run_id, sha256 }      (admin) duyệt đúng hash
 //      { action: "publish", run_id }              (admin) xuất bản (chặn: sandbox, dừng khẩn, chưa duyệt)
 //      { action: "withdraw" | "reject", run_id, reason }
-//      { action: "settings_save", ... } | { action: "schedule_save", ... } | { action: "schedule_delete", schedule_id }
+//      { action: "settings_save", ... } | { action: "schedule_save", ..., reason } | { action: "schedule_toggle", schedule_id, active, reason }
+//      | { action: "schedule_delete", schedule_id, reason }
+//      Từ 22/12/2026 lịch giữ ở Supabase: 3 hành động lịch chỉ tài khoản Founder bấm được, bắt buộc lý do, ghi intel_audit (trước/sau).
 //      { action: "audit", run_id? }
 //      { action: "access" }                        ai cũng gọi được: { admin, member, audience, can_view }
 //      { action: "confirm", run_id }              (admin) người duyệt xác nhận một phiên đã tự xuất bản
 //      { action: "members" } | { action: "member_set", user_id, active, note? }  (admin) danh sách thành viên được xem
 // files = { "update.json": "<text>", "brief.md"?: "<text>", "detail.md"?: "<text>", "manifest.json"?: "<text>" }
 // SHA-256 của gói = sha256 của các dòng "tên:sha256(file)\n" xếp theo tên. Không bao giờ trả link nội bộ (Google Drive…) ra trang đọc.
-import { cors, json, serviceClient, requireAdmin, callerId, HttpError } from "../_shared/common.ts";
+import { cors, json, serviceClient, requireAdmin, requireFounder, callerId, HttpError } from "../_shared/common.ts";
 import { packageOf, validate } from "../_shared/intel.ts";
 
 const RUN_LIST = "run_id,ticker,run_key,source,package_kind,interface_version,sandbox,template,cutoff,packaged_on,finished_at,data_status,check_status,priority,material_change,summary,package_sha256,files,counts,state,approved_sha256,approved_by,approved_at,auto_published,hold_until,published_at,closed_at,close_reason,created_at";
@@ -343,22 +345,42 @@ Deno.serve(async (req) => {
         return json({ success: true, settings: data });
       }
       case "schedule_save": {
+        const founder = await requireFounder(req, svc);
+        const reason = text(body.reason, 300);
+        if (!reason) throw new HttpError(400, "reason_required");
         const ticker = tickerOf(body.ticker);
         if (!["AM", "PM", "DAILY", "WEEKLY"].includes(body.slot)) throw new HttpError(400, "invalid_slot");
         if (!/^\d{1,2}:\d{2}$/.test(String(body.local_time ?? ""))) throw new HttpError(400, "invalid_time");
         const weekdays = Array.isArray(body.weekdays) ? body.weekdays.map(Number).filter((n: number) => n >= 1 && n <= 7) : [1, 2, 3, 4, 5];
+        const { data: before } = await db.from("intel_schedules").select("*").eq("ticker", ticker).eq("slot", body.slot).maybeSingle();
         const row = { ticker, slot: body.slot, local_time: body.local_time, weekdays, grace_minutes: Math.max(0, Math.min(1440, Number(body.grace_minutes ?? 90) || 0)),
-          active: body.active !== false, note: text(body.note, 300), updated_at: new Date().toISOString() };
+          active: body.active === true, note: text(body.note, 300), updated_at: new Date().toISOString() };
         const { data, error } = await db.from("intel_schedules").upsert(row, { onConflict: "ticker,slot" }).select("*").single();
         if (error) throw error;
-        await audit(db, "schedule_save", actor, { ticker }, row);
+        await audit(db, "schedule_save", founder, { ticker }, { reason, before: before ?? null, after: data });
+        return json({ success: true, schedule: data });
+      }
+      case "schedule_toggle": {
+        const founder = await requireFounder(req, svc);
+        const reason = text(body.reason, 300);
+        if (!reason) throw new HttpError(400, "reason_required");
+        const id = uuidOf(body.schedule_id, "schedule_id");
+        const { data: before, error: be } = await db.from("intel_schedules").select("*").eq("schedule_id", id).maybeSingle();
+        if (be) throw be;
+        if (!before) throw new HttpError(404, "schedule_not_found");
+        const { data, error } = await db.from("intel_schedules").update({ active: body.active === true, updated_at: new Date().toISOString() }).eq("schedule_id", id).select("*").single();
+        if (error) throw error;
+        await audit(db, body.active === true ? "schedule_resume" : "schedule_pause", founder, { ticker: before.ticker }, { reason, schedule_id: id, before: { active: before.active }, after: { active: data.active } });
         return json({ success: true, schedule: data });
       }
       case "schedule_delete": {
+        const founder = await requireFounder(req, svc);
+        const reason = text(body.reason, 300);
+        if (!reason) throw new HttpError(400, "reason_required");
         const id = uuidOf(body.schedule_id, "schedule_id");
-        const { data, error } = await db.from("intel_schedules").delete().eq("schedule_id", id).select("ticker,slot").maybeSingle();
+        const { data, error } = await db.from("intel_schedules").delete().eq("schedule_id", id).select("*").maybeSingle();
         if (error) throw error;
-        await audit(db, "schedule_delete", actor, { ticker: data?.ticker }, data);
+        await audit(db, "schedule_delete", founder, { ticker: data?.ticker }, { reason, before: data });
         return json({ success: true });
       }
       case "audit": {

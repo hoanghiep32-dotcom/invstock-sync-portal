@@ -36,7 +36,6 @@ const SCOPE = "openid email https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
 const FOLDER = "application/vnd.google-apps.folder";
 const MAX_PER_SCAN = 5;
-const UNCHANGED = "không đổi";
 const MAX_FOLDERS = 300;
 const MAX_BYTES = 5_000_000;
 const dec = new TextDecoder();
@@ -284,28 +283,12 @@ async function scan(db: any) {
   const feedbackId = byName("03_ADMIN_FEEDBACK"), reportsId = byName("04_SYNC_REPORTS");
   const detail: Record<string, unknown> = { folders: { intelligence: Boolean(intelId), receipts: Boolean(receiptsId), interface: Boolean(ifaceId), feedback: Boolean(feedbackId), reports: Boolean(reportsId) }, packages: [], schedule: [] };
 
-  // 1) Lịch chạy
+  // 1) Lịch chạy: từ 22/12/2026 lịch giữ ở Supabase (Founder sửa trong Admin). Bộ quét chỉ liệt kê file lịch trên Cloud 2, không tải, không áp dụng.
   if (ifaceId) {
     const regs = await drive.list(`'${q(ifaceId)}' in parents and trashed = false and name contains 'INTELLIGENCE_SCHEDULE_REGISTRY'`, "id,name,md5Checksum");
     regs.sort((a: any, b: any) => a.name.localeCompare(b.name));
-    // File lịch đã xử lý xong ở lượt trước (cùng file ID và MD5) thì không tải lại. Xung đột hoặc lỗi thì vẫn kiểm lại và báo.
-    const settled = ["imported", "duplicate", "stale_revision", UNCHANGED];
-    const before = Array.isArray(row.last_scan_detail?.schedule) ? row.last_scan_detail.schedule as any[] : [];
     for (const f of regs.filter((x: any) => /\.json$/i.test(x.name))) {
-      const seen = { name: f.name, file_id: f.id, md5: f.md5Checksum ?? null };
-      if (seen.md5 && before.some((p) => p.file_id === seen.file_id && p.md5 === seen.md5 && settled.includes(p.result))) {
-        (detail.schedule as any[]).push({ ...seen, result: UNCHANGED });
-        continue;
-      }
-      try {
-        const b = await drive.bytes(f.id);
-        const sha = await sha256Hex(b);
-        const payload = JSON.parse(dec.decode(b).replace(/^\uFEFF/, ""));
-        const { data, error } = await db.rpc("intel_apply_schedule_registry", { p_payload: payload, p_sha: sha, p_file: f.id, p_actor: "scanner" });
-        (detail.schedule as any[]).push({ ...seen, result: error ? `error:${error.message}` : data });
-      } catch (e) {
-        (detail.schedule as any[]).push({ ...seen, result: `error:${(e as Error).message}` });
-      }
+      (detail.schedule as any[]).push({ name: f.name, file_id: f.id, md5: f.md5Checksum ?? null, result: "not_applied:schedules_in_supabase" });
     }
   }
 

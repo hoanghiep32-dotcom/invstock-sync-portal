@@ -8,13 +8,16 @@
 //   alias_retire { alias_id, note }
 //   metric_status { metric_id, status, note } đổi trạng thái mã (draft | active | hold | deprecated)
 //   entity_save { entity_id, name, kind, ticker?, parent_entity_id?, members?, note? }
-//   export { effective_at? }                  tạo bản Registry vN trong database (invstock.lib_registry_build_export: nội dung = body::text,
+//   export { effective_at? }                  tạo bản Registry vN trong database (invstock.lib_registry_build_export_scoped, từ 22/12/2026
+//                                             kèm khối import_scope: chỉ mã active nhập được; nội dung = body::text,
 //                                             sha256 trên đúng chuỗi đó). Bộ quét lib-intel-drive tự đẩy file lên Cloud 2 / 04_SYNC_REPORTS.
 //   export_get { version }                    tải lại đúng từng byte, kiểm sha256
-//   export_approve { version }                Founder duyệt bản xuất sau nghiệm thu (không tự đổi trạng thái mã)
+//   export_approve_preview { version }        (chỉ Founder) số chỉ tiêu nhập được/chưa nhập được, sha256, khác biệt so với bản trước
+//   export_approve { version, sha256, shown } (chỉ Founder) duyệt đúng sha256 vừa xem; ghi nhật ký kèm thông tin đã hiện.
+//                                             Website không bao giờ tự gọi; không tự đổi trạng thái mã.
 // (2026-12-17) catalog trả thêm quan hệ mã, quan hệ đối tượng, biên nhận lô Research.
 // Không ghi lib_observations, không sửa gói gốc, không đổi trạng thái xác minh của quan sát.
-import { cors, json, serviceClient, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
+import { cors, json, serviceClient, requireAdmin, requireFounder, HttpError, sha256Hex } from "../_shared/common.ts";
 
 const DEFS = "metric_id,sector,grp,sort,is_core,name_vi,unit,flow,definition,scope_note,chart_ok,definition_version,status,kind,time_basis,formula_expr,formula_exec_allowed,unit_scale,currency,dimension_schema,parent_metric_id,review_status,review_note,valid_from,proposal_source,updated_at";
 const ALIAS = "alias_id,source_system,ticker,legacy_key,label_raw,unit_raw,action,target_metric_id,dims,scope,period_type_rule,alias_version,status,import_allowed,source_review_file,source_review_sha256,note,decided_at,created_at,route_raw,batch_key";
@@ -228,7 +231,7 @@ Deno.serve(async (req) => {
     if (a === "export") {
       const eff = body.effective_at ? new Date(String(body.effective_at)) : new Date();
       if (Number.isNaN(eff.getTime())) throw new HttpError(400, "invalid_effective_at");
-      const { data, error } = await db.rpc("lib_registry_build_export", { p_effective_at: eff.toISOString(), p_actor: actor });
+      const { data, error } = await db.rpc("lib_registry_build_export_scoped", { p_effective_at: eff.toISOString(), p_actor: actor });
       if (error) throw error;
       const ex = Array.isArray(data) ? data[0] : data;
       return json({ success: true, version: ex.version, sha256: ex.sha256, bytes: ex.bytes, file_name: ex.file_name });
@@ -245,14 +248,36 @@ Deno.serve(async (req) => {
       return json({ success: true, ...meta, text: body_text, sha_ok: (await sha256Hex(new TextEncoder().encode(body_text))) === data.sha256 });
     }
 
-    if (a === "export_approve") {
+    if (a === "export_approve_preview") {
+      await requireFounder(req, svc);
       const v = Number(body.version);
       if (!Number.isInteger(v) || v < 1) throw new HttpError(400, "invalid_version");
-      const { data, error } = await db.from("lib_registry_exports").update({ approval_status: "approved", approved_by: actor, approved_at: new Date().toISOString() })
-        .eq("version", v).eq("approval_status", "for_acceptance").select(EXP).maybeSingle();
+      const { data, error } = await db.from("lib_registry_exports").select(`${EXP},manifest`).eq("version", v).maybeSingle();
       if (error) throw error;
-      if (!data) throw new HttpError(409, "export_not_pending");
-      await log(db, "export", String(v), "approve", actor, { approval_status: "for_acceptance" }, { approval_status: "approved" });
+      if (!data) throw new HttpError(404, "export_not_found");
+      const { data: sc } = await db.from("lib_registry_exports").select("scope:body->import_scope").eq("version", v).maybeSingle();
+      const scope = (sc as any)?.scope ?? null;
+      const { data: top } = await db.from("lib_registry_exports").select("version").order("version", { ascending: false }).limit(1).maybeSingle();
+      if (top && top.version !== v) throw new HttpError(409, "not_latest");
+      return json({ success: true, version: v, file_name: data.file_name, sha256: data.sha256, bytes: data.bytes, approval_status: data.approval_status,
+        counts: data.manifest?.counts ?? null, import_scope: scope ? { counts: scope.counts, importable: (scope.importable ?? []).map((x: any) => x.metric_id), hold_only: (scope.importable ?? []).filter((x: any) => x.hold_only).map((x: any) => x.metric_id) } : null,
+        diff: data.manifest?.diff ?? null, predecessor: data.manifest?.predecessor ?? null, activation: data.manifest?.activation ?? null }, 200, { "Cache-Control": "no-store" });
+    }
+
+    if (a === "export_approve") {
+      const founder = await requireFounder(req, svc);
+      const v = Number(body.version);
+      if (!Number.isInteger(v) || v < 1) throw new HttpError(400, "invalid_version");
+      const sha = String(body.sha256 ?? "");
+      if (!/^[0-9a-f]{64}$/.test(sha)) throw new HttpError(400, "sha256_required");
+      const shown = body.shown && typeof body.shown === "object" ? body.shown : {};
+      const { data, error } = await db.rpc("lib_registry_approve_export", { p_version: v, p_sha256: sha, p_actor: founder, p_shown: shown });
+      if (error) {
+        const m = String(error.message ?? "");
+        const known = ["not_founder", "not_latest", "export_not_found", "export_not_pending", "sha256_mismatch", "stored_text_sha_mismatch"].find((k) => m.includes(k));
+        if (known) throw new HttpError(known === "not_founder" ? 403 : 409, known);
+        throw error;
+      }
       return json({ success: true, export: data });
     }
 

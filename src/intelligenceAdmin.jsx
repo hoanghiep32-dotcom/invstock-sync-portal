@@ -8,8 +8,9 @@ import { Hash, FilePick, StatCards } from './adminUi.jsx'
 import { toast, toastError } from './adminToast.jsx'
 import './intelligence.css'
 
-const VIEWS = [['theo-doi', 'Theo dõi'], ['hop-nhan', 'Hộp nhận'], ['nhap', 'Nhập gói'], ['cloud2', 'Cloud 2'], ['lich', 'Lịch chạy'], ['thanh-vien', 'Thành viên'], ['chinh-sach', 'Chính sách'], ['nhat-ky', 'Nhật ký']]
+const VIEWS = [['theo-doi', 'Theo dõi'], ['ban-tin', 'Bản tin ngày'], ['hop-nhan', 'Hộp nhận'], ['nhap', 'Nhập gói'], ['cloud2', 'Cloud 2'], ['lich', 'Lịch chạy'], ['thanh-vien', 'Thành viên'], ['chinh-sach', 'Chính sách'], ['nhat-ky', 'Nhật ký']]
 const driveApi = (action, body) => intelApi(action, body, 'lib-intel-drive')
+const collectApi = (action, body) => intelApi(action, body, 'intel-collect')
 const ERR = {
   hash_mismatch: 'Gói đã thay đổi so với bản đã xem trước. Hãy xem trước lại.',
   sandbox_not_publishable: 'Gói sandbox chỉ để dựng thử, không duyệt hay xuất bản được.',
@@ -19,6 +20,7 @@ const ERR = {
   p3_requires_complete_check: 'P3 chỉ hợp lệ khi phiên kiểm tra COMPLETE.',
   reason_required: 'Cần ghi lý do.',
   not_admin: 'Tài khoản này không có quyền admin.',
+  not_founder: 'Chỉ tài khoản Founder được làm thao tác này.',
   oauth_client_not_configured: 'Chưa có GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET trong secret của Edge Function.',
   drive_not_connected: 'Chưa kết nối Google Drive.',
   root_folder_missing: 'Chưa nhập ID thư mục gốc Cloud 2.',
@@ -53,6 +55,7 @@ export default function IntelligenceAdminPanel() {
     <nav className="in-views" aria-label="Mục Intelligence">{VIEWS.map(([id, t]) => <button key={id} type="button" className={view === id ? 'on' : ''} onClick={() => setView(id)}>
       {t}{id === 'hop-nhan' && pending > 0 && <small>{pending}</small>}</button>)}</nav>
     {view === 'theo-doi' && <Watchlist d={d} go={setView} />}
+    {view === 'ban-tin' && <Bulletin />}
     {view === 'hop-nhan' && <Inbox d={d} reload={reload} />}
     {view === 'nhap' && <Import reload={reload} done={() => setView('hop-nhan')} />}
     {view === 'cloud2' && <Cloud2 reload={reload} />}
@@ -204,32 +207,98 @@ function Import({ reload, done }) {
   </>
 }
 
-function Schedules({ d, reload }) {
-  const [form, setForm] = useState({ ticker: d.profiles[0]?.ticker || '', slot: 'AM', local_time: '07:30', weekdays: [1, 2, 3, 4, 5], grace_minutes: 120, note: '' })
+// Admin › Intelligence › Bản tin ngày (lệnh 22/12/2026 mục B8): tin công bố thông tin do máy chủ thu (intel-collect), chỉ admin xem.
+// Mức P0–P3 là gợi ý của máy theo luật từ khóa. Chạy hằng ngày chỉ Founder bật.
+const PRI_CLS = { P0: 'warn', P1: 'warn', P2: '', P3: 'muted' }
+const SRC_LABEL = { HOSE: 'HOSE', HOSE_BCTC: 'HOSE – BCTC', IR_PNJ: 'Trang PNJ', IR_FPT: 'Trang FPT', IR_NVL: 'Trang NVL', IR_KOS: 'Trang KOS', IR_MBB: 'Trang MB', HNX: 'HNX', UBCKNN: 'UBCKNN' }
+const vnDay = iso => new Date(new Date(iso).getTime() + 7 * 3600e3).toISOString().slice(0, 10)
+function Bulletin() {
+  const today = vnDay(new Date().toISOString())
+  const [range, setRange] = useState({ from: vnDay(new Date(Date.now() - 6 * 86400e3).toISOString()), to: today })
+  const [b, setB] = useState(null)
+  const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const save = async () => {
+  const [tk, setTk] = useState('')
+  const load = () => collectApi('bulletin', range).then(x => { setB(x); setErr('') }).catch(e => setErr(msg(e)))
+  useEffect(() => { load() }, [range.from, range.to])
+  const runNow = async () => {
+    if (!window.confirm(`Chạy tay bộ thu tin cho ${range.from} → ${range.to}? Kết quả lưu vào bản tin và một tệp tóm tắt lên Cloud 2 / 04_SYNC_REPORTS.`)) return
     setBusy(true)
-    try { await intelApi('schedule_save', form); toast('Đã lưu lịch.'); reload() } catch (e) { toastError(msg(e)) } finally { setBusy(false) }
+    try { const r = await collectApi('run', { from: range.from, to: range.to }); toast(`Lần chạy ${r.run_id}: ${r.items_seen} tin, ${r.items_new} tin mới.`); load() } catch (e) { toastError(msg(e)) } finally { setBusy(false) }
   }
-  const del = async id => { try { await intelApi('schedule_delete', { schedule_id: id }); toast('Đã xóa lịch.'); reload() } catch (e) { toastError(msg(e)) } }
+  const toggleDaily = async () => {
+    const on = !b.daily_enabled
+    const reason = window.prompt(`${on ? 'BẬT' : 'TẮT'} chạy hằng ngày (18:30 giờ VN, mọi ngày, mỗi lượt lùi 5 ngày)? Chỉ tài khoản Founder.\n\nLý do (bắt buộc, ghi nhật ký):`)
+    if (!reason || !reason.trim()) return
+    try { await collectApi('daily', { on, reason: reason.trim() }); toast(on ? 'Đã bật chạy hằng ngày.' : 'Đã tắt chạy hằng ngày.'); load() } catch (e) { toastError(msg(e)) }
+  }
+  if (err) return <p className="error">Không tải được bản tin: {err}</p>
+  if (!b) return <p className="muted">Đang tải…</p>
+  const items = b.items.filter(x => !tk || x.ticker === tk)
+  const days = [...new Set(items.map(x => vnDay(x.published_at)))].sort().reverse()
+  const lr = b.last_run
+  return <>
+    <p className="muted">Tin công bố thông tin của FPT, KOS, MBB, NVL, PNJ do máy chủ thu từ HOSE và trang quan hệ cổ đông. <b>Mức P0–P3 là gợi ý của máy</b> theo luật từ khóa (chuẩn pilot 16/12: P0 khẩn, P1 cao, P2 theo dõi, P3 lưu), chưa phải đánh giá của Research. Tin trùng ở nhiều nguồn được gộp làm một, giữ link mọi nguồn. Chỉ admin xem, không hiện cho thành viên.</p>
+    {b.alerts.length > 0 && <section className="in-card"><h3>Cảnh báo nguồn</h3><ul>{b.alerts.map((a, i) => <li key={i}><span className={`in-chip ${a.level === 'error' ? 'warn' : ''}`}>{a.level === 'error' ? 'Lỗi' : '0 tin 2 ngày'}</span> {a.message}</li>)}</ul></section>}
+    <section className="in-card in-form">
+      <label>Từ <input type="date" value={range.from} max={range.to} onChange={e => setRange(r => ({ ...r, from: e.target.value }))} /></label>
+      <label>Đến <input type="date" value={range.to} max={today} onChange={e => setRange(r => ({ ...r, to: e.target.value }))} /></label>
+      <label>Mã <select value={tk} onChange={e => setTk(e.target.value)}><option value="">Tất cả</option>{['FPT', 'KOS', 'MBB', 'NVL', 'PNJ'].map(x => <option key={x}>{x}</option>)}</select></label>
+      <button className="button" disabled={busy} onClick={runNow}>{busy ? 'Đang chạy…' : 'Chạy tay'}</button>
+      <button className="button secondary" onClick={toggleDaily}>{b.daily_enabled ? 'Tắt chạy hằng ngày (Founder)' : 'Bật chạy hằng ngày (Founder)'}</button>
+      <p className="wide muted"><small>Chạy hằng ngày: <b>{b.daily_enabled ? 'đang bật' : 'đang tắt'}</b>.{lr && <> Lần chạy gần nhất #{lr.run_id} lúc {dateTimeVi(lr.started_at)} ({lr.trigger === 'cron' ? 'tự động' : 'chạy tay'}, {lr.window_from} → {lr.window_to}): {lr.status}, {lr.items_seen} tin, {lr.items_new} mới{lr.report_file ? `, tệp ${lr.report_file}` : ''}.</>}</small></p>
+      {lr && <p className="wide"><small>{(lr.sources || []).map(s => <span key={s.source} className={`in-chip ${s.ok ? 'ok' : 'warn'}`} title={s.note || s.error || ''}>{SRC_LABEL[s.source] || s.source}: {s.ok ? `${s.in_window} tin` : (s.error || 'lỗi')}</span>)}</small></p>}
+    </section>
+    {days.length === 0 ? <p className="muted">Không có tin trong khoảng này.</p> : days.map(day => <section key={day} className="in-card">
+      <h3>{dateVi(day)}</h3>
+      <div className="in-table-wrap"><table className="in-table"><thead><tr><th>Mã</th><th>Giờ</th><th>Gợi ý máy</th><th>Loại tin</th><th>Tiêu đề</th><th>Nguồn</th></tr></thead>
+        <tbody>{items.filter(x => vnDay(x.published_at) === day).map(x => <tr key={x.disclosure_id}>
+          <td><b>{x.ticker}</b></td><td className="nowrap">{x.source.startsWith('HOSE') ? new Date(new Date(x.published_at).getTime() + 7 * 3600e3).toISOString().slice(11, 16) : '—'}</td>
+          <td><span className={`in-chip ${PRI_CLS[x.priority_suggested] || ''}`} title={`Luật ${x.rule_hit} (${x.suggested_by})`}>{x.priority_suggested}</span></td>
+          <td><small>{x.category}</small></td><td><a href={x.url} target="_blank" rel="noreferrer">{x.title}</a>{(x.sources || []).length > 1 && <div><small className="muted">Cùng sự kiện: {x.sources.filter(o => o.url !== x.url).map(o => <a key={o.url} href={o.url} target="_blank" rel="noreferrer" title={o.title}>{SRC_LABEL[o.source] || o.source} </a>)}</small></div>}</td><td><small>{(x.sources || [x]).map(o => SRC_LABEL[o.source] || o.source).filter((v, i, a) => a.indexOf(v) === i).join(', ')}</small></td>
+        </tr>)}</tbody></table></div>
+    </section>)}
+  </>
+}
+
+function Schedules({ d, reload }) {
+  const [form, setForm] = useState({ ticker: d.profiles[0]?.ticker || '', slot: 'AM', local_time: '07:30', weekdays: [1, 2, 3, 4, 5], grace_minutes: 120, note: '', active: false })
+  const [busy, setBusy] = useState(false)
+  // Từ 22/12/2026 lịch giữ ở Supabase; mọi thay đổi chỉ tài khoản Founder bấm được và phải ghi lý do (máy chủ kiểm, ghi nhật ký).
+  const ask = what => { const r = window.prompt(`${what}\n\nLý do (bắt buộc, ghi vào nhật ký):`); return r && r.trim() ? r.trim() : null }
+  const save = async () => {
+    const reason = ask(`Lưu lịch ${form.ticker} ${form.slot} ${form.local_time} (${form.active ? 'BẬT' : 'tạm dừng'})?`); if (!reason) return
+    setBusy(true)
+    try { await intelApi('schedule_save', { ...form, reason }); toast('Đã lưu lịch.'); reload() } catch (e) { toastError(msg(e)) } finally { setBusy(false) }
+  }
+  const toggle = async s => {
+    const reason = ask(`${s.active ? 'Tạm dừng' : 'Bật lại'} lịch ${s.ticker} ${s.slot} ${String(s.local_time).slice(0, 5)}?`); if (!reason) return
+    try { await intelApi('schedule_toggle', { schedule_id: s.schedule_id, active: !s.active, reason }); toast(s.active ? 'Đã tạm dừng.' : 'Đã bật lại.'); reload() } catch (e) { toastError(msg(e)) }
+  }
+  const del = async s => {
+    const reason = ask(`Xóa hẳn lịch ${s.ticker} ${s.slot}? (Nên dùng Tạm dừng thay vì xóa.)`); if (!reason) return
+    try { await intelApi('schedule_delete', { schedule_id: s.schedule_id, reason }); toast('Đã xóa lịch.'); reload() } catch (e) { toastError(msg(e)) }
+  }
   const tw = n => setForm(f => ({ ...f, weekdays: f.weekdays.includes(n) ? f.weekdays.filter(x => x !== n) : [...f.weekdays, n].sort() }))
   return <>
-    <p className="muted">Giờ chạy dự kiến của AI Research theo từng mã (giờ Việt Nam). Research là chủ của lịch: bộ quét đọc file <code>INTELLIGENCE_SCHEDULE_REGISTRY_v…json</code> trong <code>00_DATA_INTERFACE</code> và thay toàn bộ lịch khi có revision mới. Sau giờ dự kiến, trong thời gian ân hạn mã hiện "Chờ dữ liệu phiên"; quá ân hạn mà chưa nhận gói thật thì hiện "Quá hạn giao nhận". Mã chưa có lịch, tạm dừng hoặc hết hạn lịch không bao giờ bị tính quá hạn. Sửa tay ở dưới chỉ dùng khi cần gấp; revision mới của Research sẽ ghi đè.</p>
+    <p className="muted">Giờ chạy dự kiến theo từng mã (giờ Việt Nam). <b>Từ 22/12/2026 lịch giữ ở Supabase</b>: bộ quét không còn áp dụng file <code>INTELLIGENCE_SCHEDULE_REGISTRY_v…json</code> trên Cloud 2. Mọi thay đổi (thêm, sửa, tạm dừng, bật lại, xóa) chỉ tài khoản Founder bấm được, phải ghi lý do và được ghi vào Nhật ký. Mã chưa có lịch, tạm dừng hoặc hết hạn lịch không bao giờ bị tính quá hạn.</p>
     <p>{d.profiles.map(p => <span key={p.ticker} className="in-sched-pill"><b>{p.ticker}</b> <Chip v={{ ACTIVE: 'on_time', NO_SCHEDULE: 'no_schedule', PAUSED: 'paused', EXPIRED: 'expired' }[p.schedule_status] || 'no_schedule'} map={{ ...SCHED, on_time: ['Có lịch', 'ok'] }} />{p.schedule_revision ? <small className="muted"> rev {p.schedule_revision}</small> : null}</span>)}</p>
     <div className="in-table-wrap"><table className="in-table">
-      <thead><tr><th>Mã</th><th>Lượt</th><th>Giờ</th><th>Ngày</th><th>Ân hạn</th><th>Hiệu lực</th><th>Ghi chú</th><th></th></tr></thead>
+      <thead><tr><th>Mã</th><th>Lượt</th><th>Giờ</th><th>Ngày</th><th>Ân hạn</th><th>Hiệu lực</th><th>Trạng thái</th><th>Ghi chú</th><th></th></tr></thead>
       <tbody>{d.schedules.length ? d.schedules.map(s => <tr key={s.schedule_id}>
-        <td><b>{s.ticker}</b></td><td>{s.slot}</td><td>{String(s.local_time).slice(0, 5)}</td><td>{(s.weekdays || []).map(n => WD[n - 1]).join(' ')}</td><td>{s.grace_minutes} phút</td><td className="nowrap"><small>{s.effective_from ? `từ ${dateVi(new Date(new Date(s.effective_from).getTime() + 7 * 3600e3).toISOString())}` : ''}{s.effective_until ? ` đến ${dateTimeVi(s.effective_until)}` : ''}</small></td><td>{s.note || ''}{!s.active && <span className="in-chip muted">tạm dừng</span>}</td>
-        <td><button className="link-btn" onClick={() => setForm({ ticker: s.ticker, slot: s.slot, local_time: String(s.local_time).slice(0, 5), weekdays: s.weekdays, grace_minutes: s.grace_minutes, note: s.note || '' })}>Sửa</button> <button className="link-btn" onClick={() => del(s.schedule_id)}>Xóa</button></td>
-      </tr>) : <tr><td colSpan={8} className="muted">Chưa có lịch nào. Kết nối Cloud 2 để bộ quét đọc bảng lịch của Research, hoặc nhập tay ở dưới.</td></tr>}</tbody>
+        <td><b>{s.ticker}</b></td><td>{s.slot}</td><td>{String(s.local_time).slice(0, 5)}</td><td>{(s.weekdays || []).map(n => WD[n - 1]).join(' ')}</td><td>{s.grace_minutes} phút</td><td className="nowrap"><small>{s.effective_from ? `từ ${dateVi(new Date(new Date(s.effective_from).getTime() + 7 * 3600e3).toISOString())}` : ''}{s.effective_until ? ` đến ${dateTimeVi(s.effective_until)}` : ''}</small></td>
+        <td>{s.active ? <span className="in-chip ok">đang bật</span> : <span className="in-chip muted">tạm dừng</span>}</td><td><small>{s.note || ''}</small></td>
+        <td className="nowrap"><button className="link-btn" onClick={() => toggle(s)}>{s.active ? 'Tạm dừng' : 'Bật lại'}</button> <button className="link-btn" onClick={() => setForm({ ticker: s.ticker, slot: s.slot, local_time: String(s.local_time).slice(0, 5), weekdays: s.weekdays, grace_minutes: s.grace_minutes, note: s.note || '', active: s.active })}>Sửa</button> <button className="link-btn" onClick={() => del(s)}>Xóa</button></td>
+      </tr>) : <tr><td colSpan={9} className="muted">Chưa có lịch nào.</td></tr>}</tbody>
     </table></div>
     <section className="in-card in-form">
-      <h3>Thêm hoặc sửa lịch</h3>
+      <h3>Thêm hoặc sửa lịch (chỉ Founder)</h3>
       <label>Mã <select value={form.ticker} onChange={e => setForm(f => ({ ...f, ticker: e.target.value }))}>{d.profiles.map(p => <option key={p.ticker}>{p.ticker}</option>)}</select></label>
       <label>Lượt <select value={form.slot} onChange={e => setForm(f => ({ ...f, slot: e.target.value }))}>{['AM', 'PM', 'DAILY', 'WEEKLY'].map(x => <option key={x}>{x}</option>)}</select></label>
       <label>Giờ <input type="time" value={form.local_time} onChange={e => setForm(f => ({ ...f, local_time: e.target.value }))} /></label>
       <label>Ân hạn (phút) <input type="number" min="0" max="1440" value={form.grace_minutes} onChange={e => setForm(f => ({ ...f, grace_minutes: e.target.value }))} /></label>
       <div className="in-wd">{WD.map((w, i) => <label key={w}><input type="checkbox" checked={form.weekdays.includes(i + 1)} onChange={() => tw(i + 1)} />{w}</label>)}</div>
+      <label><input type="checkbox" checked={form.active} onChange={e => setForm(f => ({ ...f, active: e.target.checked }))} /> Bật lịch</label>
       <label className="wide">Ghi chú <input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="VD: Tasks ChatGPT phiên sáng" /></label>
       <button className="button" disabled={busy} onClick={save}>Lưu lịch</button>
     </section>
@@ -268,7 +337,7 @@ function Audit() {
   useEffect(() => { intelApi('audit').then(d => setItems(d.items)).catch(e => toastError(msg(e))) }, [])
   if (!items) return <p className="muted">Đang tải…</p>
   if (!items.length) return <p className="muted">Chưa có thao tác nào.</p>
-  const A = { ingest: 'Nhận gói', approve: 'Duyệt', publish: 'Xuất bản', withdraw: 'Thu hồi', reject: 'Loại', settings: 'Đổi chính sách', schedule_save: 'Lưu lịch', schedule_delete: 'Xóa lịch',
+  const A = { ingest: 'Nhận gói', approve: 'Duyệt', publish: 'Xuất bản', withdraw: 'Thu hồi', reject: 'Loại', settings: 'Đổi chính sách', schedule_save: 'Lưu lịch', schedule_delete: 'Xóa lịch', schedule_pause: 'Tạm dừng lịch', schedule_resume: 'Bật lại lịch', collect_daily_on: 'Bật thu tin hằng ngày', collect_daily_off: 'Tắt thu tin hằng ngày',
     auto_approve: 'Tự duyệt theo chính sách', confirm: 'Xác nhận phiên tự động', scan_ingest: 'Bộ quét nhận gói', schedule_registry: 'Nhận bảng lịch Research',
     drive_connect: 'Kết nối Google Drive', drive_disconnect: 'Ngắt Google Drive', drive_root: 'Đổi thư mục Cloud 2', member_set: 'Đổi quyền thành viên' }
   return <div className="in-table-wrap"><table className="in-table">
@@ -278,7 +347,7 @@ function Audit() {
   </table></div>
 }
 
-const REG = { imported: 'đã nhận', duplicate: 'đã có', conflict: 'xung đột: cùng revision nhưng nội dung khác', stale_revision: 'revision cũ, bỏ qua' }
+const REG = { 'not_applied:schedules_in_supabase': 'không áp dụng (lịch giữ ở Supabase từ 22/12)', imported: 'đã nhận', duplicate: 'đã có', conflict: 'xung đột: cùng revision nhưng nội dung khác', stale_revision: 'revision cũ, bỏ qua' }
 const RC = { accepted: ['Đã nhận', 'ok'], duplicate: ['Trùng, bỏ qua', 'muted'], rejected: ['Từ chối', 'warn'], error: ['Lỗi', 'warn'] }
 const POLICY_RESULT = { manual: 'chờ duyệt tay', published: 'đã tự xuất bản', held: 'P0 đang giữ', blocked_sandbox: 'sandbox, không xuất bản', blocked_kill_switch: 'dừng khẩn', blocked_unclassified: 'thiếu kết quả/ưu tiên, chờ duyệt', blocked_failed: 'phiên lỗi, chờ duyệt' }
 

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chính sách bảo mật · InvStock Tracker</title>
+<meta name="description" content="Chính sách bảo mật và quyền riêng tư của InvStock Tracker.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+body{margin:0;background:#FAF7F2;color:#1d232b;font:16px/1.7 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:28px;line-height:1.3;margin:0 0 6px}
+h2{font-size:19px;margin:28px 0 6px}
+.muted{color:#5d6773}
+a{color:#0b5cad}
+@media (prefers-color-scheme:dark){body{background:#14171b;color:#e6e9ed}.muted{color:#9aa4af}a{color:#7ab4f0}}
+</style>
+</head>
+<body>
+<main>
+<p class="muted"><a href="/">InvStock Tracker</a></p>
+<h1>Chính sách bảo mật</h1>
+<p class="muted">Cập nhật ngày 17/12/2026</p>
+
+<p>InvStock Tracker (invstocktracker.vercel.app) là thư viện nghiên cứu cổ phiếu. Trang này nói rõ website thu thập dữ liệu gì, dùng vào việc gì và bạn có quyền gì.</p>
+
+<h2>1. Dữ liệu website thu thập</h2>
+<ul>
+<li><b>Người đọc không đăng nhập</b>: website không yêu cầu tên, email hay thông tin cá nhân. Máy chủ có thể ghi nhật ký kỹ thuật thông thường (địa chỉ IP, loại trình duyệt, thời điểm truy cập) để vận hành và chống lạm dụng.</li>
+<li><b>Thành viên và quản trị viên</b>: khi được cấp tài khoản, website lưu email, tên hiển thị và quyền truy cập để đăng nhập và mở các nội dung dành cho thành viên.</li>
+<li><b>Lưu trên trình duyệt</b>: website dùng bộ nhớ cục bộ của trình duyệt (localStorage) cho phiên đăng nhập và tùy chọn hiển thị như giao diện sáng/tối. Website không dùng cookie quảng cáo hay theo dõi của bên thứ ba.</li>
+</ul>
+
+<h2>2. Kết nối Google Drive</h2>
+<p>Quản trị viên InvStock Tracker kết nối một tài khoản Google riêng của InvStock để website tự đọc thư mục dữ liệu nghiên cứu nội bộ (“Cloud 2”) và ghi biên nhận vào thư mục đó.</p>
+<ul>
+<li>Chỉ quản trị viên dùng tính năng này. Người đọc và thành viên không bao giờ được yêu cầu cấp quyền Google.</li>
+<li>Website chỉ đọc và ghi trong thư mục gốc mà quản trị viên chỉ định, để nhận gói nghiên cứu, kiểm tra tính toàn vẹn (SHA-256) và ghi biên nhận.</li>
+<li>Mã truy cập (token) được mã hóa và lưu trong Supabase Vault, không hiện trên giao diện và không chia sẻ cho bên nào. Quản trị viên có thể ngắt kết nối bất cứ lúc nào; khi đó token bị xóa.</li>
+<li>Dữ liệu nhận từ Google API không được bán, không dùng cho quảng cáo, không dùng để huấn luyện mô hình AI và không chuyển cho bên thứ ba.</li>
+<li>Việc InvStock Tracker sử dụng và chuyển giao thông tin nhận từ Google API tuân thủ <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, bao gồm các yêu cầu Limited Use.</li>
+</ul>
+
+<h2>3. Nơi lưu trữ và bên cung cấp dịch vụ</h2>
+<p>Dữ liệu được lưu trên Supabase (cơ sở dữ liệu và xác thực) và website chạy trên Vercel. Hai nhà cung cấp này xử lý dữ liệu thay mặt InvStock Tracker để vận hành website.</p>
+
+<h2>4. Thời gian lưu và quyền của bạn</h2>
+<p>Tài khoản thành viên được giữ đến khi quản trị viên thu hồi hoặc bạn yêu cầu xóa. Bạn có thể yêu cầu xem, sửa hoặc xóa dữ liệu tài khoản của mình bằng cách liên hệ quản trị viên InvStock Tracker. Với quyền Google đã cấp, bạn có thể thu hồi tại <a href="https://myaccount.google.com/connections" rel="noopener">myaccount.google.com/connections</a>.</p>
+
+<h2>5. Thay đổi chính sách</h2>
+<p>Khi chính sách thay đổi, ngày cập nhật ở đầu trang sẽ được sửa theo.</p>
+</main>
+</body>
+</html>

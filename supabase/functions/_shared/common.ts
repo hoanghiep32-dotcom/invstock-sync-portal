@@ -46,6 +46,16 @@ export async function requireAdmin(req: Request, svc: SupabaseClient): Promise<s
   return uid;
 }
 
+// Chỉ tài khoản Founder (bảng invstock.lib_founders, RLS bật, không policy; dòng được thêm ngoài repo) mới qua được.
+// Dùng cho các nút chỉ Founder bấm: duyệt bản phát hành Registry, sửa lịch Intelligence, bật thu tin hằng ngày.
+export async function requireFounder(req: Request, svc: SupabaseClient): Promise<string> {
+  const uid = await requireAdmin(req, svc);
+  const { data, error } = await svc.schema("invstock").from("lib_founders").select("user_id").eq("user_id", uid).eq("active", true).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new HttpError(403, "not_founder");
+  return uid;
+}
+
 export class HttpError extends Error {
   constructor(public status: number, message: string, public details?: unknown) { super(message); }
 }
