@@ -11,7 +11,7 @@
 
 export const SITE_STATUS_FILE = "SITE_STATUS_latest.json";
 export const SITE_STATUS_KIND = "INVSTOCK_SITE_STATUS";
-export const SITE_STATUS_VERSION = "0.1";
+export const SITE_STATUS_VERSION = "0.2";
 
 type Row = Record<string, any>;
 
@@ -41,7 +41,7 @@ function tally(list: { state: string }[]) {
 }
 
 /** Dựng nội dung (không có generated_at) theo thứ tự cố định, để cùng dữ liệu cho cùng chuỗi JSON. */
-export async function buildSiteStatus(db: any) {
+export async function buildSiteStatus(db: any, cloud2?: unknown) {
   const [secs, records, pubs, manifests, notes, narrs, arts, runs, stages, exportsRows] = await Promise.all([
     rows(db, "securities", "id,ticker,exchange,company_name,sector,industry,icb_code,currency,is_active,created_at", "ticker"),
     rows(db, "lib_records", "record_id,record_type,ticker,exchange,revision,parent_id,as_of,cutoff,schema_version,sha256,approved_at,created_at", "created_at"),
@@ -117,6 +117,7 @@ export async function buildSiteStatus(db: any) {
       record: "uploaded | published | superseded | withdrawn",
       narrative: "draft | scheduled | schedule_failed | published | superseded | withdrawn",
       article: "draft | scheduled | published | unpublished",
+      cloud2_package: "moved (to 00_DATA_INTERFACE/_DA_NHAN) | kept (reason given)",
       intel_run: "received | approved | published | withdrawn | rejected | superseded",
     },
     summary: {
@@ -134,6 +135,7 @@ export async function buildSiteStatus(db: any) {
     narratives: narrativesOut,
     articles: articlesOut,
     intel_runs: runsOut,
+    cloud2_packages: cloud2 ?? [],
     registry: { exports: exportsOut, stage_packages_recent: stagesOut },
   };
 }

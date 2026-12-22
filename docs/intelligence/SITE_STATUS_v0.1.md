@@ -16,6 +16,7 @@ Read-only snapshot of the website's internal status, written for Research.
 | `narratives[]` | Bài đọc. Fields: `state` (draft / scheduled / schedule_failed / published / superseded / withdrawn), `scheduled_at`, `schedule_error`, `published_at`, `withdrawn_at`, `visibility`, target (record or Note version), `body_sha256`. |
 | `articles[]` | Bài viết. Fields: `state` (draft / scheduled / published / unpublished), `scheduled_at`, `published_at`, `slug`, `categories`, `tickers`, `body_sha256`. |
 | `intel_runs[]` | Intelligence packages: `state`, `priority`, `sandbox`, `package_sha256`, `hold_until`, `close_reason`. |
+| `cloud2_packages[]` | Since version 0.2 (2026-12-22). One row per manifest directly in `00_DATA_INTERFACE`: `state` (moved / kept), `files_total`, `files_accepted`, `files_without_accepted`, and `reason` when the package stays (no receipt, HELD, REJECTED, partial receipt). A package moves to `_DA_NHAN` only when every file in its manifest has an ACCEPTED receipt. |
 | `registry` | Metric Registry exports (version, sha256, approval_status) and the 50 most recent `_SANDBOX` stage packages. |
 | `summary` | Counts per state. |
 
