@@ -15,6 +15,8 @@
 //   Chiều ra (quy ước Cloud 2 bản 1, 22/12/2026): báo cáo → 04_SYNC_REPORTS, phản hồi → 03_ADMIN_FEEDBACK, biên nhận → 02_RECEIPTS.
 //   Bản 2 (22/12/2026): bản xuất METRIC_REGISTRY_* và manifest phát hành cũng ghi vào 04_SYNC_REPORTS.
 //   Website không ghi file nào vào 00_DATA_INTERFACE ngoài việc chuyển gói đã nhận vào _DA_NHAN.
+//   Bản 3 (22/12/2026): gói trong 00 được tự chuyển vào _DA_NHAN khi mọi file trong manifest có biên nhận ACCEPTED (cloud2.ts).
+//   _TRUOC_QUY_UOC giữ file trao đổi trước quy ước, bộ quét không đọc.
 //
 // GET  ?code&state                     callback OAuth từ Google → lưu token → quay về trang Admin
 // POST { action: "status" }            (admin) trạng thái kết nối, biên nhận gần đây, các revision lịch
@@ -28,12 +30,13 @@ import { cors, json, serviceClient, requireAdmin, HttpError, sha256Hex } from ".
 import { packageOf, validate } from "../_shared/intel.ts";
 import { readZip } from "../../../src/zipRead.js";
 import { buildSiteStatus, SITE_STATUS_FILE, SITE_STATUS_KIND } from "./site_status.ts";
-import { inventory, runMoves } from "./cloud2.ts";
+import { archiveAccepted, inventory, runMoves } from "./cloud2.ts";
 
 const SCOPE = "openid email https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
 const FOLDER = "application/vnd.google-apps.folder";
 const MAX_PER_SCAN = 5;
+const UNCHANGED = "không đổi";
 const MAX_FOLDERS = 300;
 const MAX_BYTES = 5_000_000;
 const dec = new TextDecoder();
@@ -205,8 +208,8 @@ async function registryOutbox(db: any, drive: Drive, to: OutFolders) {
 }
 
 /** Luôn cập nhật đúng file đã có theo ID, dù file đang ở thư mục nào; chỉ tạo mới (trong 04_SYNC_REPORTS) khi chưa từng có. */
-async function siteStatusOut(db: any, drive: Drive, reportsId?: string, lastId?: string) {
-  const body = await buildSiteStatus(db);
+async function siteStatusOut(db: any, drive: Drive, reportsId?: string, lastId?: string, cloud2?: unknown) {
+  const body = await buildSiteStatus(db, cloud2);
   const contentSha = await sha256Hex(new TextEncoder().encode(JSON.stringify(body)));
   const found = await drive.list(`trashed = false and name = '${q(SITE_STATUS_FILE)}' and appProperties has { key='kind' and value='${SITE_STATUS_KIND}' }`, "id,appProperties,parents");
   const cur = found.find((f: any) => f.id === lastId) ?? (found.length === 1 ? found[0] : undefined);
@@ -285,24 +288,35 @@ async function scan(db: any) {
   if (ifaceId) {
     const regs = await drive.list(`'${q(ifaceId)}' in parents and trashed = false and name contains 'INTELLIGENCE_SCHEDULE_REGISTRY'`, "id,name,md5Checksum");
     regs.sort((a: any, b: any) => a.name.localeCompare(b.name));
+    // File lịch đã xử lý xong ở lượt trước (cùng file ID và MD5) thì không tải lại. Xung đột hoặc lỗi thì vẫn kiểm lại và báo.
+    const settled = ["imported", "duplicate", "stale_revision", UNCHANGED];
+    const before = Array.isArray(row.last_scan_detail?.schedule) ? row.last_scan_detail.schedule as any[] : [];
     for (const f of regs.filter((x: any) => /\.json$/i.test(x.name))) {
+      const seen = { name: f.name, file_id: f.id, md5: f.md5Checksum ?? null };
+      if (seen.md5 && before.some((p) => p.file_id === seen.file_id && p.md5 === seen.md5 && settled.includes(p.result))) {
+        (detail.schedule as any[]).push({ ...seen, result: UNCHANGED });
+        continue;
+      }
       try {
         const b = await drive.bytes(f.id);
         const sha = await sha256Hex(b);
         const payload = JSON.parse(dec.decode(b).replace(/^\uFEFF/, ""));
         const { data, error } = await db.rpc("intel_apply_schedule_registry", { p_payload: payload, p_sha: sha, p_file: f.id, p_actor: "scanner" });
-        (detail.schedule as any[]).push({ name: f.name, result: error ? `error:${error.message}` : data });
+        (detail.schedule as any[]).push({ ...seen, result: error ? `error:${error.message}` : data });
       } catch (e) {
-        (detail.schedule as any[]).push({ name: f.name, result: `error:${(e as Error).message}` });
+        (detail.schedule as any[]).push({ ...seen, result: `error:${(e as Error).message}` });
       }
     }
   }
 
   // 1b) Metric Registry: đẩy bản xuất và báo cáo (04), biên nhận (02), phản hồi (03) chưa lên Cloud 2
   detail.registry = await registryOutbox(db, drive, { root, receipts: receiptsId, reports: reportsId, feedback: feedbackId }).catch((e) => ({ error: (e as Error).message }));
+  // 1b1) Gói trong 00_DATA_INTERFACE có đủ biên nhận ACCEPTED → _DA_NHAN; gói còn lại để nguyên kèm lý do
+  const cloud2 = ifaceId ? await archiveAccepted(db, drive, root, ifaceId).catch((e) => ({ error: (e as Error).message })) : [];
+  detail.archive = cloud2;
   // 1b2) Ảnh chụp trạng thái nội bộ cho Research (04_SYNC_REPORTS/SITE_STATUS_latest.json), chỉ ghi khi đổi
   const lastStatusId = row.last_scan_detail?.site_status?.file_id as string | undefined;
-  detail.site_status = await siteStatusOut(db, drive, reportsId, lastStatusId)
+  detail.site_status = await siteStatusOut(db, drive, reportsId, lastStatusId, cloud2)
     .catch((e) => ({ error: (e as Error).message, ...(lastStatusId ? { file_id: lastStatusId } : {}) }));
   // 1c) Làn thử nghiệm _SANDBOX: chỉ staging; biên nhận được tải ở lượt quét kế tiếp
   detail.sandbox = await sandboxLane(db, drive, byName("_SANDBOX")).catch((e) => ({ error: (e as Error).message }));
