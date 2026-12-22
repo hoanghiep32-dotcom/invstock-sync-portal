@@ -66,7 +66,8 @@ async function hose(from: string, to: string): Promise<{ r: SourceResult; items:
       pages = page;
       r.parsed += list.length;
       for (const x of list) {
-        const ts = Number(x.postedDate) * 1000;
+        // HOSE lưu giờ Việt Nam dưới dạng số giây như thể là UTC (publishFrom luôn rơi đúng 00:00 UTC): trừ 7 giờ để ra UTC thật.
+        const ts = Number(x.postedDate) * 1000 - VN;
         if (Number.isFinite(ts) && ts > 0) {
           oldest = oldest === null ? ts : Math.min(oldest, ts); newest = newest === null ? ts : Math.max(newest, ts);
           const dd = vnDate(new Date(ts)); if (dd >= from && dd <= to) allIn++;
@@ -106,7 +107,7 @@ async function hoseFinancials(from: string, to: string): Promise<{ r: SourceResu
       const list = (JSON.parse(res.text)?.data?.list ?? []) as any[];
       r.parsed += list.length;
       for (const x of list) {
-        const at = new Date(Number(x.createdDate) * 1000);
+        const at = new Date(Number(x.createdDate) * 1000 - VN); // giờ Việt Nam lưu như UTC, xem hose()
         const d = vnDate(at);
         if (d < from || d > to) continue;
         const path = String(x.filePath ?? "").replace(/^~\//, "");
