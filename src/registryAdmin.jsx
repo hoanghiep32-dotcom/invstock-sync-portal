@@ -93,7 +93,7 @@ export default function RegistryAdminPanel({ session, callFn }) {
     setBusy(true)
     const r = await callFn('lib-registry', body, session)
     setBusy(false)
-    if (!r.ok) { toastError(r.data.error || `Lỗi ${r.status}`); return null }
+    if (!r.ok) { toastError(r.data.error === 'not_founder' ? 'Chỉ tài khoản Founder được duyệt bản phát hành.' : (r.data.error || `Lỗi ${r.status}`)); return null }
     if (ok) toast(ok)
     return r.data
   }
@@ -129,9 +129,27 @@ export default function RegistryAdminPanel({ session, callFn }) {
     toast(`Đã tạo ${r.file_name} · sha256 ${r.sha256.slice(0, 12)}…`)
     load()
   }
+  // Chỉ tài khoản Founder bấm được (máy chủ kiểm). Trước khi xác nhận: hiện số chỉ tiêu, mã băm, khác biệt; gõ 8 ký tự cuối sha256 để duyệt.
   const approveExport = async v => {
-    if (!window.confirm(`Duyệt Registry v${v} sau nghiệm thu? Việc này không tự chuyển mã nào sang Đang dùng.`)) return
-    const r = await call({ action: 'export_approve', version: v }, `Đã duyệt Registry v${v}`)
+    const p = await call({ action: 'export_approve_preview', version: v }, null)
+    if (!p) return
+    const sc = p.import_scope?.counts || {}
+    const d = p.diff || {}
+    const lines = [
+      `Duyệt bản phát hành ${p.file_name}?`,
+      `sha256: ${p.sha256}`,
+      `Kích thước: ${(p.bytes / 1024).toFixed(1)} KB`,
+      p.import_scope ? `Nhập được: ${sc.importable} chỉ tiêu active (quy tắc kiểm kèm theo)${p.import_scope.hold_only?.length ? `, trong đó ${p.import_scope.hold_only.join(', ')} chỉ HOLD` : ''}` : 'Bản này KHÔNG có import_scope.',
+      p.import_scope ? `Chưa nhập được: ${sc.draft} draft, ${sc.hold} hold (giữ nguyên)` : '',
+      `Khác biệt so với v${p.predecessor?.version ?? '?'}: mã thêm ${(d.metrics_added || []).length}, đổi trạng thái ${(d.metrics_status_changed || []).length}, đổi nội dung ${(d.metrics_changed || []).length}; quy tắc thêm ${(d.typed_rules_changed?.added || []).length}, bỏ ${(d.typed_rules_changed?.retired_or_removed || []).length}, sửa ${(d.typed_rules_changed?.modified || []).length}; đối tượng thêm ${(d.entities_added || []).length}; ánh xạ ${d.aliases_total_prev ?? '?'} → ${d.aliases_total ?? '?'}${d.import_scope?.added ? '; thêm khối import_scope' : ''}`,
+      '', 'Sau khi duyệt, cổng nhập mở cho các ánh xạ đã chấp nhận của mã active. Việc này được ghi nhật ký.',
+      `Gõ 8 ký tự cuối của sha256 (${p.sha256.slice(-8)}) để xác nhận:`
+    ].filter(x => x !== '')
+    const typed = window.prompt(lines.join('\n'))
+    if (typed === null) return
+    if (typed.trim().toLowerCase() !== p.sha256.slice(-8)) { toastError('Mã xác nhận không khớp, chưa duyệt.'); return }
+    const shown = { file_name: p.file_name, sha256: p.sha256, bytes: p.bytes, import_scope: sc, diff_summary: lines[5], confirmed_with: p.sha256.slice(-8) }
+    const r = await call({ action: 'export_approve', version: v, sha256: p.sha256, shown }, `Đã duyệt Registry v${v}`)
     if (r) load()
   }
   const getExport = async v => {
@@ -249,7 +267,7 @@ export default function RegistryAdminPanel({ session, callFn }) {
             <td className="small">{APPROVAL[x.approval_status] || x.approval_status}{x.approved_at && <div className="muted">{new Date(x.approved_at).toLocaleString('vi-VN')}</div>}</td>
             <td className="small">{x.drive_file_id ? `Đã đẩy ${new Date(x.uploaded_at).toLocaleString('vi-VN')}` : 'Chờ lần quét tới'}</td>
             <td><button className="link-btn" onClick={() => getExport(x.version)}>Tải</button>
-              {x.approval_status === 'for_acceptance' && <button className="link-btn" onClick={() => approveExport(x.version)} disabled={busy}>Duyệt</button>}</td></tr>)}</tbody></table></div>}
+              {x.approval_status === 'for_acceptance' && <button className="link-btn" onClick={() => approveExport(x.version)} disabled={busy} title="Chỉ tài khoản Founder">Duyệt (Founder)</button>}</td></tr>)}</tbody></table></div>}
     </>}
   </div>
 }
