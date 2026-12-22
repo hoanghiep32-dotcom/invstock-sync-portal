@@ -61,7 +61,7 @@ export async function buildSiteStatus(db: any, cloud2?: unknown) {
   const manOf = new Map<string, Row[]>();
   for (const m of manifests) manOf.set(m.record_id, [...(manOf.get(m.record_id) ?? []), m]);
 
-  const recordsOut = records.map((r) => {
+  const recordsOut: (Row & { state: string })[] = records.map((r) => {
     const ps = pubOf.get(r.record_id) ?? [];
     const live = ps.find((p) => !p.withdrawn_at && !p.superseded_at);
     const state = live ? "published" : ps.some((p) => p.withdrawn_at) ? "withdrawn" : ps.some((p) => p.superseded_at) ? "superseded" : "uploaded";

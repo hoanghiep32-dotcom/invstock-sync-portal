@@ -58,7 +58,7 @@ async function activeAliases(db: any, ticker?: string) {
 async function defsMap(db: any) {
   const { data, error } = await db.from("lib_metric_defs").select(DEFS).order("sector").order("grp").order("sort");
   if (error) throw error;
-  return { list: data ?? [], by: new Map((data ?? []).map((d: any) => [d.metric_id, d])) };
+  return { list: data ?? [], by: new Map<string, any>((data ?? []).map((d: any) => [d.metric_id, d])) };
 }
 
 /** Kiểm một danh sách quan sát theo ánh xạ hiện hành. Mã lạ vào hàng Chờ ánh xạ, không chặn trạng thái chạy hằng ngày. */

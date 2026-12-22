@@ -38,7 +38,7 @@ export async function requireAdmin(req: Request, svc: SupabaseClient): Promise<s
   const uid = ue || !u?.user ? null : u.user.id;
   if (!uid) throw new HttpError(401, "not_signed_in");
   // Tài khoản đã bật xác thực 2 lớp: phiên chỉ qua mật khẩu (aal1) không được dùng hàm admin.
-  if ((u!.user.factors ?? []).some((f: { status?: string }) => f.status === "verified") && tokenAal(token) !== "aal2") throw new HttpError(401, "mfa_required");
+  if ((u!.user!.factors ?? []).some((f: { status?: string }) => f.status === "verified") && tokenAal(token) !== "aal2") throw new HttpError(401, "mfa_required");
   const { data, error } = await svc.schema("invstock").from("research_reviewers")
     .select("user_id").eq("user_id", uid).eq("is_active", true).eq("reviewer_role", "admin").maybeSingle();
   if (error) throw error;
@@ -51,7 +51,7 @@ export class HttpError extends Error {
 }
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const d = await crypto.subtle.digest("SHA-256", bytes);
+  const d = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 export const toHex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");

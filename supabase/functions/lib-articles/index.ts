@@ -38,6 +38,8 @@ const BUCKET = "lib-articles";
 const MAX_BODY = 600_000;
 const MAX_IMAGE = 10 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/svg+xml", "application/pdf"];
+// Danh sách cột là chuỗi ghép nên thư viện không suy ra được kiểu dòng; "*" cho kiểu tự do, chỉ ảnh hưởng lúc kiểm kiểu.
+type Cols = "*";
 const META = "article_id,slug,title,excerpt,cover_image,cover_alt,cover_focus,categories,tags,tickers,author,kind,visibility,status,featured," +
   "words,reading_minutes,written_at,published_at,first_published_at,updated_at,seo_title,seo_description,share_image,noindex";
 const ADMIN_META = META + ",body_sha256,source,images,uploaded_at,unpublished_at,unpublish_reason,scheduled_at";
@@ -61,7 +63,8 @@ const urlOf = (svc: any, path: string) => svc.storage.from(BUCKET).getPublicUrl(
 const imageUrls = (md: string) => [...String(md ?? "").matchAll(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)/g)].map((m) => m[1]);
 
 // Bản ảnh nhỏ (800, 1600 px WebP) cho các ảnh: { <địa chỉ ảnh gốc>: { "800": url, "1600": url, w: <rộng ảnh gốc> } }. Ảnh chưa có bản nhỏ thì không có mặt.
-async function variantsFor(svc: any, db: any, urls: string[]) {
+type Variants = Record<string, Record<string, string | number>>;
+async function variantsFor(svc: any, db: any, urls: string[]): Promise<Variants> {
   const paths = [...new Set(urls.map(pathOf).filter(Boolean))].slice(0, 400);
   if (!paths.length) return {};
   const { data } = await db.from("lib_article_media").select("path,variants,width,height").in("path", paths);
@@ -156,10 +159,10 @@ Deno.serve(async (req) => {
           if (se) throw se;
           const slugs = [...new Set((ss ?? []).flatMap((s: any) => (s.items ?? []).map((i: any) => i?.slug).filter(Boolean)))];
           const { data: arts, error: ae } = slugs.length
-            ? await db.from("lib_articles").select(META).in("slug", slugs).eq("status", "published").in("visibility", vis)
+            ? await db.from("lib_articles").select(META as Cols).in("slug", slugs).eq("status", "published").in("visibility", vis)
             : { data: [], error: null };
           if (ae) throw ae;
-          const variants = await variantsFor(svc, db, (arts ?? []).map((a: any) => a.cover_image).filter(Boolean)).catch(() => ({}));
+          const variants: Variants = await variantsFor(svc, db, (arts ?? []).map((a: any) => a.cover_image).filter(Boolean)).catch(() => ({}));
           const by = new Map((arts ?? []).map((a: any) => [a.slug, variants[a.cover_image] ? { ...a, cover_variants: variants[a.cover_image] } : a]));
           const series = (ss ?? []).map((s: any) => ({ slug: s.slug, title: s.title, description: s.description,
             items: (s.items ?? []).map((i: any) => i?.slug ? by.get(i.slug) ?? null : i?.title ? { title: String(i.title), planned: true } : null).filter(Boolean) }))
@@ -170,7 +173,7 @@ Deno.serve(async (req) => {
         if (action === "list") {
           const limit = Math.min(Math.max(parseInt(q.get("limit") ?? "24", 10) || 24, 1), 100);
           const offset = Math.max(parseInt(q.get("offset") ?? "0", 10) || 0, 0);
-          let sel = db.from("lib_articles").select(META, { count: "exact" }).eq("status", "published").in("visibility", vis)
+          let sel = db.from("lib_articles").select(META as Cols, { count: "exact" }).eq("status", "published").in("visibility", vis)
             .eq("kind", q.get("kind") === "page" ? "page" : "post");
           const cat = (q.get("cat") ?? "").trim(), tag = (q.get("tag") ?? "").trim(), ticker = (q.get("ticker") ?? "").trim().toUpperCase();
           const text = (q.get("q") ?? "").trim().slice(0, 80);
@@ -181,20 +184,20 @@ Deno.serve(async (req) => {
           const { data, error, count } = await sel.order("featured", { ascending: false, nullsFirst: false }).order("written_at", { ascending: false, nullsFirst: false })
             .range(offset, offset + limit - 1);
           if (error) throw error;
-          const variants = await variantsFor(svc, db, (data ?? []).map((a: any) => a.cover_image).filter(Boolean)).catch(() => ({}));
+          const variants: Variants = await variantsFor(svc, db, (data ?? []).map((a: any) => a.cover_image).filter(Boolean)).catch(() => ({}));
           return json({ success: true, total: count ?? 0, offset, limit, articles: (data ?? []).map((a: any) => variants[a.cover_image] ? { ...a, cover_variants: variants[a.cover_image] } : a) }, 200, cache);
         }
 
         const slug = (q.get("slug") ?? "").trim().toLowerCase();
         if (!SLUG.test(slug)) return json({ error: "slug_required" }, 400);
-        const { data, error } = await db.from("lib_articles").select(META + ",body_md,images,source").eq("slug", slug)
+        const { data, error } = await db.from("lib_articles").select((META + ",body_md,images,source") as Cols).eq("slug", slug)
           .eq("status", "published").in("visibility", vis).maybeSingle();
         if (error) throw error;
         if (!data) return json({ error: "not_found" }, 404, cache);
         // Bài liên quan: cùng chuyên mục trước, rồi cùng thẻ; không trả nội dung.
         let rel: any[] = [];
         if ((data.categories ?? []).length || (data.tags ?? []).length) {
-          const r = await db.from("lib_articles").select(META).eq("status", "published").eq("kind", "post").in("visibility", vis).neq("slug", slug)
+          const r = await db.from("lib_articles").select(META as Cols).eq("status", "published").eq("kind", "post").in("visibility", vis).neq("slug", slug)
             .overlaps(data.categories?.length ? "categories" : "tags", data.categories?.length ? data.categories : data.tags)
             .order("written_at", { ascending: false }).limit(6);
           rel = r.data ?? [];
@@ -212,7 +215,7 @@ Deno.serve(async (req) => {
       void uid;
       if (action === "admin_list") {
         const [a, c, s] = await Promise.all([
-          db.from("lib_articles").select(ADMIN_META).order("written_at", { ascending: false, nullsFirst: false }),
+          db.from("lib_articles").select(ADMIN_META as Cols).order("written_at", { ascending: false, nullsFirst: false }),
           db.from("lib_article_categories").select("*").order("sort_order").order("name"),
           db.from("lib_article_series").select("*").order("sort_order").order("title"),
         ]);
@@ -233,12 +236,12 @@ Deno.serve(async (req) => {
       }
       if (action === "admin_get") {
         const slug = (q.get("slug") ?? "").trim().toLowerCase();
-        const { data, error } = await db.from("lib_articles").select(ADMIN_META + ",body_md").eq("slug", slug).maybeSingle();
+        const { data, error } = await db.from("lib_articles").select((ADMIN_META + ",body_md") as Cols).eq("slug", slug).maybeSingle();
         if (error) throw error;
         if (!data) return json({ error: "not_found" }, 404);
         const { data: revs } = await db.from("lib_article_revisions").select("revision_id,title,body_sha256,saved_at").eq("article_id", data.article_id)
           .order("saved_at", { ascending: false }).limit(50);
-        const variants = await variantsFor(svc, db, [...imageUrls(data.body_md), data.cover_image].filter(Boolean)).catch(() => ({}));
+        const variants: Variants = await variantsFor(svc, db, [...imageUrls(data.body_md), data.cover_image].filter(Boolean)).catch(() => ({}));
         return json({ success: true, article: { ...data, variants }, revisions: revs ?? [] }, 200, { "Cache-Control": "no-store" });
       }
       if (action === "admin_revision") {
@@ -444,11 +447,11 @@ Deno.serve(async (req) => {
       const { data: cur } = await db.from("lib_articles").select("article_id,body_sha256,title,status").eq("slug", slug).maybeSingle();
       let saved;
       if (cur) {
-        const r = await db.from("lib_articles").update(row).eq("article_id", cur.article_id).select(ADMIN_META).single();
+        const r = await db.from("lib_articles").update(row).eq("article_id", cur.article_id).select(ADMIN_META as Cols).single();
         if (r.error) throw r.error;
         saved = r.data;
       } else {
-        const r = await db.from("lib_articles").insert({ ...row, uploaded_by: uid, featured: Boolean(a.featured) }).select(ADMIN_META).single();
+        const r = await db.from("lib_articles").insert({ ...row, uploaded_by: uid, featured: Boolean(a.featured) }).select(ADMIN_META as Cols).single();
         if (r.error) throw new HttpError(409, r.error.message);
         saved = r.data;
       }
@@ -475,7 +478,7 @@ Deno.serve(async (req) => {
         if (reason.length < 3) return json({ error: "reason_required" }, 400);
         patch = { status: "unpublished", unpublished_at: now, unpublish_reason: reason.slice(0, 500), scheduled_at: null };
       } else patch = { featured: Boolean(body.featured) };
-      const r = await db.from("lib_articles").update(patch).eq("article_id", cur.article_id).select(ADMIN_META).single();
+      const r = await db.from("lib_articles").update(patch).eq("article_id", cur.article_id).select(ADMIN_META as Cols).single();
       if (r.error) throw r.error;
       return json({ success: true, article: r.data });
     }
@@ -494,7 +497,7 @@ Deno.serve(async (req) => {
         if (cur.status === "published") return json({ error: "already_published" }, 409);
         at = new Date(t).toISOString();
       }
-      const r = await db.from("lib_articles").update({ scheduled_at: at }).eq("article_id", cur.article_id).select(ADMIN_META).single();
+      const r = await db.from("lib_articles").update({ scheduled_at: at }).eq("article_id", cur.article_id).select(ADMIN_META as Cols).single();
       if (r.error) throw r.error;
       return json({ success: true, article: r.data });
     }

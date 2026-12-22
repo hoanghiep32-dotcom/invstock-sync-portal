@@ -369,7 +369,7 @@ async function sync(db: any, opts: { days: number; tickers?: string[]; trigger: 
   let ssiInfo: unknown = "disabled";
   try { ssiInfo = await ssiSync(db, tickers, opts.days, run.id); } catch (e) { errors.push(`ssi: ${(e as Error).message}`); ssiInfo = "error"; }
 
-  const missing = tickers.filter((t) => !used[t]);
+  const missing = tickers.filter((t: string) => !used[t]);
   const status = !Object.keys(used).length ? "failed" : missing.length || rejected ? "partial" : "succeeded";
   const dates = rows.map((r) => r.trade_date).sort();
   await db.from("market_data_ingestion_runs").update({

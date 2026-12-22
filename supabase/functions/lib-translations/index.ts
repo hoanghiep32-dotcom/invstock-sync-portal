@@ -24,6 +24,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SHA = /^[0-9a-f]{64}$/;
 const LANG = "en";
+// Danh sách cột là chuỗi ghép nên thư viện không suy ra được kiểu dòng; "*" cho kiểu tự do, chỉ ảnh hưởng lúc kiểm kiểu.
+type Cols = "*";
 const T_META = "translation_id,source_type,article_id,narrative_id,source_sha256,source_title,lang,version,title,excerpt,body_sha256,status," +
   "translator,note,created_at,updated_at,published_at,unpublished_at,unpublish_reason";
 const A_META = "article_id,slug,title,excerpt,body_sha256,status,visibility,kind,cover_image,cover_alt,cover_focus,categories,tags,tickers,author," +
@@ -64,7 +66,7 @@ async function visibleNarratives(db: any, rows: any[], vis: string[]) {
 async function publishedFor(db: any, type: string, sources: { id: string; sha: string }[], withBody = false) {
   if (!sources.length) return new Map<string, any>();
   const col = type === "article" ? "article_id" : "narrative_id";
-  const { data, error } = await db.from("lib_translations").select(T_META + (withBody ? ",body_md" : "")).eq("source_type", type).eq("lang", LANG)
+  const { data, error } = await db.from("lib_translations").select((T_META + (withBody ? ",body_md" : "")) as Cols).eq("source_type", type).eq("lang", LANG)
     .eq("status", "published").in(col, sources.map((s) => s.id));
   if (error) throw error;
   const sha = new Map(sources.map((s) => [s.id, s.sha]));
@@ -98,7 +100,7 @@ async function loadSource(db: any, type: string, source: string) {
   if (type === "article") {
     const s = source.trim().toLowerCase();
     if (!SLUG.test(s) && !UUID.test(s)) throw new HttpError(400, "source_required");
-    const { data, error } = await db.from("lib_articles").select(A_META + ",body_md").eq(UUID.test(s) ? "article_id" : "slug", s).maybeSingle();
+    const { data, error } = await db.from("lib_articles").select((A_META + ",body_md") as Cols).eq(UUID.test(s) ? "article_id" : "slug", s).maybeSingle();
     if (error) throw error;
     if (!data) throw new HttpError(404, "source_not_found");
     return { id: data.article_id, sha: data.body_sha256, row: data };
@@ -106,7 +108,7 @@ async function loadSource(db: any, type: string, source: string) {
   if (type === "narrative") {
     const s = source.trim().toLowerCase();
     if (!UUID.test(s)) throw new HttpError(400, "source_required");
-    const { data, error } = await db.from("lib_narratives").select(N_META + ",body_md").eq("narrative_id", s).maybeSingle();
+    const { data, error } = await db.from("lib_narratives").select((N_META + ",body_md") as Cols).eq("narrative_id", s).maybeSingle();
     if (error) throw error;
     if (!data) throw new HttpError(404, "source_not_found");
     return { id: data.narrative_id, sha: data.body_sha256, row: data };
@@ -131,7 +133,7 @@ Deno.serve(async (req) => {
         if (action === "get" && q.get("type") === "article") {
           const slug = (q.get("slug") ?? "").trim().toLowerCase();
           if (!SLUG.test(slug)) return json({ error: "slug_required" }, 400);
-          const { data: a, error } = await db.from("lib_articles").select(A_META).eq("slug", slug).eq("status", "published").in("visibility", vis).maybeSingle();
+          const { data: a, error } = await db.from("lib_articles").select(A_META as Cols).eq("slug", slug).eq("status", "published").in("visibility", vis).maybeSingle();
           if (error) throw error;
           if (!a) return json({ error: "not_found" }, 404, cache);
           const t = (await publishedFor(db, "article", [{ id: a.article_id, sha: a.body_sha256 }], true)).get(a.article_id);
@@ -143,7 +145,7 @@ Deno.serve(async (req) => {
         if (action === "get" && q.get("type") === "narrative") {
           const id = (q.get("id") ?? "").trim().toLowerCase();
           if (!UUID.test(id)) return json({ error: "id_required" }, 400);
-          const { data, error } = await db.from("lib_narratives").select(N_META).eq("narrative_id", id).maybeSingle();
+          const { data, error } = await db.from("lib_narratives").select(N_META as Cols).eq("narrative_id", id).maybeSingle();
           if (error) throw error;
           const [n] = data ? await visibleNarratives(db, [data], vis) : [];
           if (!n) return json({ error: "not_found" }, 404, cache);
@@ -157,7 +159,7 @@ Deno.serve(async (req) => {
           const ticker = (q.get("ticker") ?? "").trim().toUpperCase();
           const exchange = (q.get("exchange") ?? "HOSE").trim().toUpperCase();
           if (!/^[A-Z0-9]{2,10}$/.test(ticker)) return json({ error: "ticker_required" }, 400);
-          const { data, error } = await db.from("lib_narratives").select(N_META).eq("ticker", ticker).eq("exchange", exchange).eq("status", "published");
+          const { data, error } = await db.from("lib_narratives").select(N_META as Cols).eq("ticker", ticker).eq("exchange", exchange).eq("status", "published");
           if (error) throw error;
           const rows = await visibleNarratives(db, data ?? [], vis);
           const tr = await publishedFor(db, "narrative", rows.map((r) => ({ id: r.narrative_id, sha: r.body_sha256 })), true);
@@ -182,7 +184,7 @@ Deno.serve(async (req) => {
         const [arts, narrs] = await Promise.all([
           aIds.length ? db.from("lib_articles").select("article_id,slug,body_sha256,cover_image,cover_alt,written_at,noindex,tickers,kind")
             .in("article_id", aIds).eq("status", "published").in("visibility", vis) : { data: [] },
-          nIds.length ? db.from("lib_narratives").select(N_META).in("narrative_id", nIds) : { data: [] },
+          nIds.length ? db.from("lib_narratives").select(N_META as Cols).in("narrative_id", nIds) : { data: [] },
         ]);
         const amap = new Map((arts.data ?? []).map((a: any) => [a.article_id, a]));
         const nmap = new Map((await visibleNarratives(db, narrs.data ?? [], vis)).map((n: any) => [n.narrative_id, n]));
@@ -214,7 +216,7 @@ Deno.serve(async (req) => {
           db.from("lib_articles").select("article_id,slug,title,status,visibility,kind,body_sha256,updated_at,written_at,words").order("written_at", { ascending: false, nullsFirst: false }),
           db.from("lib_narratives").select("narrative_id,ticker,exchange,title,version,status,visibility,target_type,body_sha256,published_at,uploaded_at")
             .in("status", ["published", "superseded", "draft"]).order("ticker").order("version", { ascending: false }),
-          db.from("lib_translations").select(T_META).eq("lang", LANG).in("status", ["draft", "published", "unpublished"]),
+          db.from("lib_translations").select(T_META as Cols).eq("lang", LANG).in("status", ["draft", "published", "unpublished"]),
         ]);
         for (const r of [arts, narrs, ts]) if (r.error) throw r.error;
         const by = new Map<string, any>();
@@ -243,7 +245,7 @@ Deno.serve(async (req) => {
         const src = await loadSource(db, type, q.get("source") ?? "");
         const col = type === "article" ? "article_id" : "narrative_id";
         const [ts, gl] = await Promise.all([
-          db.from("lib_translations").select(T_META + ",body_md").eq("source_type", type).eq(col, src.id).eq("lang", LANG).order("version", { ascending: false }),
+          db.from("lib_translations").select((T_META + ",body_md") as Cols).eq("source_type", type).eq(col, src.id).eq("lang", LANG).order("version", { ascending: false }),
           db.from("lib_glossary_terms").select("slug,term,full_name,vi_name,aliases").eq("is_published", true),
         ]);
         const ids = (ts.data ?? []).map((t: any) => t.translation_id);
