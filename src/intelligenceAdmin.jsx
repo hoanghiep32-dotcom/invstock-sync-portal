@@ -308,7 +308,7 @@ function Cloud2({ reload }) {
   if (!st) return <p className="muted">Đang tải…</p>
   const det = st.drive.last_scan_detail || {}
   return <>
-    <p className="muted">Website tự đọc thư mục Google Drive Cloud 2 mỗi 10 phút: nhận gói trong <code>01_INTELLIGENCE/&lt;MÃ&gt;/…</code> khi có <code>READY.json</code> (kiểm SHA-256 của manifest và từng file), ghi biên nhận vào <code>02_RECEIPTS</code>, đọc bảng lịch trong <code>00_DATA_INTERFACE</code>, và ghi file trạng thái nội bộ <code>SITE_STATUS_latest.json</code> (không có toàn văn) để Research tra cứu. Đường dẫn Drive không bao giờ hiện cho người đọc.</p>
+    <p className="muted">Website tự đọc thư mục Google Drive Cloud 2 mỗi 10 phút: nhận gói trong <code>01_INTELLIGENCE/&lt;MÃ&gt;/…</code> khi có <code>READY.json</code> (kiểm SHA-256 của manifest và từng file), ghi biên nhận vào <code>02_RECEIPTS</code>, đọc bảng lịch trong <code>00_DATA_INTERFACE</code>, và ghi file trạng thái nội bộ <code>04_SYNC_REPORTS/SITE_STATUS_latest.json</code> (không có toàn văn) để Research tra cứu. Đường dẫn Drive không bao giờ hiện cho người đọc.</p>
     <div className="in-two">
       <section className="in-card in-form">
         <h3>Kết nối</h3>
@@ -328,7 +328,7 @@ function Cloud2({ reload }) {
           <p>{dateTimeVi(st.drive.last_scan_at)} · {st.drive.last_scan_status === 'ok' ? 'bình thường' : st.drive.last_scan_status}</p>
           {det.folders && <p><small className="muted">Thư mục: 01_INTELLIGENCE {det.folders.intelligence ? '✓' : '✗'} · 02_RECEIPTS {det.folders.receipts ? '✓' : '✗'} · 00_DATA_INTERFACE {det.folders.interface ? '✓' : '✗'}</small></p>}
           <p><small>{det.ready_found ?? 0} gói có READY.json · lượt này xử lý {(det.packages || []).length}{det.pending_after ? ` · còn ${det.pending_after} chờ lượt sau` : ''}</small></p>
-          {det.site_status && <p><small className="muted">Trạng thái cho Research (<code>SITE_STATUS_latest.json</code>): {det.site_status.error ? <span className="error">lỗi {det.site_status.error}</span> : det.site_status.skipped ? 'chưa có thư mục 00_DATA_INTERFACE' : det.site_status.changed ? 'đã cập nhật lượt này' : 'không đổi so với lần trước'}</small></p>}
+          {det.site_status && <p><small className="muted">Trạng thái cho Research (<code>SITE_STATUS_latest.json</code>): {det.site_status.error ? <span className="error">lỗi {det.site_status.error}</span> : det.site_status.skipped ? 'chưa có thư mục 04_SYNC_REPORTS' : det.site_status.changed ? 'đã cập nhật lượt này' : 'không đổi so với lần trước'}</small></p>}
           {(det.schedule || []).length > 0 && <p><small className="muted">Bảng lịch: {det.schedule.map(x => `${x.name.replace(/^INTELLIGENCE_SCHEDULE_REGISTRY_/, '')} → ${REG[x.result] || x.result}`).join('; ')}</small></p>}
         </> : <p className="muted">Chưa quét lần nào.</p>}
         <button className="button secondary" disabled={!st.connected || !st.drive.root_folder_id || busy} onClick={() => run('scan', {}, r => `Đã quét: ${(r.packages || []).length} gói mới.`)}>{busy === 'scan' ? 'Đang quét…' : 'Quét ngay'}</button>

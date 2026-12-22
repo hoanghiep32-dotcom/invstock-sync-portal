@@ -1,6 +1,6 @@
 // Ảnh chụp trạng thái nội bộ cho Research (2026-12-18).
 //
-// Mỗi lượt quét, lib-intel-drive dựng SITE_STATUS_latest.json và ghi vào Cloud 2 / 00_DATA_INTERFACE.
+// Mỗi lượt quét, lib-intel-drive dựng SITE_STATUS_latest.json và ghi vào Cloud 2 / 04_SYNC_REPORTS.
 // Chỉ ghi khi nội dung đổi (so content_sha256 lưu trong appProperties của file trên Drive), nên
 // generated_at = lúc trạng thái đổi lần cuối.
 //
