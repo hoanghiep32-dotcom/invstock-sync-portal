@@ -29,6 +29,8 @@ import { parseNarrative, normalizeMarkdown, viNumber } from "../_shared/narrativ
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{64}$/;
 const MAX_BYTES = 400_000;
+// Danh sách cột là chuỗi ghép nên thư viện không suy ra được kiểu dòng; "*" cho kiểu tự do, chỉ ảnh hưởng lúc kiểm kiểu.
+type Cols = "*";
 const META = "narrative_id,target_type,target_id,target_sha256,record_id,note_version_id,ticker,exchange,version,parent_narrative_id," +
   "title,subtitle,body_sha256,source_filename,cutoff,edited_on,visibility,status,consistency,review_checklist,review_note," +
   "uploaded_at,published_at,withdrawn_at,withdraw_reason,scheduled_at,schedule_error,schedule_failed_at,schedule_cascade";
@@ -170,7 +172,7 @@ Deno.serve(async (req) => {
           const ticker = (q.get("ticker") ?? "").trim().toUpperCase();
           const exchange = (q.get("exchange") ?? "HOSE").trim().toUpperCase();
           if (!/^[A-Z0-9]{2,10}$/.test(ticker)) return json({ error: "ticker_required" }, 400);
-          const { data, error } = await db.from("lib_narratives").select(META + ",body_md")
+          const { data, error } = await db.from("lib_narratives").select((META + ",body_md") as Cols)
             .eq("ticker", ticker).eq("exchange", exchange).eq("status", "published").in("visibility", vis).order("published_at", { ascending: false });
           if (error) throw error;
           const items = (await visible(db, data ?? [], vis)).map(summary);
@@ -178,7 +180,7 @@ Deno.serve(async (req) => {
         }
         const id = (q.get("id") ?? "").trim().toLowerCase();
         if (!UUID.test(id)) return json({ error: "id_required" }, 400);
-        const { data, error } = await db.from("lib_narratives").select(META + ",body_md").eq("narrative_id", id).maybeSingle();
+        const { data, error } = await db.from("lib_narratives").select((META + ",body_md") as Cols).eq("narrative_id", id).maybeSingle();
         if (error) throw error;
         if (!data || data.status === "draft") return json({ error: "narrative_not_found" }, 404, cache);
         if (data.status === "withdrawn") return json({ error: "narrative_withdrawn", withdrawn_at: data.withdrawn_at }, 410, cache);
@@ -189,7 +191,7 @@ Deno.serve(async (req) => {
       }
       await requireAdmin(req, svc);
       if (action === "admin_list") {
-        const { data, error } = await db.from("lib_narratives").select(META + ",body_md").order("uploaded_at", { ascending: false }).limit(300);
+        const { data, error } = await db.from("lib_narratives").select((META + ",body_md") as Cols).order("uploaded_at", { ascending: false }).limit(300);
         if (error) throw error;
         const [recs, notes] = await Promise.all([
           db.from("lib_record_publications").select("record_id,role,visibility,record:lib_records!lib_record_publications_record_id_fkey(ticker,exchange,company,revision,cutoff,sha256)")
@@ -210,7 +212,7 @@ Deno.serve(async (req) => {
       if (action === "admin_get") {
         const id = (q.get("id") ?? "").trim().toLowerCase();
         if (!UUID.test(id)) return json({ error: "id_required" }, 400);
-        const { data, error } = await db.from("lib_narratives").select(META + ",body_md").eq("narrative_id", id).maybeSingle();
+        const { data, error } = await db.from("lib_narratives").select((META + ",body_md") as Cols).eq("narrative_id", id).maybeSingle();
         if (error) throw error;
         if (!data) return json({ error: "narrative_not_found" }, 404);
         return json({ success: true, ...data });
@@ -258,7 +260,7 @@ Deno.serve(async (req) => {
         title: p.title, subtitle: p.subtitle || null, body_md: md, body_sha256, source_filename: typeof body.filename === "string" ? body.filename.slice(0, 200) : null,
         cutoff: p.cutoff, edited_on: p.edited_on, visibility, status: "draft", consistency: checks, uploaded_by: uid,
       };
-      const { data, error } = await db.from("lib_narratives").insert(row).select(META).single();
+      const { data, error } = await db.from("lib_narratives").insert(row).select(META as Cols).single();
       if (error) throw error;
       // Đọc lại để xác nhận bytes đã lưu đúng.
       const { data: back } = await db.from("lib_narratives").select("body_md").eq("narrative_id", data.narrative_id).single();
@@ -269,7 +271,7 @@ Deno.serve(async (req) => {
     if (action === "publish" || action === "schedule") {
       const id = String(body.narrative_id ?? "").toLowerCase();
       if (!UUID.test(id)) return json({ error: "narrative_id_required" }, 400);
-      const { data: n, error } = await db.from("lib_narratives").select(META + ",body_md").eq("narrative_id", id).maybeSingle();
+      const { data: n, error } = await db.from("lib_narratives").select((META + ",body_md") as Cols).eq("narrative_id", id).maybeSingle();
       if (error) throw error;
       if (!n) return json({ error: "narrative_not_found" }, 404);
       const approval = String(body.approval_text ?? "").trim();
@@ -301,7 +303,7 @@ Deno.serve(async (req) => {
           scheduled_at: new Date(at).toISOString(), scheduled_by: uid, schedule_approval_text: approval, schedule_checklist: checklist,
           schedule_review_note: typeof body.review_note === "string" ? body.review_note.slice(0, 4000) : null,
           schedule_error: null, schedule_failed_at: null, consistency: checks, schedule_cascade: false,
-        }).eq("narrative_id", id).eq("status", "draft").eq("body_sha256", n.body_sha256).select(META).maybeSingle();
+        }).eq("narrative_id", id).eq("status", "draft").eq("body_sha256", n.body_sha256).select(META as Cols).maybeSingle();
         if (se) throw se;
         if (!s) return json({ error: "narrative_not_draft" }, 409);
         return json({ success: true, narrative: s, scheduled_at: s.scheduled_at, visibility: s.visibility });
@@ -319,7 +321,7 @@ Deno.serve(async (req) => {
       if (!UUID.test(id)) return json({ error: "narrative_id_required" }, 400);
       const { data, error } = await db.from("lib_narratives").update({ scheduled_at: null, scheduled_by: null, schedule_approval_text: null,
         schedule_checklist: null, schedule_review_note: null, schedule_error: null, schedule_failed_at: null, schedule_cascade: false })
-        .eq("narrative_id", id).eq("status", "draft").select(META).maybeSingle();
+        .eq("narrative_id", id).eq("status", "draft").select(META as Cols).maybeSingle();
       if (error) throw error;
       if (!data) return json({ error: "narrative_not_draft" }, 409);
       return json({ success: true, narrative: data });
