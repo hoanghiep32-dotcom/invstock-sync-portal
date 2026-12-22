@@ -82,3 +82,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from cron.job where jobname = 'invstock-intel-collect-daily') $$;
 revoke all on function invstock.intel_collect_daily_enabled() from public, anon, authenticated;
 grant execute on function invstock.intel_collect_daily_enabled() to service_role;
+
+-- Edge Function dùng service role: cấp quyền rõ (mặc định của schema không cấp cho bảng mới).
+grant select, insert, update on invstock.intel_collect_runs, invstock.intel_disclosures to service_role;
+grant select on invstock.lib_founders to service_role;
