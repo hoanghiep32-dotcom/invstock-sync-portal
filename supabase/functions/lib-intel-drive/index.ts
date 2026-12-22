@@ -158,7 +158,7 @@ async function driveFor(db: any) {
 
 /* ---------- Metric Registry → Cloud 2 ---------- */
 
-type OutFolders = { interface?: string; receipts?: string; reports?: string; feedback?: string };
+type OutFolders = { root?: string; interface?: string; receipts?: string; reports?: string; feedback?: string };
 
 async function registryOutbox(db: any, drive: Drive, to: OutFolders) {
   const ifaceId = to.interface, receiptsId = to.receipts;
@@ -189,8 +189,8 @@ async function registryOutbox(db: any, drive: Drive, to: OutFolders) {
       .is("drive_file_id", null).order("outbox_id").limit(10);
     if (error) throw error;
     for (const x of data ?? []) {
-      // 00_DATA_INTERFACE là chiều vào: chỉ manifest phát hành của bản xuất Registry được ghi ở đó.
-      if (x.folder === "interface" && !x.file_name.startsWith("METRIC_REGISTRY_")) { out.outbox.push({ file: x.file_name, error: "wrong_folder" }); continue; }
+      // 00_DATA_INTERFACE là chiều vào: chỉ manifest phát hành của bản xuất Registry được ghi ở đó. Gốc Cloud 2 chỉ nhận file quy ước.
+      if ((x.folder === "interface" && !x.file_name.startsWith("METRIC_REGISTRY_")) || (x.folder === "root" && !x.file_name.startsWith("README_CLOUD2_"))) { out.outbox.push({ file: x.file_name, error: "wrong_folder" }); continue; }
       const parent = to[x.folder as keyof OutFolders];
       if (!parent) { out.outbox.push({ file: x.file_name, error: "folder_missing" }); continue; }
       const bytes = new TextEncoder().encode(x.body_text);
@@ -298,7 +298,7 @@ async function scan(db: any) {
   }
 
   // 1b) Metric Registry: đẩy bản xuất (00_DATA_INTERFACE), biên nhận (02), phản hồi (03) và báo cáo (04) chưa lên Cloud 2
-  detail.registry = await registryOutbox(db, drive, { interface: ifaceId, receipts: receiptsId, reports: reportsId, feedback: feedbackId }).catch((e) => ({ error: (e as Error).message }));
+  detail.registry = await registryOutbox(db, drive, { root, interface: ifaceId, receipts: receiptsId, reports: reportsId, feedback: feedbackId }).catch((e) => ({ error: (e as Error).message }));
   // 1b2) Ảnh chụp trạng thái nội bộ cho Research (04_SYNC_REPORTS/SITE_STATUS_latest.json), chỉ ghi khi đổi
   const lastStatusId = row.last_scan_detail?.site_status?.file_id as string | undefined;
   detail.site_status = await siteStatusOut(db, drive, reportsId, lastStatusId)
