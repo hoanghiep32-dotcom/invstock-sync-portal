@@ -52,9 +52,13 @@ async function hose(from: string, to: string): Promise<{ r: SourceResult; items:
   const r: SourceResult = { source: "HOSE", label: "HOSE – tin tổ chức niêm yết", ok: false, error: null, http_status: null, parsed: 0, in_window: 0 };
   const items: Item[] = [];
   let oldest: number | null = null, newest: number | null = null, pages = 0;
+  // API lọc theo ngày hiệu lực (publishFrom), không theo giờ đăng: tin đăng sáng sớm ngày D có thể mang ngày D-1.
+  // Nên hỏi rộng hơn 2 ngày trước và 1 ngày sau, rồi lọc theo giờ đăng (postedDate, giờ Việt Nam).
+  const qFrom = vnDate(new Date(new Date(`${from}T00:00:00Z`).getTime() - 2 * 86400e3));
+  const qTo = vnDate(new Date(new Date(`${to}T00:00:00Z`).getTime() + 86400e3));
   try {
     for (let page = 1; page <= 20; page++) {
-      const res = await get(`https://api.hsx.vn/n/api/v1/1/news/securitiesType/1?pageIndex=${page}&pageSize=500&startDate=${from}&endDate=${to}`);
+      const res = await get(`https://api.hsx.vn/n/api/v1/1/news/securitiesType/1?pageIndex=${page}&pageSize=500&startDate=${qFrom}&endDate=${qTo}`);
       r.http_status = res.status;
       if (res.status !== 200) throw new Error(`http_${res.status}`);
       const j = JSON.parse(res.text);
