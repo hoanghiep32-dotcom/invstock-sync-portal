@@ -112,7 +112,7 @@ export async function buildSiteStatus(db: any) {
   return {
     kind: SITE_STATUS_KIND,
     version: SITE_STATUS_VERSION,
-    note: "Read-only snapshot for Research. No full text, no user data. profile_id = invstock.securities.id. Times are UTC.",
+    note: "Read-only snapshot for Research. No full text, no user data. profile_id = invstock.securities.id. Times are UTC. Location since 2026-12-22: 04_SYNC_REPORTS (same file ID).",
     states: {
       record: "uploaded | published | superseded | withdrawn",
       narrative: "draft | scheduled | schedule_failed | published | superseded | withdrawn",
