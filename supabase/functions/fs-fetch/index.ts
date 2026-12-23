@@ -18,7 +18,7 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const HOSE_ID: Record<string, number> = { FPT: 2129, KOS: 2223, MBB: 2481, NVL: 2219, PNJ: 2310, TCB: 2779 };
 const MAX_BYTES = 60 * 1024 * 1024;
 
-type MediaFile = { fileName: string; fileType: string; filePath: string; publishDate: number; time: string; type: string };
+type MediaFile = { fileName: string; fileType: string; filePath: string; publishDate: number; createdDate?: number; time: string; type: string };
 
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
@@ -53,6 +53,9 @@ function fileUrl(f: MediaFile): { url: string; newsId: string; name: string } | 
 }
 
 const vnDay = (unix: number) => new Date(unix * 1000 + 7 * 3600e3).toISOString().slice(0, 10);
+// Ngày công bố = ngày HOSE tạo file (createdDate, giờ UTC thật → đổi sang ngày VN). publishDate của danh sách mediafiles là
+// ngày đầu kỳ (vd. 01/07 cho BCTC quý III), không phải ngày đăng: chỉ dùng khi thiếu createdDate. Sửa 23/12/2026 (lệnh Founder bước 7).
+const disclosedDay = (f: MediaFile) => vnDay(Number.isFinite(f.createdDate) && (f.createdDate as number) > 0 ? f.createdDate as number : f.publishDate);
 
 async function doFetch(db: any, svc: any, body: any, actor: string) {
   const tickers = (Array.isArray(body.tickers) && body.tickers.length ? body.tickers : Object.keys(HOSE_ID)).map((t: unknown) => String(t).toUpperCase());
@@ -110,7 +113,7 @@ async function doFetch(db: any, svc: any, body: any, actor: string) {
       const { data: rec, error: re } = await db.rpc("lib_fs_record_fetch", {
         p_ticker: t, p_period_label: per.label, p_period_end: per.end, p_statement: consolidated ? "BCTC hợp nhất" : "BCTC riêng lẻ",
         p_source_page_url: `https://api.hsx.vn/n/api/v1/1/news/${loc.newsId}`, p_pdf_url: loc.url, p_sha256: sha, p_bytes: bytes.length,
-        p_disclosed_on: vnDay(f.publishDate), p_storage_path: path, p_file_name: loc.name, p_actor: actor,
+        p_disclosed_on: disclosedDay(f), p_storage_path: path, p_file_name: loc.name, p_actor: actor,
       });
       if (re) { report.push({ ticker: t, period: per.label, file: loc.name, error: `record:${String(re.message).slice(0, 120)}`, sha256: sha }); continue; }
       report.push({ ticker: t, period: per.label, file: loc.name, status: rec?.status ?? "fetched", doc_id: rec?.doc_id, sha256: sha, bytes: bytes.length });
