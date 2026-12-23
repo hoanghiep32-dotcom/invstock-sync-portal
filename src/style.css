@@ -1309,3 +1309,19 @@ textarea.cal-note{min-height:90px;font-family:var(--font-ui);font-size:var(--fs-
 @media(max-width:1080px){.art-table .art-cell{grid-template-columns:minmax(0,1fr)}.art-table .art-cell .art-thumb{display:none}.art-table td.art-main{min-width:130px}.art-table .art-st{width:auto}.art-table .art-cats-col{min-width:90px}}
 /* Màn rất hẹp (900–1000px): nếu vẫn không đủ chỗ thì cuộn ngang trong khung, không tràn ra ngoài */
 @media(min-width:900px) and (max-width:1000px){.art-table-wrap{overflow-x:auto}}
+/* Bài đọc 2026-12-23: tiêu đề danh sách sát lên, lọc theo mã, gợi ý đích khi nhập file .md */
+.narr-list-head{margin:14px 0 8px}
+.narr-filter select.narr-tick{width:auto;min-width:150px;height:32px;padding:0 28px 0 10px;margin:0;font-size:13px;border-radius:8px}
+.narr-filter select.narr-tick.on{border-color:var(--c-accent);box-shadow:0 0 0 1px var(--c-accent) inset;font-weight:700}
+.narr-filter .link-btn{font-size:12px}
+.narr-sugg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:2px 0 8px}
+.narr-sugg>.muted:first-child{font-size:var(--fs-xs);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.narr-sugg-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 11px;border:1px solid var(--c-line);border-radius:999px;background:var(--c-panel);color:var(--c-text);font-size:13px;cursor:pointer;line-height:1.3}
+.narr-sugg-chip:hover{border-color:var(--c-accent)}
+.narr-sugg-chip.on{border-color:var(--c-accent);background:var(--c-accent-soft);font-weight:700}
+.narr-sugg-chip i{font-style:normal;color:var(--c-accent)}
+.narr-sugg-chip small{color:var(--c-muted);font-weight:500;font-size:11px}
+.narr-sugg>small.muted{font-size:12px}
+.narr-publish{scroll-margin-top:16px}
+.narr-list-head{justify-content:flex-start;gap:10px 18px}
+.narr-tick-filter{margin-right:auto}

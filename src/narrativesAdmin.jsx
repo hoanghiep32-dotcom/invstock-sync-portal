@@ -110,6 +110,8 @@ export default function NarrativesAdminPanel({ session, lists }) {
     setTimeout(() => editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
   }
   const onTarget = id => { setTargetId(id); if (file) runInspect(file.text, id) }
+  const sugg = useMemo(() => inspect && file ? suggestTargets(list.targets, inspect, file) : null, [list.targets, inspect?.detected?.id, inspect?.title, inspect?.cutoff, file?.name]) // eslint-disable-line react-hooks/exhaustive-deps
+  const otherTargets = sugg ? list.targets.filter(t => t.ticker !== sugg.ticker) : list.targets
   const blocked = !inspect || inspect.checks.some(c => c.level === 'error') || !target || !visibility
   const nextVersion = Math.max(0, ...list.narratives.filter(n => n.target_id === targetId).map(n => n.version)) + 1
   // Chỉ snapshot chặn bài đọc rộng hơn đích; chuyên đề thì bài đọc công khai được dù dữ liệu chuyên đề chỉ thành viên.
@@ -186,6 +188,8 @@ export default function NarrativesAdminPanel({ session, lists }) {
   }
   const [show, setShow] = useState('main')
   const [scope, setScope] = useState('all') // lọc Phạm vi: all | public | members
+  const [tick, setTick] = useState('') // lọc theo mã cổ phiếu, '' = tất cả
+  const tickCounts = useMemo(() => { const m = {}; for (const n of list.narratives) m[n.ticker] = (m[n.ticker] || 0) + 1; return Object.entries(m).sort((a, b) => a[0].localeCompare(b[0])) }, [list.narratives])
   const [expanded, setExpanded] = useState({})
   const scopeCounts = { all: list.narratives.length, public: list.narratives.filter(n => n.visibility === 'public').length, members: list.narratives.filter(n => n.visibility === 'members').length }
   const counts = { main: 0, draft: list.narratives.filter(n => n.status === 'draft').length, published: list.narratives.filter(n => n.status === 'published').length, old: list.narratives.filter(n => n.status === 'superseded' || n.status === 'withdrawn').length }
@@ -194,13 +198,13 @@ export default function NarrativesAdminPanel({ session, lists }) {
     const m = new Map()
     const rank = { draft: 0, published: 1, superseded: 2, withdrawn: 3 }
     const keep = n => show === 'main' || (show === 'old' ? n.status === 'superseded' || n.status === 'withdrawn' : n.status === show)
-    for (const n of list.narratives) { if (!keep(n) || (scope !== 'all' && n.visibility !== scope) || hidden.has(n.narrative_id)) continue; if (!m.has(n.ticker)) m.set(n.ticker, []); m.get(n.ticker).push(n) }
+    for (const n of list.narratives) { if (!keep(n) || (scope !== 'all' && n.visibility !== scope) || (tick && n.ticker !== tick) || hidden.has(n.narrative_id)) continue; if (!m.has(n.ticker)) m.set(n.ticker, []); m.get(n.ticker).push(n) }
     return [...m.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([ticker, xs]) => {
       const all = xs.sort((a, b) => rank[a.status] - rank[b.status] || b.version - a.version || String(b.uploaded_at).localeCompare(String(a.uploaded_at)))
       const main = all.filter(n => n.status === 'draft' || n.status === 'published')
       return { ticker, all, main: main.length ? main : all.slice(0, 1), old: main.length ? all.filter(n => !main.includes(n)) : all.slice(1) }
     })
-  }, [list.narratives, show, scope, hidden])
+  }, [list.narratives, show, scope, tick, hidden])
   const targetLabel = n => list.targets.find(t => t.id === n.target_id)?.label || `${n.target_type === 'record' ? 'Snapshot' : 'Chuyên đề'} ${n.target_id.slice(0, 8)}`
 
   return <section className="panel">
@@ -240,7 +244,9 @@ export default function NarrativesAdminPanel({ session, lists }) {
         <label htmlFor="narr-target">Gắn với</label>
         <select id="narr-target" value={targetId} onChange={e => onTarget(e.target.value)}>
           <option value="">Chọn snapshot hoặc chuyên đề…</option>
-          {list.targets.map(t => <option key={t.id} value={t.id}>{t.label} · {VIS[t.visibility]}{inspect.detected?.id === t.id ? ' · khớp bài' : ''}</option>)}
+          {sugg && <optgroup label={`Mã ${sugg.ticker} (${sugg.why})`}>{sugg.ranked.map(t => <option key={t.id} value={t.id}>{t.label} · {VIS[t.visibility]}{inspect.detected?.id === t.id ? ' · khớp bài' : ''}</option>)}</optgroup>}
+          {sugg ? <optgroup label="Mã khác">{otherTargets.map(t => <option key={t.id} value={t.id}>{t.label} · {VIS[t.visibility]}</option>)}</optgroup>
+            : list.targets.map(t => <option key={t.id} value={t.id}>{t.label} · {VIS[t.visibility]}{inspect.detected?.id === t.id ? ' · khớp bài' : ''}</option>)}
         </select>
         <label htmlFor="narr-vis" title="Chọn lại được ở bước Duyệt và xuất bản">Phạm vi dự kiến</label>
         <select id="narr-vis" value={visibility} onChange={e => setVisibility(e.target.value)}>
@@ -249,6 +255,10 @@ export default function NarrativesAdminPanel({ session, lists }) {
           <option value="members">Chỉ thành viên</option>
         </select>
       </div>
+      {sugg && sugg.top.length > 0 && <div className="narr-sugg"><span className="muted">Gợi ý gắn với</span>
+        {sugg.top.map(t => <button key={t.id} type="button" className={`narr-sugg-chip${t.id === targetId ? ' on' : ''}`} onClick={() => t.id !== targetId && onTarget(t.id)} title={`${t.label} · ${VIS[t.visibility]}${t.cutoff ? ` · cutoff ${t.cutoff}` : ''}`}>
+          {t.id === targetId && <i aria-hidden="true">✓</i>}{t.label}{t.hint ? <small>{t.hint}</small> : null}</button>)}
+        <small className="muted">Nhận ra mã {sugg.ticker} {sugg.why}.</small></div>}
       {target?.ticker && <MissingTicker session={session} ticker={target.ticker} exchange={target.exchange} what="đích của bài đọc" />}
       <p className="muted">Phạm vi được chốt khi bấm Xuất bản. Bài đã xuất bản vẫn đổi được phạm vi (ghi lý do).</p>
       {target?.type === 'record' && target?.visibility === 'members' && <p className="muted">Snapshot đích chỉ dành cho thành viên nên bài đọc chỉ được ở phạm vi Thành viên. Muốn công khai bài đọc, cần công khai snapshot trước.</p>}
@@ -279,7 +289,14 @@ export default function NarrativesAdminPanel({ session, lists }) {
         Khi bạn xuất bản bản mới, bản đang xuất bản tự chuyển sang "Đã thay bằng bản mới".</p>}
     </>}
 
-    <div className="section-head narr-list-head"><h3>Các bài đọc</h3></div>
+    <div className="section-head narr-list-head"><h3>Các bài đọc</h3>
+    {list.narratives.length > 0 && <>
+      <span className="narr-filter narr-tick-filter"><label className="muted" htmlFor="narr-tick">Mã</label>
+        <select id="narr-tick" className={`narr-tick${tick ? ' on' : ''}`} value={tick} onChange={e => setTick(e.target.value)}>
+          <option value="">Tất cả mã · {tickCounts.length}</option>
+          {tickCounts.map(([t, c]) => <option key={t} value={t}>{t} · {c}</option>)}
+        </select>{tick && <button type="button" className="link-btn" onClick={() => setTick('')}>Bỏ lọc</button>}</span>
+    </>}</div>
     {list.narratives.length > 0 && <div className="narr-filters">
       <span className="narr-filter"><span className="muted">Trạng thái</span>
         <span className="seg" role="group" aria-label="Lọc theo trạng thái">{Object.entries(SHOW).map(([k, l]) => <button key={k} type="button" className={show === k ? 'on' : ''} onClick={() => setShow(k)}>{l}{counts[k] ? ` · ${counts[k]}` : ''}</button>)}</span></span>
@@ -333,6 +350,40 @@ const visErr = e => e === 'reason_required' ? 'cần lý do ít nhất 5 ký t�
   : e.startsWith('other_public_narrative') ? 'còn bài đọc công khai khác gắn với chuyên đề này'
   : e
 
+// Gợi ý đích cho file .md vừa nhập: đoán mã (đích ghi trong bài > tên file > tiêu đề > số lần nhắc trong bài),
+// rồi xếp các đích của mã đó theo độ khớp (R trong tên file, cutoff, chữ trùng với tiêu đề). Chỉ gợi ý, admin vẫn chọn.
+const STOP = new Set(['của', 'và', 'các', 'những', 'một', 'cho', 'với', 'trong', 'khi', 'thì', 'là', 'được', 'không', 'này', 'đến', 'theo', 'từ', 'hay', 'bài', 'đọc'])
+const words = s => new Set(String(s || '').toLowerCase().normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3 && !STOP.has(w)))
+function suggestTargets(targets, inspect, file) {
+  const tickers = new Set(targets.map(t => t.ticker).filter(Boolean))
+  if (!tickers.size) return null
+  const tokens = s => String(s || '').toUpperCase().split(/[^A-Z0-9]+/).filter(x => tickers.has(x))
+  let ticker = null, why = ''
+  const det = inspect.detected && targets.find(t => t.id === inspect.detected.id)
+  if (det) { ticker = det.ticker; why = 'theo đích ghi trong bài' }
+  if (!ticker) { const x = tokens(file.name)[0]; if (x) { ticker = x; why = 'theo tên file' } }
+  if (!ticker) { const x = tokens(`${inspect.title || ''} ${inspect.subtitle || ''}`)[0]; if (x) { ticker = x; why = 'theo tiêu đề' } }
+  if (!ticker) {
+    const head = String(file.text || '').slice(0, 30000).toUpperCase(); let best = 0
+    for (const t of tickers) { const c = (head.match(new RegExp(`(^|[^A-Z0-9])${t}(?![A-Z0-9])`, 'g')) || []).length; if (c > best) { best = c; ticker = t } }
+    if (best < 2) ticker = null; else why = `vì bài nhắc ${best} lần`
+  }
+  if (!ticker) return null
+  const rev = (String(file.name).match(/(?:^|[^A-Za-z])R(\d+)(?![0-9])/) || [])[1]
+  const tw = words(`${inspect.title || ''} ${inspect.subtitle || ''} ${String(file.name).replace(/\.[^.]+$/, '')}`)
+  const ranked = targets.filter(t => t.ticker === ticker).map(t => {
+    let score = 0; const hints = []
+    if (det && t.id === det.id) { score += 100; hints.push('khớp bài') }
+    if (rev && t.type === 'record' && new RegExp(`\\bR${rev}\\b`).test(t.label)) { score += 20; hints.push(`R${rev}`) }
+    if (inspect.cutoff && t.cutoff && String(t.cutoff).slice(0, 10) === String(inspect.cutoff).slice(0, 10)) { score += 15; hints.push('cùng cutoff') }
+    const lw = words(t.label.replace(/^[^·]*·/, '')); let common = 0; for (const w of lw) if (tw.has(w)) common++
+    if (common) { score += common * 4; if (common >= 2) hints.push(`${common} chữ trùng tiêu đề`) }
+    if (t.type === 'record' && /hiện hành/.test(t.label)) score += 3
+    return { ...t, score, hint: hints.join(' · ') }
+  }).sort((a, b) => b.score - a.score || a.label.localeCompare(b.label))
+  return { ticker, why, ranked, top: ranked.slice(0, 3) }
+}
+
 // Duyệt: rà soát theo checklist tài liệu 14 §7 (không chấm điểm), rồi gõ 8 ký tự cuối mã băm của file để xác nhận đúng bytes.
 function PublishForm({ n, target, call, onClose, onDone }) {
   const targetMembers = target?.visibility !== 'public'
@@ -340,7 +391,8 @@ function PublishForm({ n, target, call, onClose, onDone }) {
   const isNote = n.target_type === 'note_version' && !!target
   const [vis, setVis] = useState(targetMembers && !isNote ? 'members' : n.visibility)
   const visLabel = VIS[vis]
-  const [checks, setChecks] = useState({})
+  // Mặc định tick sẵn cả 7 mục rà soát; admin bỏ tick mục nào chưa đạt.
+  const [checks, setChecks] = useState(() => Object.fromEntries(NARRATIVE_CHECKLIST.map(([k]) => [k, true])))
   const [note, setNote] = useState('')
   const hash8 = n.body_sha256.slice(-8)
   // Tự điền 8 ký tự cuối của bản đang xem; máy chủ vẫn đối chiếu với bản lưu, bài đổi giữa chừng thì không xuất bản.
@@ -349,6 +401,9 @@ function PublishForm({ n, target, call, onClose, onDone }) {
   const [err, setErr] = useState(null)
   const hashOk = typed.trim().toLowerCase() === hash8
   const done = useMemo(() => NARRATIVE_CHECKLIST.filter(([k]) => checks[k]).length, [checks])
+  // Bấm Duyệt… ở danh sách: tự cuộn xuống khung này.
+  const boxRef = useRef(null)
+  useEffect(() => { const t = setTimeout(() => boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); return () => clearTimeout(t) }, [])
   const [schedOpen, setSchedOpen] = useState(false)
   const [schedBusy, setSchedBusy] = useState(false)
   const approval = `Duyệt xuất bản bài đọc ${typed.trim()}`
@@ -374,7 +429,7 @@ function PublishForm({ n, target, call, onClose, onDone }) {
     if (!r.ok) { setErr(r.data.checks ? r.data.checks.filter(c => c.level === 'error').map(c => c.message).join(' ') || r.data.error : r.data.error); return }
     onDone(`Đã xuất bản "${n.title}" · ${VIS[vis]}${r.data.note?.status === 'changed' ? `, chuyên đề chuyển sang ${VIS[r.data.note.visibility]}` : ''}${r.data.superseded ? ', bản trước chuyển sang "đã thay"' : ''}${r.data.readback_ok ? ' · đọc lại khớp mã băm.' : ' · CẢNH BÁO: đọc lại không khớp.'}`)
   }
-  return <div className="narr-publish">
+  return <div className="narr-publish" ref={boxRef}>
     <h3>Duyệt và xuất bản: {n.title}</h3>
     <p className="muted">Phiên bản {n.version} · mã băm <span className="mono">{n.body_sha256}</span></p>
     {n.scheduled_at && <p className="notice narr-sched-note">⏰ Đang hẹn tự xuất bản vào <b>{whenVi(n.scheduled_at)}</b> ({VIS[n.visibility]}).
