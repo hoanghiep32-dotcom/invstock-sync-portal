@@ -10,7 +10,41 @@ const PT = { POINT: 'Thời điểm', Q: 'Quý', YTD: 'Lũy kế', FY: 'Năm', T
 const ERR = {
   not_founder: 'Chỉ tài khoản Founder được bấm.', sha256_mismatch: 'Mã băm lô đã đổi so với lúc xem, chưa làm gì.',
   batch_changed_since_register: 'Dòng stage của lô đã đổi sau khi đăng ký, không duyệt được.', batch_changed_since_approval: 'Lô đã đổi sau khi duyệt, không áp.',
-  no_approved_registry: 'Chưa có bản Registry nào được duyệt.', nothing_to_apply: 'Lô không có dòng nào áp được.', reason_required: 'Cần lý do hoàn tác.',
+  no_approved_registry: 'Chưa có bản Registry nào được duyệt.', nothing_to_apply: 'Lô không có dòng nào áp được.', reason_required: 'Cần ghi lý do.',
+  revert_preference_change_first: 'Một dòng của lô đang là dòng ưu tiên: hoàn tác lần đổi ưu tiên trước.',
+  rows_changed_since_proposal: 'Hai dòng đã đổi so với lúc đề xuất, chưa làm gì.', change_not_proposed: 'Đề xuất này không còn ở trạng thái chờ duyệt.',
+  change_not_applied: 'Lần đổi này chưa áp.', preferred_count_changed: 'Số dòng ưu tiên thay đổi, đã hủy.',
+}
+const PSTATUS = { proposed: 'Chờ Founder duyệt', applied: 'Đã đổi', reverted: 'Đã hoàn tác', withdrawn: 'Đã rút' }
+
+// Đổi dòng ưu tiên (reg_22): mỗi đề xuất chuyển cờ giữa đúng hai dòng cùng chỉ tiêu, kỳ, phạm vi. Founder duyệt kèm lý do; hoàn tác được.
+function PreferenceChanges({ call }) {
+  const [items, setItems] = useState(null)
+  const load = useCallback(async () => { const r = await call({ action: 'pref_list' }); if (r) setItems(r.changes) }, [call])
+  useEffect(() => { load() }, [load])
+  const act = async (c, action) => {
+    const head = action === 'pref_apply'
+      ? `Chuyển cờ ưu tiên ${c.ticker} ${c.metric_id} ${PT[c.period_type] || c.period_type} ${c.period_end}\ntừ ${fmt(c.from.value)} (${c.from.source_vintage})\nsang ${fmt(c.to.value)} (${c.to.source_vintage}).\nDòng mới được đánh dấu đã duyệt (verified) bởi Founder. Không xóa dòng nào, không đổi dòng ưu tiên khác.`
+      : `Hoàn tác lần đổi #${c.change_id}: trả cờ ưu tiên về ${fmt(c.from.value)} (${c.from.source_vintage}).`
+    const reason = window.prompt(`${head}\n\nLý do (bắt buộc):`)
+    if (!reason || !reason.trim()) return
+    const r = await call({ action, change_id: c.change_id, reason: reason.trim() })
+    if (r) { toast(action === 'pref_apply' ? 'Đã chuyển cờ ưu tiên' : 'Đã hoàn tác'); load() }
+  }
+  if (!items || items.length === 0) return null
+  return <div className="reg-pref">
+    <h4>Đổi dòng ưu tiên</h4>
+    <table className="reg-table"><thead><tr><th>#</th><th>Chỉ tiêu</th><th>Kỳ</th><th>Dòng ưu tiên hiện tại</th><th>Đề xuất chuyển sang</th><th>Lý do đề xuất</th><th>Trạng thái</th><th></th></tr></thead>
+      <tbody>{items.map(c => <tr key={c.change_id}>
+        <td>{c.change_id}</td><td>{c.ticker} · {c.metric_id}</td><td>{PT[c.period_type] || c.period_type} {c.period_end}</td>
+        <td>{fmt(c.from.value)} <span className="muted small">{c.from.source_vintage}{c.from.is_preferred ? ' · ưu tiên' : ''}</span></td>
+        <td>{fmt(c.to.value)} <span className="muted small">{c.to.source_vintage}{c.to.is_preferred ? ' · ưu tiên' : ''}</span><div className="muted small">{c.to.source_locator}</div></td>
+        <td className="small">{c.reason}{c.approval_reason ? <div className="muted">Founder: {c.approval_reason}</div> : null}{c.revert_reason ? <div className="muted">Hoàn tác: {c.revert_reason}</div> : null}</td>
+        <td><span className={`reg-pill ${c.status === 'applied' ? 'ok' : c.status === 'proposed' ? 'wait' : 'no'}`}>{PSTATUS[c.status]}</span></td>
+        <td>{c.status === 'proposed' && <button className="btn primary" onClick={() => act(c, 'pref_apply')}>Duyệt đổi ưu tiên (Founder)</button>}
+          {c.status === 'applied' && <button className="btn" onClick={() => act(c, 'pref_revert')}>Hoàn tác (Founder)</button>}</td>
+      </tr>)}</tbody></table>
+  </div>
 }
 const fmt = v => v === null || v === undefined ? '—' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 6 })
 
@@ -70,6 +104,7 @@ export default function WriteBatchPanel({ session, callFn }) {
   if (list.length === 0) return <p className="muted">Chưa có lô nào được đăng ký.</p>
   const rows = (pv?.row_detail || []).filter(r => !only || (only === 'skip' ? !r.will_apply : r.match === only))
   return <div className="reg-batches">
+    <PreferenceChanges call={call} />
     <p className="muted small">Số liệu vào stage theo từng lô. Founder xem và duyệt đúng mã băm lô, rồi áp: chỉ thêm dòng mới dạng ứng viên vào kho chính, không sửa dòng cũ, không đổi cờ ưu tiên. Chỉ áp dòng qua bộ kiểm và thuộc bản Registry mới nhất đã duyệt. Hoàn tác xóa đúng các dòng lô đã thêm.</p>
     <div className="reg-filter">
       <select value={sel} onChange={e => setSel(e.target.value)}>{list.map(b => <option key={b.batch_key} value={b.batch_key}>{b.batch_key} · {STATUS[b.status]}</option>)}</select>
