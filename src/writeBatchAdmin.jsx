@@ -41,8 +41,8 @@ function PreferenceChanges({ call }) {
         <td>{fmt(c.to.value)} <span className="muted small">{c.to.source_vintage}{c.to.is_preferred ? ' · ưu tiên' : ''}</span><div className="muted small">{c.to.source_locator}</div></td>
         <td className="small">{c.reason}{c.approval_reason ? <div className="muted">Founder: {c.approval_reason}</div> : null}{c.revert_reason ? <div className="muted">Hoàn tác: {c.revert_reason}</div> : null}</td>
         <td><span className={`reg-pill ${c.status === 'applied' ? 'ok' : c.status === 'proposed' ? 'wait' : 'no'}`}>{PSTATUS[c.status]}</span></td>
-        <td>{c.status === 'proposed' && <button className="btn primary" onClick={() => act(c, 'pref_apply')}>Duyệt đổi ưu tiên (Founder)</button>}
-          {c.status === 'applied' && <button className="btn" onClick={() => act(c, 'pref_revert')}>Hoàn tác (Founder)</button>}</td>
+        <td>{c.status === 'proposed' && <button className="primary" onClick={() => act(c, 'pref_apply')}>Duyệt đổi ưu tiên (Founder)</button>}
+          {c.status === 'applied' && <button className="link-btn" onClick={() => act(c, 'pref_revert')}>Hoàn tác (Founder)</button>}</td>
       </tr>)}</tbody></table>
   </div>
 }
