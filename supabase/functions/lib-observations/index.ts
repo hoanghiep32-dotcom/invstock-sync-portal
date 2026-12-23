@@ -1,6 +1,6 @@
 // lib-observations: Factbook (quan sát tài chính theo kỳ) cho Fundamental Monitor, spec v2 (2026-12-07).
 // GET  ?action=monitor&ticker=MBB[&mode=preview]
-//        Production (mặc định, ai cũng gọi được): chỉ quan sát đã xác minh (verified) và được phép hiện.
+//        Production (mặc định, chỉ admin từ 23/12/2026): chỉ quan sát đã xác minh (verified) và được phép hiện.
 //        Preview nội bộ (mode=preview): chỉ admin; thêm quan sát ứng viên, gắn nhãn chưa xác minh.
 //        Trả: defs (danh mục chỉ số), obs, sources (S1… của bản nghiên cứu chứa số gốc), gaps (chỉ số chưa có số / bị loại khỏi hiển thị).
 // POST (admin) { action: "list", ticker }                         mọi quan sát kể cả đã loại, kèm nguồn
@@ -91,8 +91,9 @@ Deno.serve(async (req) => {
       const u = new URL(req.url);
       if (u.searchParams.get("action") !== "monitor") throw new HttpError(400, "unknown_action");
       const ticker = tickerOf(u.searchParams.get("ticker"));
-      let preview = false;
-      if (u.searchParams.get("mode") === "preview") { await requireAdmin(req, svc); preview = true; }
+      // 23/12/2026 (Founder): Số liệu chỉ dành cho Admin, kể cả bản production; người chưa đăng nhập hay thành viên thường nhận 401/403.
+      await requireAdmin(req, svc);
+      const preview = u.searchParams.get("mode") === "preview";
       return json({ success: true, ...(await monitor(db, ticker, preview)) }, 200, { "Cache-Control": "no-store" });
     }
     if (req.method !== "POST") return json({ success: false, error: "method_not_allowed" }, 405);
