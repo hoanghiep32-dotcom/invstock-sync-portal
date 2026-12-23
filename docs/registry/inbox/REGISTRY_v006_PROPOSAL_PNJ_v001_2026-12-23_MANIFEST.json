@@ -1,0 +1,43 @@
+{
+  "kind": "INVSTOCK_METRIC_REGISTRY_PROPOSAL_MANIFEST",
+  "package_id": "REGISTRY_v006_PROPOSAL_PNJ_v001",
+  "version": 1,
+  "created_on_vn": "2026-12-23",
+  "predecessor": {
+    "file_name": "METRIC_REGISTRY_v005_2026-12-22.json",
+    "bytes": 1596177,
+    "sha256": "6d99f13be7360af1741d23e5741b08d6f02937667a3dbb5b70a0c5a1df6c57aa",
+    "registry_version": 5,
+    "approval_status": "for_acceptance",
+    "path": "04_SYNC_REPORTS/METRIC_REGISTRY_v005_2026-12-22.json"
+  },
+  "target_registry_version": 6,
+  "scope": "PNJ_HOSE_CONSOLIDATED_DEFINITIONS_ONLY",
+  "ready": true,
+  "ready_scope": "PROPOSAL_INTAKE_ONLY",
+  "ready_for_proposal_intake": true,
+  "founder_approval_required": true,
+  "approved": false,
+  "activate_on_import": false,
+  "production_import_allowed": false,
+  "formula_exec_allowed": false,
+  "publication_allowed": false,
+  "allowed_action": "STAGE_DEFINITIONS_FOR_ADMIN_REVIEW_ONLY",
+  "on_unknown_schema_or_parent_mismatch": "HOLD",
+  "on_duplicate_same_hash": "NO_OP",
+  "on_same_version_different_hash": "HOLD",
+  "files": [
+    {
+      "file_name": "REGISTRY_v006_PROPOSAL_PNJ_v001_2026-12-23.md",
+      "bytes": 36614,
+      "sha256": "22a497c99706adda051b1a7c836d789cc940cd592fae91b3c7e7244f146b2a97",
+      "role": "READER"
+    },
+    {
+      "file_name": "REGISTRY_v006_PROPOSAL_PNJ_v001_2026-12-23.json",
+      "bytes": 99123,
+      "sha256": "f1b9696244d0db09dd128297172b152886954512f793eb51aa5e1a16b082d103",
+      "role": "PROPOSAL"
+    }
+  ]
+}
