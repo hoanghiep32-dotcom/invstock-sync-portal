@@ -27,12 +27,13 @@ begin
   if tg_op = 'UPDATE' and (old.source_vintage like 'BATCH:%' or new.source_vintage like 'BATCH:%') then
     -- Đổi ưu tiên đã được Founder duyệt (lib_pref_change_apply/revert): chỉ trạng thái duyệt và cờ ưu tiên.
     if pctx <> '' and pctx = old.obs_id::text then
-      keep := '["status","reviewed_by","reviewed_at","review_note","is_preferred","preferred_reason"]'::jsonb;
+      -- dims_key là cột sinh từ dims (trong trigger BEFORE nó chưa được tính lại), đã so qua dims nên bỏ khỏi phép so.
+      keep := '["status","reviewed_by","reviewed_at","review_note","is_preferred","preferred_reason","dims_key"]'::jsonb;
       if (to_jsonb(new) - array(select jsonb_array_elements_text(keep))) = (to_jsonb(old) - array(select jsonb_array_elements_text(keep))) then return new; end if;
     end if;
     -- Truy vết: chỉ điền cột truy vết đang trống.
     if tctx = 'on' and old.content_sha256 is null and old.fs_doc_id is null
-       and (to_jsonb(new) - 'content_sha256' - 'fs_doc_id') = (to_jsonb(old) - 'content_sha256' - 'fs_doc_id') then return new; end if;
+       and (to_jsonb(new) - 'content_sha256' - 'fs_doc_id' - 'dims_key') = (to_jsonb(old) - 'content_sha256' - 'fs_doc_id' - 'dims_key') then return new; end if;
     raise exception 'batch_guard: batch rows are immutable (needs a separately approved decision)' using errcode = 'P0001';
   end if;
   return new;
