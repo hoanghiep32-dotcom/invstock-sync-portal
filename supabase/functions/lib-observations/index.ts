@@ -12,9 +12,10 @@
 // Từ Metric Registry (2026-12-16): Monitor chỉ dùng mã status=active; mã draft/hold không hiện.
 // reg_14 (2026-12-18): dòng chuẩn hóa (source_vintage 'NORM:…') bị ẩn khỏi monitor, danh sách và bộ đếm cho tới khi Founder
 // quyết định ưu tiên riêng; không duyệt/loại/mở lại được qua hàm này (đọc lại qua lib_registry_norm_readback).
+// Bước 4b (23/12/2026): production hiện đúng một số cho mỗi chuỗi kỳ, lấy dòng ưu tiên nếu có.
 import { cors, json, serviceClient, requireAdmin, HttpError } from "../_shared/common.ts";
 
-const OBS = "obs_id,ticker,exchange,metric_id,period_type,period_end,scope,definition_version,value,unit,value_raw,unit_raw,name_raw,period_raw,classification,verification_raw,source_ids,method,missing_reason,preview_ok,record_id,note_version_id,json_pointer,status,source_locator,review_note,reviewed_at,created_at";
+const OBS = "obs_id,ticker,exchange,metric_id,period_type,period_end,scope,definition_version,value,unit,value_raw,unit_raw,name_raw,period_raw,classification,verification_raw,source_ids,method,missing_reason,preview_ok,record_id,note_version_id,json_pointer,status,source_locator,review_note,reviewed_at,created_at,is_preferred,period_start";
 const DEFS = "metric_id,sector,grp,sort,is_core,name_vi,unit,flow,definition,scope_note,chart_ok";
 const NORM = "NORM:*"; // mẫu PostgREST cho source_vintage của dòng chuẩn hóa
 const tickerOf = (v: unknown) => {
@@ -52,7 +53,14 @@ async function monitor(db: any, ticker: string, preview: boolean) {
   if (!all.length) return { ticker, mode: preview ? "preview" : "production", defs: [], obs: [], sources: {}, gaps: [], counts: { total: 0, verified: 0 } };
   const sectors = new Set(all.map((x: any) => (d.data ?? []).find((m: any) => m.metric_id === x.metric_id)?.sector));
   const defs = (d.data ?? []).filter((m: any) => sectors.has(m.sector));
-  const shown = all.filter((x: any) => x.preview_ok && (preview || x.status === "verified"));
+  // Bước 4b (23/12/2026): mỗi mã, chỉ tiêu, loại kỳ, kỳ, phạm vi chỉ hiện một số. Có dòng ưu tiên (is_preferred) thì production
+  // chỉ hiện dòng đó; preview vẫn hiện mọi dòng nhưng dòng ưu tiên đứng trước để bảng và biểu đồ lấy đúng số ưu tiên.
+  const seriesKey = (x: any) => [x.metric_id, x.period_type, x.period_start ?? "", x.period_end, x.scope].join("|");
+  const preferredKeys = new Set(all.filter((x: any) => x.is_preferred && x.status === "verified").map(seriesKey));
+  const shown = all
+    .filter((x: any) => x.preview_ok && (preview || x.status === "verified"))
+    .filter((x: any) => preview || !preferredKeys.has(seriesKey(x)) || x.is_preferred)
+    .sort((a: any, b: any) => a.period_end.localeCompare(b.period_end) || Number(Boolean(b.is_preferred)) - Number(Boolean(a.is_preferred)));
   const hiddenGaps = all.filter((x: any) => !x.preview_ok).map((x: any) => ({ metric_id: x.metric_id, period_type: x.period_type, period_end: x.period_end, reason: x.missing_reason || "Không dùng để hiển thị (khác định nghĩa hoặc là proxy)", value: x.value, unit: x.unit }));
   const has = new Set(shown.map((x: any) => x.metric_id));
   const missing = defs.filter((m: any) => m.is_core && !has.has(m.metric_id) && !hiddenGaps.some((g: any) => g.metric_id === m.metric_id))
