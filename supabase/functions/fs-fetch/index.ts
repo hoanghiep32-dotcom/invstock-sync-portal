@@ -14,7 +14,8 @@ import { cors, json, serviceClient, requireFounder, HttpError, sha256Hex } from 
 
 const BUCKET = "fs-documents";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
-const HOSE_ID: Record<string, number> = { FPT: 2129, KOS: 2223, MBB: 2481, NVL: 2219, PNJ: 2310 };
+// TCB 2779 thêm 23/12/2026 (lệnh Founder bước 6), lấy từ api.hsx.vn/l/api/v1/1/securities/stock?code=TCB.
+const HOSE_ID: Record<string, number> = { FPT: 2129, KOS: 2223, MBB: 2481, NVL: 2219, PNJ: 2310, TCB: 2779 };
 const MAX_BYTES = 60 * 1024 * 1024;
 
 type MediaFile = { fileName: string; fileType: string; filePath: string; publishDate: number; time: string; type: string };
@@ -141,7 +142,7 @@ Deno.serve(async (req) => {
     if (action === "fetch") return json({ success: true, ...(await doFetch(db, svc, body, actor)) });
     if (action === "list") {
       const { data, error } = await db.from("lib_fs_documents")
-        .select("doc_id,ticker,period_label,period_end,statement,source_page_url,pdf_sha256,pdf_bytes,disclosed_on,status,storage_path,file_name,fetched_at,stage_batch_key")
+        .select("doc_id,ticker,period_label,period_end,statement,source_page_url,hose_news_id,pdf_sha256,pdf_bytes,pdf_pages,disclosed_on,status,storage_path,file_name,fetched_at,stage_batch_key")
         .order("doc_id", { ascending: false }).limit(200);
       if (error) throw error;
       return json({ success: true, documents: data }, 200, { "Cache-Control": "no-store" });
