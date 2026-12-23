@@ -133,7 +133,7 @@ do $do$
 declare
   ptext constant text := $prop$@@PROPOSAL@@$prop$;
   mtext constant text := $man$@@MANIFEST@@$man$;
-  p jsonb; m jsonb; ids text[]; act text[]; held jsonb; rules text[] := '{}'; x jsonb; tr jsonb; mid text; res record; ex lib_registry_proposals;
+  p jsonb; m jsonb; ids text[]; act text[]; held jsonb; rules text[] := '{}'; mx jsonb; tr jsonb; mid text; res record; ex lib_registry_proposals;
   psha text; msha text;
 begin
   psha := encode(digest(convert_to(ptext, 'UTF8'), 'sha256'), 'hex');
@@ -181,8 +181,8 @@ begin
     'founder_ref', 'cmsg_016tfZrLx9ezjKtULUQ4yNeu3i4T43yZWLZmKXKevGR4BZ'));
 
   -- Quy tắc mới đúng theo đề xuất (typed_rule.action = PROPOSE_RULE), trừ mã giữ nháp.
-  for x in select * from jsonb_array_elements(p->'metrics') loop
-    mid := x->>'metric_id'; tr := x->'typed_rule';
+  for mx in select * from jsonb_array_elements(p->'metrics') loop
+    mid := mx->>'metric_id'; tr := mx->'typed_rule';
     if tr->>'action' = 'REFERENCE_STAGING_RULE' then
       if not exists (select 1 from lib_metric_rules where metric_id = mid and rule_version = (tr->>'parent_rule_version')::int and status = 'staging') then
         raise exception 'reg_33: % tham chiếu quy tắc v% không có, HOLD', mid, tr->>'parent_rule_version'; end if;
@@ -196,17 +196,17 @@ begin
       change_note, hold_only, limits, disposition, formula_reference_only)
     values (mid, 1, 'PNJ_V006_PROPOSAL', 'staging',
       array(select jsonb_array_elements_text(tr->'scope_allowed')), array(select jsonb_array_elements_text(tr->'allowed_period_types')), '[]'::jsonb,
-      jsonb_build_object('xor', '[]'::jsonb, 'optional', '{}'::jsonb) || tr->'dimensions', x->>'unit', case when x->>'unit' = '%' then null else x->>'currency' end,
-      coalesce((x->>'unit_scale')::numeric, 1), tr->>'sign', array(select jsonb_array_elements_text(tr->'allowed_nature')),
-      x->>'definition',
-      format('%s dòng %s (%s), trang PDF tham chiếu %s; phép đổi %s.', x->'source'->>'form', array_to_string(array(select jsonb_array_elements_text(x->'source'->'line_codes')), ' và '),
-             x->'source'->>'line_name_vi', x->'source'->>'pdf_page', x->>'transformation'),
-      concat_ws(' ', x->>'control', x->'missing_policy'->>'specific'),
+      jsonb_build_object('xor', '[]'::jsonb, 'optional', '{}'::jsonb) || tr->'dimensions', mx->>'unit', case when mx->>'unit' = '%' then null else mx->>'currency' end,
+      coalesce((mx->>'unit_scale')::numeric, 1), tr->>'sign', array(select jsonb_array_elements_text(tr->'allowed_nature')),
+      mx->>'definition',
+      format('%s dòng %s (%s), trang PDF tham chiếu %s; phép đổi %s.', mx->'source'->>'form', array_to_string(array(select jsonb_array_elements_text(mx->'source'->'line_codes')), ' và '),
+             mx->'source'->>'line_name_vi', mx->'source'->>'pdf_page', mx->>'transformation'),
+      concat_ws(' ', mx->>'control', mx->'missing_policy'->>'specific'),
       'REGISTRY_v006_PROPOSAL_PNJ_v001_2026-12-23.json', psha,
       jsonb_build_object((tr->'allowed_nature'->>0), tr->'dimensions'->'required'->'measurement_basis'->'allowed'),
       coalesce((tr->>'calculated_requires_lineage')::boolean, false),
       'Đề xuất v006 PNJ (Research 23/12/2026); lập theo lệnh Founder bước 9 mục 2. PROPOSED_STAGING_RULE.', false, '{}'::jsonb, 'PROPOSED_STAGING_RULE',
-      x->'formula_expr'->>'expression_text');
+      mx->'formula_expr'->>'expression_text');
     rules := rules || (mid || '@v1');
   end loop;
   if cardinality(rules) <> 5 then raise exception 'reg_33: số quy tắc mới % khác 5', cardinality(rules); end if;
