@@ -12,7 +12,8 @@
 //                                             kèm khối import_scope: chỉ mã active nhập được; nội dung = body::text,
 //                                             sha256 trên đúng chuỗi đó). Bộ quét lib-intel-drive tự đẩy file lên Cloud 2 / 04_SYNC_REPORTS.
 //   export_get { version }                    tải lại đúng từng byte, kiểm sha256
-//   export_approve_preview { version }        (chỉ Founder) số chỉ tiêu nhập được/chưa nhập được, sha256, khác biệt so với bản trước
+//   export_approve_preview { version }        (chỉ Founder) số chỉ tiêu nhập được/chưa nhập được, sha256, khác biệt so với bản trước;
+//                                             (reg_33) khối proposal: mã sẽ bật khi duyệt, mã giữ nháp và lý do
 //   export_approve { version, sha256, shown } (chỉ Founder) duyệt đúng sha256 vừa xem; ghi nhật ký kèm thông tin đã hiện.
 //                                             Website không bao giờ tự gọi; không tự đổi trạng thái mã.
 // (2026-12-22, reg_20) Luồng ghi theo lô: stage → Founder duyệt → áp vào kho chính → hoàn tác theo lô.
@@ -272,7 +273,7 @@ Deno.serve(async (req) => {
       if (top && top.version !== v) throw new HttpError(409, "not_latest");
       return json({ success: true, version: v, file_name: data.file_name, sha256: data.sha256, bytes: data.bytes, approval_status: data.approval_status,
         counts: data.manifest?.counts ?? null, import_scope: scope ? { counts: scope.counts, importable: (scope.importable ?? []).map((x: any) => x.metric_id), hold_only: (scope.importable ?? []).filter((x: any) => x.hold_only).map((x: any) => x.metric_id) } : null,
-        diff: data.manifest?.diff ?? null, predecessor: data.manifest?.predecessor ?? null, activation: data.manifest?.activation ?? null }, 200, { "Cache-Control": "no-store" });
+        diff: data.manifest?.diff ?? null, predecessor: data.manifest?.predecessor ?? null, activation: data.manifest?.activation ?? null, proposal: data.manifest?.proposal ?? null }, 200, { "Cache-Control": "no-store" });
     }
 
     if (a === "export_approve") {
