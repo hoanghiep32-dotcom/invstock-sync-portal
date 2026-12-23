@@ -28,3 +28,9 @@
 .reg-queue h3{margin:8px 0}
 .reg-table td code{white-space:nowrap}
 .reg-table td:first-child{min-width:150px}
+
+/* Lô ghi (reg_20) */
+.reg-batch-head { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line, #e3e0da); border-radius: 8px; margin: 8px 0 12px; }
+.reg-batch-counts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.reg-chip { border: 1px solid var(--line, #d9d5cc); background: transparent; border-radius: 999px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
+.reg-chip.on { background: #1f2937; color: #fff; border-color: #1f2937; }
