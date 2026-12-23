@@ -24,6 +24,8 @@
 //   pref_list                                 các đề xuất đổi dòng ưu tiên (reg_22) và trạng thái
 //   pref_apply { change_id, reason }          (chỉ Founder) chuyển cờ ưu tiên đúng như đề xuất, ghi lý do
 //   pref_revert { change_id, reason }         (chỉ Founder) trả hai dòng về như lúc đề xuất
+//   pref_set_apply { set_key, reason }        (chỉ Founder, reg_29) đặt dòng ưu tiên đầu tiên cho cả danh sách PREFSET:<lô>
+//   pref_set_revert { set_key, reason }       (chỉ Founder, reg_29) hoàn tác cả danh sách
 // (2026-12-17) catalog trả thêm quan hệ mã, quan hệ đối tượng, biên nhận lô Research.
 // Ngoài batch_apply/batch_rollback (qua hàm database lib_write_batch_*): không ghi lib_observations, không sửa gói gốc, không đổi trạng thái xác minh của quan sát.
 import { cors, json, serviceClient, requireAdmin, requireFounder, HttpError, sha256Hex } from "../_shared/common.ts";
@@ -309,8 +311,24 @@ Deno.serve(async (req) => {
       const { data, error } = await db.rpc(a === "pref_apply" ? "lib_pref_change_apply" : "lib_pref_change_revert", { p_change: id, p_actor: founder, p_reason: reason });
       if (error) {
         const m = String(error.message ?? "");
-        const k = ["not_founder", "change_not_found", "change_not_proposed", "change_not_applied", "rows_changed_since_proposal", "preferred_count_changed", "reason_required"].find((x) => m.includes(x));
+        const k = ["not_founder", "change_not_found", "change_not_proposed", "change_not_applied", "rows_changed_since_proposal", "preferred_count_changed", "reason_required", "use_set_functions"].find((x) => m.includes(x));
         if (k) throw new HttpError(k === "not_founder" ? 403 : k === "change_not_found" ? 404 : 409, k);
+        throw error;
+      }
+      return json({ success: true, result: data });
+    }
+
+    if (a === "pref_set_apply" || a === "pref_set_revert") {
+      const founder = await requireFounder(req, svc);
+      const key = String(body.set_key ?? "");
+      if (!/^PREFSET:[A-Za-z0-9_.-]{1,120}$/.test(key)) throw new HttpError(400, "invalid_set_key");
+      const reason = text(body.reason, 500);
+      if (!reason) throw new HttpError(400, "reason_required");
+      const { data, error } = await db.rpc(a === "pref_set_apply" ? "lib_pref_set_apply" : "lib_pref_set_revert", { p_set: key, p_actor: founder, p_reason: reason });
+      if (error) {
+        const m = String(error.message ?? "");
+        const k = ["not_founder", "set_not_proposed", "set_not_applied", "rows_changed_since_proposal", "series_already_preferred", "preferred_count_changed", "reason_required"].find((x) => m.includes(x));
+        if (k) throw new HttpError(k === "not_founder" ? 403 : 409, k);
         throw error;
       }
       return json({ success: true, result: data });

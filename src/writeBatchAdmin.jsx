@@ -14,36 +14,71 @@ const ERR = {
   revert_preference_change_first: 'Một dòng của lô đang là dòng ưu tiên: hoàn tác lần đổi ưu tiên trước.',
   rows_changed_since_proposal: 'Hai dòng đã đổi so với lúc đề xuất, chưa làm gì.', change_not_proposed: 'Đề xuất này không còn ở trạng thái chờ duyệt.',
   change_not_applied: 'Lần đổi này chưa áp.', preferred_count_changed: 'Số dòng ưu tiên thay đổi, đã hủy.',
+  set_not_proposed: 'Danh sách này không còn chờ duyệt.', set_not_applied: 'Danh sách này chưa áp.',
+  series_already_preferred: 'Một chuỗi trong danh sách đã có dòng ưu tiên, chưa làm gì.', use_set_functions: 'Dòng này thuộc danh sách: duyệt hoặc hoàn tác cả danh sách.',
 }
 const PSTATUS = { proposed: 'Chờ Founder duyệt', applied: 'Đã đổi', reverted: 'Đã hoàn tác', withdrawn: 'Đã rút' }
 
 // Đổi dòng ưu tiên (reg_22): mỗi đề xuất chuyển cờ giữa đúng hai dòng cùng chỉ tiêu, kỳ, phạm vi. Founder duyệt kèm lý do; hoàn tác được.
 function PreferenceChanges({ call }) {
   const [items, setItems] = useState(null)
+  const [open, setOpen] = useState({})
   const load = useCallback(async () => { const r = await call({ action: 'pref_list' }); if (r) setItems(r.changes) }, [call])
   useEffect(() => { load() }, [load])
   const act = async (c, action) => {
     const head = action === 'pref_apply'
-      ? `Chuyển cờ ưu tiên ${c.ticker} ${c.metric_id} ${PT[c.period_type] || c.period_type} ${c.period_end}\ntừ ${fmt(c.from.value)} (${c.from.source_vintage})\nsang ${fmt(c.to.value)} (${c.to.source_vintage}).\nDòng mới được đánh dấu đã duyệt (verified) bởi Founder. Không xóa dòng nào, không đổi dòng ưu tiên khác.`
-      : `Hoàn tác lần đổi #${c.change_id}: trả cờ ưu tiên về ${fmt(c.from.value)} (${c.from.source_vintage}).`
+      ? `Chuyển cờ ưu tiên ${c.ticker} ${c.metric_id} ${PT[c.period_type] || c.period_type} ${c.period_end}\ntừ ${fmt(c.from?.value)} (${c.from?.source_vintage})\nsang ${fmt(c.to.value)} (${c.to.source_vintage}).\nDòng mới được đánh dấu đã duyệt (verified) bởi Founder. Không xóa dòng nào, không đổi dòng ưu tiên khác.`
+      : `Hoàn tác lần đổi #${c.change_id}: trả cờ ưu tiên về ${fmt(c.from?.value)} (${c.from?.source_vintage}).`
     const reason = window.prompt(`${head}\n\nLý do (bắt buộc):`)
     if (!reason || !reason.trim()) return
     const r = await call({ action, change_id: c.change_id, reason: reason.trim() })
     if (r) { toast(action === 'pref_apply' ? 'Đã chuyển cờ ưu tiên' : 'Đã hoàn tác'); load() }
   }
+  // Danh sách (reg_29): đặt dòng ưu tiên đầu tiên cho các chuỗi chưa có dòng ưu tiên, Founder duyệt cả danh sách một lần.
+  const actSet = async (g, action) => {
+    const n = g.rows.length
+    const head = action === 'pref_set_apply'
+      ? `Duyệt danh sách ${g.key}: đặt ${n} dòng làm dòng ưu tiên đầu tiên (chuỗi chưa có dòng ưu tiên).\nCác dòng được đánh dấu đã duyệt (verified) bởi Founder. Không đổi giá trị, không đổi dòng ưu tiên đang có.`
+      : `Hoàn tác danh sách ${g.key}: bỏ cờ ưu tiên của ${n} dòng, trả về đúng như lúc đề xuất.`
+    const reason = window.prompt(`${head}\n\nLý do (bắt buộc):`)
+    if (!reason || !reason.trim()) return
+    const r = await call({ action, set_key: g.key, reason: reason.trim() })
+    if (r) { toast(action === 'pref_set_apply' ? `Đã đặt ${r.result.applied} dòng ưu tiên` : `Đã hoàn tác ${r.result.reverted} dòng`); load() }
+  }
   if (!items || items.length === 0) return null
+  const singles = items.filter(c => !c.set_key)
+  const groups = []
+  for (const c of items.filter(c => c.set_key)) {
+    let g = groups.find(x => x.key === c.set_key && x.status === c.status)
+    if (!g) groups.push(g = { key: c.set_key, status: c.status, rows: [] })
+    g.rows.push(c)
+  }
   return <div className="reg-pref">
     <h4>Đổi dòng ưu tiên</h4>
-    <table className="reg-table"><thead><tr><th>#</th><th>Chỉ tiêu</th><th>Kỳ</th><th>Dòng ưu tiên hiện tại</th><th>Đề xuất chuyển sang</th><th>Lý do đề xuất</th><th>Trạng thái</th><th></th></tr></thead>
-      <tbody>{items.map(c => <tr key={c.change_id}>
+    {groups.map(g => <div key={g.key + g.status} className="reg-pref-set">
+      <div className="reg-form-actions">
+        <b>{g.key}</b> <span className={`reg-pill ${g.status === 'applied' ? 'ok' : g.status === 'proposed' ? 'wait' : 'no'}`}>{PSTATUS[g.status]}</span>
+        <span className="small muted">{g.rows.length} chuỗi chưa có dòng ưu tiên · {g.rows[0].reason}</span>
+        {g.status === 'proposed' && <button className="primary" onClick={() => actSet(g, 'pref_set_apply')}>Duyệt cả danh sách (Founder)</button>}
+        {g.status === 'applied' && <button className="link-btn" onClick={() => actSet(g, 'pref_set_revert')}>Hoàn tác danh sách (Founder)</button>}
+        <button className="link-btn" onClick={() => setOpen(o => ({ ...o, [g.key + g.status]: !o[g.key + g.status] }))}>{open[g.key + g.status] ? 'Ẩn' : 'Xem'} {g.rows.length} dòng</button>
+      </div>
+      {open[g.key + g.status] && <table className="reg-table"><thead><tr><th>#</th><th>Chỉ tiêu</th><th>Kỳ</th><th>Dòng sẽ là ưu tiên</th></tr></thead>
+        <tbody>{[...g.rows].sort((a, b) => a.change_id - b.change_id).map(c => <tr key={c.change_id}>
+          <td>{c.change_id}</td><td>{c.ticker} · {c.metric_id}</td><td>{PT[c.period_type] || c.period_type} {c.period_end}</td>
+          <td>{fmt(c.to.value)} {c.to.unit} <span className="muted small">{c.to.source_vintage}{c.to.is_preferred ? ' · ưu tiên' : ''}</span><div className="muted small">{c.to.source_locator}</div></td>
+        </tr>)}</tbody></table>}
+    </div>)}
+    {singles.length > 0 && <table className="reg-table"><thead><tr><th>#</th><th>Chỉ tiêu</th><th>Kỳ</th><th>Dòng ưu tiên hiện tại</th><th>Đề xuất chuyển sang</th><th>Lý do đề xuất</th><th>Trạng thái</th><th></th></tr></thead>
+      <tbody>{singles.map(c => <tr key={c.change_id}>
         <td>{c.change_id}</td><td>{c.ticker} · {c.metric_id}</td><td>{PT[c.period_type] || c.period_type} {c.period_end}</td>
-        <td>{fmt(c.from.value)} <span className="muted small">{c.from.source_vintage}{c.from.is_preferred ? ' · ưu tiên' : ''}</span></td>
+        <td>{fmt(c.from?.value)} <span className="muted small">{c.from?.source_vintage}{c.from?.is_preferred ? ' · ưu tiên' : ''}</span></td>
         <td>{fmt(c.to.value)} <span className="muted small">{c.to.source_vintage}{c.to.is_preferred ? ' · ưu tiên' : ''}</span><div className="muted small">{c.to.source_locator}</div></td>
         <td className="small">{c.reason}{c.approval_reason ? <div className="muted">Founder: {c.approval_reason}</div> : null}{c.revert_reason ? <div className="muted">Hoàn tác: {c.revert_reason}</div> : null}</td>
         <td><span className={`reg-pill ${c.status === 'applied' ? 'ok' : c.status === 'proposed' ? 'wait' : 'no'}`}>{PSTATUS[c.status]}</span></td>
         <td>{c.status === 'proposed' && <button className="primary" onClick={() => act(c, 'pref_apply')}>Duyệt đổi ưu tiên (Founder)</button>}
           {c.status === 'applied' && <button className="link-btn" onClick={() => act(c, 'pref_revert')}>Hoàn tác (Founder)</button>}</td>
-      </tr>)}</tbody></table>
+      </tr>)}</tbody></table>}
   </div>
 }
 const fmt = v => v === null || v === undefined ? '—' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 6 })
