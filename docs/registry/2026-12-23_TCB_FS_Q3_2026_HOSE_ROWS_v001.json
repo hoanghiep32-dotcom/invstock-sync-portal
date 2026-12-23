@@ -1,0 +1,726 @@
+[
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_ASSETS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 1318165.136,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 7, B02a, Tổng tài sản 1.318.165.136 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-01"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_DEPOSITS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 661390.195,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 8, B02a, TM 18 Tiền gửi của khách hàng 661.390.195 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-02"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_INTERBANK",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 181660.136,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "balance_side": "LIABILITY"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 8, B02a, TM 17 Tiền gửi và vay các tổ chức tài chính, các TCTD khác 181.660.136 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-03"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_SECURITIES",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 237047.138,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "balance_side": "LIABILITY"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 8, B02a, TM 20 Phát hành giấy tờ có giá 237.047.138 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-04"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_EQUITY",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 197324.622,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 8, B02a, Tổng vốn chủ sở hữu 197.324.622 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-05"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_NCI",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 10237.651,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 8, B02a, Lợi ích cổ đông không kiểm soát 10.237.651 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-06"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_CHARTER_CAPITAL",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "issuer",
+  "value": 70862.404,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 8, B02a, TM 23 Vốn điều lệ 70.862.404 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-07"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_LOANS_RESEARCH",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 868473.392,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "loan_book_basis": "CUSTOMER_PLUS_MARGIN_ADVANCES",
+   "loan_book_definition": "TM 9 hợp nhất TCB, cho vay khách hàng gộp gồm cho vay hoạt động ký quỹ và ứng trước tiền bán của khách hàng (54.739.638 triệu)."
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 47, TM 9, tổng cho vay khách hàng gồm ký quỹ và ứng trước 868.473.392 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-08"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_CUSTOMER_LOANS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 813733.754,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "loan_book_basis": "GROSS_CUSTOMER_LOANS_EX_MARGIN"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 47, TM 9.1, dư nợ được phân loại không gồm ký quỹ và ứng trước 813.733.754 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-09"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_LLR",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 11832.114,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "loan_book_basis": "OTHER_SOURCE_DOCUMENTED_RESEARCH_BOOK",
+   "provision_basis": "TM 10 số dư dự phòng rủi ro cho vay khách hàng: chung 6.062.872, cụ thể 5.763.332, cho vay ký quỹ và ứng trước 5.910 triệu. Tách khỏi chi phí trong kỳ.",
+   "loan_book_definition": "TM 10 BCTC hợp nhất TCB. Dự phòng cho toàn bộ cho vay khách hàng theo TM 9, gồm phần dự phòng riêng cho ký quỹ và ứng trước."
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 7 B02a và trang PDF 49 TM 10, Dự phòng rủi ro cho vay khách hàng 11.832.114 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-10"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_RE_LOANS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 204383.644,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "industry_basis": "REAL_ESTATE_BUSINESS_AS_CLASSIFIED",
+   "loan_book_definition": "TM 9.3 TCB, dòng Hoạt động kinh doanh bất động sản thuộc Cho vay các tổ chức kinh tế; không gồm cho vay cá nhân. Tỷ trọng công bố tính trên dư nợ được phân loại 813.733.754 triệu, không gồm ký quỹ và ứng trước."
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 48, TM 9.3, Hoạt động kinh doanh bất động sản 204.383.644 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-11"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_RE_LOANS_SHARE",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 25.12,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "industry_basis": "REAL_ESTATE_BUSINESS_AS_CLASSIFIED",
+   "loan_book_definition": "TM 9.3 TCB, dòng Hoạt động kinh doanh bất động sản thuộc Cho vay các tổ chức kinh tế; không gồm cho vay cá nhân. Tỷ trọng công bố tính trên dư nợ được phân loại 813.733.754 triệu, không gồm ký quỹ và ứng trước."
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 48, TM 9.3, Hoạt động kinh doanh bất động sản 25,12%",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-12"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_LDR_PROXY",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 131.31029134775727,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED_MATCHED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "loan_book_basis": "CUSTOMER_PLUS_MARGIN_ADVANCES",
+   "loan_book_definition": "TM 9 hợp nhất TCB, cho vay khách hàng gộp gồm cho vay hoạt động ký quỹ và ứng trước tiền bán của khách hàng (54.739.638 triệu)."
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 47 và 8, 868.473.392/661.390.195",
+  "lineage": {
+   "method": "tổng cho vay TM 9/tiền gửi khách hàng ×100",
+   "inputs": {
+    "loans_research_mn": 868473392,
+    "deposits_mn": 661390195
+   },
+   "denominator": 661390195
+  },
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-13"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_NII",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 11700.026,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, quý III/2026, Thu nhập lãi thuần 11.700.026 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-14"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_NII",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 31985.081,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, kỳ chín tháng kết thúc 30/9/2026, Thu nhập lãi thuần 31.985.081 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-15"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_FEE_INCOME",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 3614.72,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, quý III/2026, Lãi thuần từ hoạt động dịch vụ 3.614.720 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-16"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_FEE_INCOME",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 10425.375,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, kỳ chín tháng kết thúc 30/9/2026, Lãi thuần từ hoạt động dịch vụ 10.425.375 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-17"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_OPEX",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 5295.242,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "expense_basis": "NET_OPERATING_EXPENSE_POSITIVE"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, quý III/2026, Chi phí hoạt động (số dương) 5.295.242 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-18"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_OPEX",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 13784.381,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "expense_basis": "NET_OPERATING_EXPENSE_POSITIVE"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, kỳ chín tháng kết thúc 30/9/2026, Chi phí hoạt động (số dương) 13.784.381 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-19"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_PPOP",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 11292.473,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, quý III/2026, Lợi nhuận thuần từ hoạt động kinh doanh trước chi phí dự phòng rủi ro tín dụng 11.292.473 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-20"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_PPOP",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 31419.389,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, kỳ chín tháng kết thúc 30/9/2026, Lợi nhuận thuần từ hoạt động kinh doanh trước chi phí dự phòng rủi ro tín dụng 31.419.389 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-21"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_PROVISION_EXP",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 917.105,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "expense_basis": "NET_CREDIT_PROVISION_EXPENSE_POSITIVE"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, quý III/2026, Chi phí dự phòng rủi ro tín dụng (số dương) 917.105 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-22"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_PROVISION_EXP",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 2504.035,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "expense_basis": "NET_CREDIT_PROVISION_EXPENSE_POSITIVE"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, kỳ chín tháng kết thúc 30/9/2026, Chi phí dự phòng rủi ro tín dụng (số dương) 2.504.035 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-23"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_PBT",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 10375.368,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, quý III/2026, Tổng lợi nhuận trước thuế 10.375.368 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-24"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_PBT",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 28915.354,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, kỳ chín tháng kết thúc 30/9/2026, Tổng lợi nhuận trước thuế 28.915.354 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-25"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_NPAT_PARENT",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 7942.932,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, quý III/2026, Lợi nhuận thuần của cổ đông của Ngân hàng 7.942.932 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-26"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_NPAT_PARENT",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 21964.072,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, kỳ chín tháng kết thúc 30/9/2026, Lợi nhuận thuần của cổ đông của Ngân hàng 21.964.072 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-27"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_NONII",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 4887.689,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "CALCULATED_MATCHED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, quý III/2026, Tổng thu nhập hoạt động 16.587.715 trừ Thu nhập lãi thuần 11.700.026 triệu",
+  "lineage": {
+   "method": "tổng thu nhập hoạt động − thu nhập lãi thuần",
+   "inputs": {
+    "toi_mn": 16587715,
+    "nii_mn": 11700026
+   }
+  },
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-28"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_CIR",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 31.922672893765053,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED_MATCHED"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, quý III/2026, Chi phí hoạt động 5.295.242/Tổng thu nhập hoạt động 16.587.715 triệu",
+  "lineage": {
+   "method": "chi phí hoạt động/tổng thu nhập hoạt động ×100",
+   "inputs": {
+    "opex_mn": 5295242,
+    "toi_mn": 16587715
+   },
+   "denominator": 16587715
+  },
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-29"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_NONII",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 13218.689,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "CALCULATED_MATCHED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, kỳ chín tháng kết thúc 30/9/2026, Tổng thu nhập hoạt động 45.203.770 trừ Thu nhập lãi thuần 31.985.081 triệu",
+  "lineage": {
+   "method": "tổng thu nhập hoạt động − thu nhập lãi thuần",
+   "inputs": {
+    "toi_mn": 45203770,
+    "nii_mn": 31985081
+   }
+  },
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-30"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_CIR",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 30.493874736554055,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED_MATCHED"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 10, B03a, kỳ chín tháng kết thúc 30/9/2026, Chi phí hoạt động 13.784.381/Tổng thu nhập hoạt động 45.203.770 triệu",
+  "lineage": {
+   "method": "chi phí hoạt động/tổng thu nhập hoạt động ×100",
+   "inputs": {
+    "opex_mn": 13784381,
+    "toi_mn": 45203770
+   },
+   "denominator": 45203770
+  },
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-31"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_PROVISION_USED",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 1170.823,
+  "unit": "tỷ VND",
+  "dims": {
+   "geography": "ALL"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 49, TM 10, kỳ chín tháng 2026, Sử dụng dự phòng trong kỳ 1.170.823 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_v001-32"
+ }
+]
