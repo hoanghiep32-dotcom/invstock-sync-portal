@@ -5,7 +5,12 @@
 --    xem, duyệt và áp; không dựa vào cột content_sha256 ghi sẵn. Chỉ cho lô đăng ký từ nay (hash_version 2). Lô đã có giữ bản 1
 --    (MBB_FS_Q3_2026_HOSE_v001 đã áp, mã băm 20fd16e0… không đổi) và vẫn hoàn tác được.
 -- 3) Truy vết (phần không cần cột mới): khi áp, chép content_sha256 của dòng stage sang dòng kho chính; bổ sung content_sha256
---    cho 36 dòng đã áp của lô MBB (chỉ điền cột đang trống, không đổi gì khác). Cột mã tài liệu BCTC chờ Founder đồng ý.
+--    cho 36 dòng đã áp của lô MBB (chỉ điền cột đang trống, không đổi gì khác).
+--    Cột mới fs_doc_id (khóa ngoại tới sổ tài liệu lib_fs_documents): Founder đồng ý thêm (thẻ quyết định 23/12/2026 11:29 VN).
+--    Khi áp, chép mã tài liệu của lô; bổ sung cho 36 dòng đã áp (doc 3, BCTC hợp nhất quý III/2026 MBB bản HOSE).
+
+alter table invstock.lib_observations add column if not exists fs_doc_id bigint references invstock.lib_fs_documents(doc_id);
+create index if not exists lib_observations_fs_doc_id on invstock.lib_observations (fs_doc_id) where fs_doc_id is not null;
 
 -- ---------- Chốt chặn dòng BATCH: cho phép đúng hai loại cập nhật có ngữ cảnh ----------
 create or replace function invstock.lib_obs_batch_guard() returns trigger language plpgsql set search_path to 'invstock', 'public' as $f$
@@ -26,8 +31,8 @@ begin
       if (to_jsonb(new) - array(select jsonb_array_elements_text(keep))) = (to_jsonb(old) - array(select jsonb_array_elements_text(keep))) then return new; end if;
     end if;
     -- Truy vết: chỉ điền cột truy vết đang trống.
-    if tctx = 'on' and old.content_sha256 is null
-       and (to_jsonb(new) - 'content_sha256') = (to_jsonb(old) - 'content_sha256') then return new; end if;
+    if tctx = 'on' and old.content_sha256 is null and old.fs_doc_id is null
+       and (to_jsonb(new) - 'content_sha256' - 'fs_doc_id') = (to_jsonb(old) - 'content_sha256' - 'fs_doc_id') then return new; end if;
     raise exception 'batch_guard: batch rows are immutable (needs a separately approved decision)' using errcode = 'P0001';
   end if;
   return new;
@@ -231,9 +236,9 @@ begin
             join jsonb_array_elements(pv->'row_detail') d on d->>'source_obs_id' = st.source_obs_id and (d->>'will_apply')::boolean
            where st.stage_batch = p_batch order by st.source_obs_id loop
     insert into lib_observations (ticker, exchange, metric_id, period_type, period_start, period_end, scope, definition_version, value, unit, missing_reason,
-      dims, source_vintage, is_preferred, origin, nature, status, source_locator, source_obs_id, source_disclosed_on, created_by, method, lineage, content_sha256)
+      dims, source_vintage, is_preferred, origin, nature, status, source_locator, source_obs_id, source_disclosed_on, created_by, method, lineage, content_sha256, fs_doc_id)
     values (r.ticker, coalesce(r.exchange, 'HOSE'), r.metric_id, r.period_type, r.period_start, r.period_end, r.scope, r.definition_version, r.value, r.unit, r.missing_reason,
-      r.dims, 'BATCH:' || p_batch, false, r.origin, r.nature, 'candidate', r.source_locator, r.source_obs_id, r.source_disclosed_on, 'batch:' || p_batch, 'write_batch', r.lineage, r.content_sha256)
+      r.dims, 'BATCH:' || p_batch, false, r.origin, r.nature, 'candidate', r.source_locator, r.source_obs_id, r.source_disclosed_on, 'batch:' || p_batch, 'write_batch', r.lineage, r.content_sha256, b.fs_doc_id)
     returning obs_id into new_id;
     insert into lib_write_batch_rows (batch_key, obs_id, source_obs_id) values (p_batch, new_id, r.source_obs_id);
     n := n + 1;
@@ -266,13 +271,15 @@ end $$;
 -- ---------- 3) Truy vết: bổ sung content_sha256 cho 36 dòng đã áp (chỉ điền ô trống) ----------
 do $$ declare n int; begin
   perform set_config('invstock.trace_ctx', 'on', true);
-  update invstock.lib_observations o set content_sha256 = st.content_sha256
-    from invstock.lib_write_batch_rows w join invstock.lib_observations_stage st on st.stage_batch = w.batch_key and st.source_obs_id = w.source_obs_id
-   where w.obs_id = o.obs_id and o.content_sha256 is null and st.content_sha256 is not null;
+  update invstock.lib_observations o set content_sha256 = st.content_sha256, fs_doc_id = b.fs_doc_id
+    from invstock.lib_write_batch_rows w join invstock.lib_write_batches b using (batch_key)
+      join invstock.lib_observations_stage st on st.stage_batch = w.batch_key and st.source_obs_id = w.source_obs_id
+   where w.obs_id = o.obs_id and b.status = 'applied' and o.content_sha256 is null and o.fs_doc_id is null
+     and st.content_sha256 is not null and b.fs_doc_id is not null;
   get diagnostics n = row_count;
   perform set_config('invstock.trace_ctx', '', true);
   if n <> (select count(*) from invstock.lib_write_batch_rows w join invstock.lib_write_batches b using (batch_key) where b.status = 'applied') then
     raise exception 'trace backfill count %', n; end if;
   insert into invstock.lib_registry_log (object, object_id, action, actor, before, after)
-  values ('batch', 'MBB_FS_Q3_2026_HOSE_v001', 'trace_backfill_content_sha256', null, null, jsonb_build_object('rows', n, 'note', 'Lệnh Founder 23/12 bước 4 mục 3; chỉ điền content_sha256 đang trống.'));
+  values ('batch', 'MBB_FS_Q3_2026_HOSE_v001', 'trace_backfill', null, null, jsonb_build_object('rows', n, 'columns', '["content_sha256","fs_doc_id"]'::jsonb, 'note', 'Lệnh Founder 23/12 bước 4 mục 3; chỉ điền hai cột truy vết đang trống.'));
 end $$;

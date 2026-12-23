@@ -1,6 +1,6 @@
 -- reg_22 down: trả chốt chặn, hàm mã băm, đăng ký, áp, hoàn tác về bản reg_20; gỡ luồng đổi ưu tiên.
 -- Từ chối nếu còn lần đổi ưu tiên đang áp (phải hoàn tác bằng lib_pref_change_revert trước) hoặc đã có lô mã băm bản 2.
--- Giữ: bảng lib_preference_changes (lịch sử), cột hash_version, content_sha256 đã bổ sung cho 36 dòng (chỉ là cột truy vết).
+-- Giữ: bảng lib_preference_changes (lịch sử), cột hash_version, content_sha256 và cột fs_doc_id đã bổ sung cho 36 dòng (chỉ là cột truy vết; bỏ cột cần quyết định riêng).
 do $$ begin
   if exists (select 1 from invstock.lib_preference_changes where status = 'applied') then raise exception 'preference change still applied'; end if;
   if exists (select 1 from invstock.lib_write_batches where hash_version = 2) then raise exception 'v2 batches exist'; end if;
