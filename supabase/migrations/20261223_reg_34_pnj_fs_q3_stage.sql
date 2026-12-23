@@ -21,7 +21,7 @@ begin
   if not exists (select 1 from lib_registry_exports where version = 6 and body->'proposal'->>'proposal_id' = 'REGISTRY_v006_PROPOSAL_PNJ_v001') then
     raise exception 'reg_34: chưa có v006 từ đề xuất PNJ, dừng'; end if;
   if exists (select 1 from jsonb_array_elements(rows) e where e->>'metric_id' = 'CORP_BORROWINGS_TOTAL'
-             or not (e->>'metric_id' = any ((select activate_ids from lib_registry_proposals where proposal_id = 'REGISTRY_v006_PROPOSAL_PNJ_v001')))) then
+             or not (e->>'metric_id' = any (coalesce((select activate_ids from lib_registry_proposals where proposal_id = 'REGISTRY_v006_PROPOSAL_PNJ_v001'), '{}'::text[])))) then
     raise exception 'reg_34: có dòng ngoài 19 mã bật của v006, dừng'; end if;
   select count(*) into n_valid from jsonb_array_elements(rows) e where lib_registry_validate_obs(e)->>'status' = 'valid';
   if exists (select 1 from jsonb_array_elements(rows) e where lib_registry_validate_obs(e)->>'status' = 'reject') then
