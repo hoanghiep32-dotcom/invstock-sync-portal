@@ -10,5 +10,5 @@ for tag in (b"$prop$", b"$man$"):
     assert tag not in P and tag not in M
 tpl = (root / "scripts/registry/sql/reg_36_core.sql").read_text(encoding="utf-8")
 out = tpl.replace("@@PROPOSAL@@", P.decode("utf-8")).replace("@@MANIFEST@@", M.decode("utf-8"))
-(root / "supabase/migrations/20261223_reg_36_registry_v006_pnj_proposal.sql").write_text(out, encoding="utf-8")
+(root / "supabase/migrations/20261224_reg_36_registry_v006_pnj_v002.sql").write_text(out, encoding="utf-8")
 print(len(out.encode()))
