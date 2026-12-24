@@ -216,13 +216,14 @@ begin
     n := n + 1;
     if nullif(btrim(coalesce(w->>'watch_key', '')), '') is null then raise exception 'intel: watch_update_without_watch_key'; end if;
     -- Luôn ra đúng một dòng (giá trị null khi watch_key chưa có trong THESIS nào).
-    select p.metric, p.metric_id, p.hyp_key, p.metric_ids, p.input_metric_ids into v_parent
+    select p.metric, p.metric_id, p.hyp_key, p.registry_status into v_parent
       from (select 1) one left join lateral (
-        select x.metric, x.metric_id, x.hyp_key, x.metric_ids, x.input_metric_ids from intel_watch x join intel_runs rr on rr.run_id = x.run_id
+        select x.metric, x.metric_id, x.hyp_key, x.registry_status from intel_watch x join intel_runs rr on rr.run_id = x.run_id
         where x.ticker = v_ticker and x.watch_key = w->>'watch_key' and rr.package_type = 'THESIS' and rr.sandbox = v_sandbox
         order by rr.created_at desc limit 1) p on true;
-    v_ids := array_remove(array[nullif(coalesce(nullif(w->>'metric_id', ''), v_parent.metric_id), '')], null)
-          || coalesce(v_parent.metric_ids, '{}') || coalesce(v_parent.input_metric_ids, '{}');
+    -- Trạng thái Registry: mọi mã chỉ tiêu của ngưỡng gốc (kể cả trong comparison.tests) cộng mã gửi kèm, đọc lại tại lúc nhận.
+    v_ids := array_remove(array[nullif(w->>'metric_id', ''), nullif(v_parent.metric_id, '')], null)
+          || coalesce((select array_agg(k) from jsonb_object_keys(coalesce(v_parent.registry_status, '{}'::jsonb)) k), '{}');
     v_reg := intel_metric_status(v_ids);
     v_gated := exists (select 1 from jsonb_each_text(v_reg) kv where kv.value <> 'active');
     insert into intel_watch(run_id, ticker, metric, watch_key, hyp_key, metric_id, observed_value, period, breached, breached_basis, status, registry_status,
