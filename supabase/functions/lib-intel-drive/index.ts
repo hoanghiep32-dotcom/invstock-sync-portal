@@ -19,6 +19,9 @@
 //   _TRUOC_QUY_UOC giữ file trao đổi trước quy ước, bộ quét không đọc.
 //   Lệnh 13b (24/12/2026): gói THESIS / DAILY (update.json có package_type) đi qua intel_ingest_v2. Làn thử
 //   <gốc>/_SANDBOX/01_INTELLIGENCE/<MÃ>/.../READY.json được nhận như gói sandbox (không bao giờ xuất bản, sự kiện mang tiền tố SANDBOX-).
+//   Lệnh 13c (24/12/2026): gói tệp phẳng trong 01_INTELLIGENCE/<MÃ>/ (<MÃ>_<THESIS|DAILY>_<YYYYMMDD>_vNNN.json + .md + _MANIFEST.json),
+//   cờ sẵn sàng ready=true trong manifest (xem _shared/intel_flat.ts). THESIS nhập staged, Founder kích hoạt; DAILY chỉ nối nền đã kích hoạt.
+//   Gói accepted được chuyển (giữ ID, tên, nội dung) vào 01_INTELLIGENCE/<MÃ>/_DA_NHAN; gói hold / rejected / no_op để nguyên.
 //
 // GET  ?code&state                     callback OAuth từ Google → lưu token → quay về trang Admin
 // POST { action: "status" }            (admin) trạng thái kết nối, biên nhận gần đây, các revision lịch
@@ -32,7 +35,8 @@ import { cors, json, serviceClient, requireAdmin, HttpError, sha256Hex } from ".
 import { packageOf, packageType, validate, validateV2 } from "../_shared/intel.ts";
 import { readZip } from "../../../src/zipRead.js";
 import { buildSiteStatus, SITE_STATUS_FILE, SITE_STATUS_KIND } from "./site_status.ts";
-import { archiveAccepted, inventory, runMoves } from "./cloud2.ts";
+import { archiveAccepted, inventory, runMoves, RECEIVED } from "./cloud2.ts";
+import { parseFlatName, checkFlatManifest, synthFlat, isProvisional, type FlatName } from "../_shared/intel_flat.ts";
 
 const SCOPE = "openid email https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -320,6 +324,8 @@ async function scan(db: any) {
     if (!data) todo.push(r);
   }
   todo.sort((a, b) => String(a.file.modifiedTime).localeCompare(String(b.file.modifiedTime)));
+  // 2b) Gói tệp phẳng (lệnh 13c): THESIS trước DAILY, cũ trước mới
+  detail.flat = intelId ? await flatLane(db, drive, intelId, receiptsId).catch((e) => ({ error: (e as Error).message })) : [];
   for (const r of todo.slice(0, MAX_PER_SCAN)) (detail.packages as any[]).push(await ingestOne(db, drive, r, receiptsId));
   detail.ready_found = ready.length;
   detail.pending_after = Math.max(0, todo.length - MAX_PER_SCAN);
@@ -431,7 +437,7 @@ async function ingestOne(db: any, drive: Drive, r: Ready, receiptsId?: string) {
   }
   const at = new Date().toISOString();
   const receipt = {
-    kind: "INTELLIGENCE_RECEIPT", receipt_version: "0.2", scanner: "lib-intel-drive v13",
+    kind: "INTELLIGENCE_RECEIPT", receipt_version: "0.2", scanner: "lib-intel-drive v15",
     delivery_key: deliveryKey, ticker: r.ticker, run_key: runKey, folder_path: r.path, package_type: pkgType, sandbox: r.sandbox,
     ready_file_id: r.file.id, ready_md5: r.file.md5Checksum ?? null,
     status, errors, warnings, manifest_sha256: manifestSha, package_sha256: pkgSha,
@@ -446,6 +452,152 @@ async function ingestOne(db: any, drive: Drive, r: Ready, receiptsId?: string) {
   await db.from("intel_receipts").upsert({ ready_file_id: r.file.id, ready_md5: r.file.md5Checksum ?? "", folder_id: r.folder, folder_path: r.path, ticker: r.ticker,
     run_key: runKey, status, errors, warnings, package_sha256: pkgSha, run_id: runId, policy_result: policy, receipt_file_id: receiptFile }, { onConflict: "ready_file_id,ready_md5", ignoreDuplicates: true });
   return { path: r.path, status, errors: errors.slice(0, 5), policy, package_type: pkgType, sandbox: r.sandbox };
+}
+
+/* ---------- Gói tệp phẳng (lệnh 13c) ---------- */
+
+const MAX_FLAT_PER_SCAN = 10;
+
+async function flatLane(db: any, drive: Drive, intelId: string, receiptsId?: string) {
+  const out: unknown[] = [];
+  const tickers = (await drive.list(`'${q(intelId)}' in parents and trashed = false and mimeType = '${FOLDER}'`, "id,name"))
+    .filter((f: any) => /^[A-Z0-9]{2,10}$/.test(f.name));
+  const found: { file: any; folder: string; ticker: string; n: FlatName }[] = [];
+  for (const t of tickers) {
+    const files = await drive.list(`'${q(t.id)}' in parents and trashed = false and mimeType != '${FOLDER}' and name contains '_MANIFEST.json'`);
+    for (const f of files) { const n = parseFlatName(f.name); if (n) found.push({ file: f, folder: t.id, ticker: t.name, n }); }
+  }
+  const todo = [];
+  for (const x of found) {
+    const { data } = await db.from("intel_receipts").select("receipt_id").eq("ready_file_id", x.file.id).eq("ready_md5", x.file.md5Checksum ?? "").maybeSingle();
+    if (!data) todo.push(x);
+  }
+  todo.sort((a, b) => (a.n.type === b.n.type ? 0 : a.n.type === "THESIS" ? -1 : 1) || a.n.packageId.localeCompare(b.n.packageId));
+  for (const x of todo.slice(0, MAX_FLAT_PER_SCAN)) out.push(await ingestFlat(db, drive, x, receiptsId));
+  return out;
+}
+
+async function ingestFlat(db: any, drive: Drive, x: { file: any; folder: string; ticker: string; n: FlatName }, receiptsId?: string) {
+  const { n } = x;
+  const errors: string[] = [], warnings: string[] = [];
+  let status: "accepted" | "no_op" | "hold" | "rejected" | "error" = "rejected";
+  let manifest: any = null, manifestSha: string | null = null, pkgSha: string | null = null, runId: string | null = null;
+  let counts: Record<string, number> | null = null, archived: unknown = null, provisional = false;
+  const checked: { file_name: string; bytes: number; sha256: string; drive_file_id: string; ok: boolean }[] = [];
+  try {
+    const mBytes = await drive.bytes(x.file.id);
+    manifestSha = await sha256Hex(mBytes);
+    try { manifest = JSON.parse(dec.decode(mBytes).replace(/^\uFEFF/, "")); } catch { errors.push("Manifest không phải JSON hợp lệ"); throw new Error("stop"); }
+    if (manifest?.ready !== true) return { package_id: n.packageId, status: "waiting", note: "manifest.ready chưa là true; chưa nhận, chưa ghi biên nhận" };
+    errors.push(...checkFlatManifest(manifest, n, x.ticker));
+    if (errors.length) throw new Error("stop");
+    const files = await drive.list(`'${q(x.folder)}' in parents and trashed = false and mimeType != '${FOLDER}'`, "id,name,size,md5Checksum");
+    const texts: Record<string, string> = {};
+    let jsonBytes: Uint8Array | null = null;
+    for (const it of manifest.files) {
+      const hits = files.filter((f: any) => f.name === it.file_name);
+      if (hits.length !== 1) { errors.push(`${it.file_name}: cần đúng một tệp trong thư mục ${x.ticker}, thấy ${hits.length}`); continue; }
+      const b = await drive.bytes(hits[0].id);
+      const sha = await sha256Hex(b);
+      const ok = sha === it.sha256 && b.length === it.bytes;
+      checked.push({ file_name: it.file_name, bytes: b.length, sha256: sha, drive_file_id: hits[0].id, ok });
+      if (b.length !== it.bytes) errors.push(`${it.file_name}: kích thước ${b.length} khác manifest ${it.bytes}`);
+      if (sha !== it.sha256) errors.push(`${it.file_name}: SHA-256 không khớp manifest`);
+      try { texts[it.file_name] = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { errors.push(`${it.file_name}: không phải UTF-8`); }
+      if (it.file_name.endsWith(".json")) jsonBytes = b;
+    }
+    if (errors.length) throw new Error("stop");
+    pkgSha = await sha256Hex(jsonBytes!);
+    // Từ đây trở đi, lỗi khung / gói cha / phiên bản là HOLD theo điều khoản manifest.
+    let doc: any;
+    try { doc = JSON.parse(texts[`${n.packageId}.json`].replace(/^\uFEFF/, "")); } catch { errors.push("Tệp JSON không đọc được"); status = "hold"; throw new Error("hold"); }
+    provisional = n.type === "THESIS" && isProvisional(manifest, doc);
+    const sf = synthFlat(doc, n);
+    warnings.push(...sf.warnings);
+    errors.push(...sf.errors);
+    if (sf.synth) {
+      const v2 = validateV2(sf.synth);
+      warnings.push(...v2.warnings);
+      errors.push(...v2.errors);
+    }
+    if (errors.length) { status = "hold"; throw new Error("hold"); }
+    const { data: dup } = await db.from("intel_runs").select("run_id,package_sha256").or(`package_id.eq.${n.packageId},run_key.eq.${n.packageId}`).limit(1).maybeSingle();
+    if (dup && dup.package_sha256 === pkgSha) { status = "no_op"; runId = dup.run_id; warnings.push("Trùng hash với gói đã nhận: NO_OP"); }
+    else {
+      const { data, error } = await db.rpc("intel_ingest_flat", { p_doc: doc, p_synth: sf.synth, p_manifest: manifest, p_type: n.type, p_package_id: n.packageId,
+        p_md: texts[`${n.packageId}.md`] ?? null, p_sha: pkgSha, p_files: checked.map(({ file_name, bytes, sha256 }) => ({ name: file_name, bytes, sha256 })), p_provisional: provisional });
+      if (error) {
+        const msg = String(error.message || error).replace(/^intel: /, "");
+        errors.push(msg.replace(/^hold: /, ""));
+        status = msg.startsWith("hold:") || msg.includes("run_key_exists_with_different_hash") ? "hold" : "rejected";
+        throw new Error(status === "hold" ? "hold" : "stop");
+      }
+      runId = data; status = "accepted";
+      await db.from("intel_audit").insert({ action: "scan_ingest_flat", actor: null, run_id: runId, ticker: n.ticker, detail: { package_id: n.packageId, package_type: n.type, provisional } });
+    }
+    if (runId) {
+      const [h, w] = await Promise.all([
+        db.from("intel_hypotheses").select("hyp_key", { count: "exact", head: true }).eq("run_id", runId),
+        db.from("intel_watch").select("needs_review").eq("run_id", runId),
+      ]);
+      counts = { hypotheses: h.count ?? 0, watch: (w.data ?? []).length, watch_needs_review: (w.data ?? []).filter((r: any) => r.needs_review).length };
+    }
+    if (status === "accepted") archived = await archiveFlat(drive, x.folder, [...checked.map((c) => ({ id: c.drive_file_id, name: c.file_name })), { id: x.file.id, name: x.file.name }])
+      .catch((e) => ({ moved: false, error: (e as Error).message }));
+  } catch (e) {
+    const m = (e as Error).message;
+    if (m === "hold") status = "hold";
+    else if (m === "stop") status = status === "hold" ? "hold" : "rejected";
+    else { status = "error"; errors.push(e instanceof HttpError ? e.message : m); }
+  }
+  const at = new Date().toISOString();
+  const receipt = {
+    kind: "INTELLIGENCE_RECEIPT", receipt_version: "0.3", scanner: "lib-intel-drive v15 (13c)",
+    package_id: n.packageId, package_type: n.type, ticker: n.ticker, folder_path: `01_INTELLIGENCE/${x.ticker}`,
+    manifest_file: x.file.name, manifest_file_id: x.file.id, manifest_md5: x.file.md5Checksum ?? null, manifest_sha256: manifestSha,
+    status: status.toUpperCase(), errors, warnings, files: checked, package_sha256: pkgSha, run_id: runId,
+    baseline_state: status === "accepted" && n.type === "THESIS" ? "staged" : null, provisional, counts,
+    manifest_terms: manifest ? Object.fromEntries(["ready", "review_status", "activate_on_import", "publication_allowed", "allowed_action",
+      "on_unknown_schema_or_parent_mismatch", "on_duplicate_same_hash", "on_same_version_different_hash"].map((k) => [k, manifest[k] ?? null])) : null,
+    archived, published: false, received_at: at,
+    note: status === "accepted" ? (n.type === "THESIS" ? "Đã nhập nền luận điểm ở trạng thái staged. Chưa kích hoạt; Founder kích hoạt trong Admin. Không xuất bản." : "Đã nhận phiên DAILY, nối vào nền đã kích hoạt. Không xuất bản.")
+      : status === "hold" ? "HOLD theo điều khoản manifest. Gói để nguyên trong thư mục; sửa rồi đặt phiên bản mới hoặc chờ Founder."
+      : status === "no_op" ? "Trùng hash với gói đã nhận: không làm gì." : "Không nhận. Sửa theo lỗi rồi đặt manifest mới.",
+  };
+  let receiptFile: string | null = null;
+  if (receiptsId) {
+    try { receiptFile = await drive.createJson(receiptsId, `RECEIPT_${n.type}_${n.ticker}_${n.packageId}_${at.replace(/[-:]/g, "").slice(0, 15)}Z_${status.toUpperCase()}.json`, receipt); }
+    catch (e) { warnings.push(`Không ghi được biên nhận lên Drive: ${(e as Error).message}`); }
+  }
+  await db.from("intel_receipts").upsert({ ready_file_id: x.file.id, ready_md5: x.file.md5Checksum ?? "", folder_id: x.folder, folder_path: `01_INTELLIGENCE/${x.ticker}`,
+    ticker: n.ticker, run_key: n.packageId, package_id: n.packageId, package_type: n.type, status, errors, warnings, package_sha256: pkgSha, run_id: runId,
+    policy_result: "not_applied:publication_allowed=false", receipt_file_id: receiptFile, detail: { counts, provisional, archived } }, { onConflict: "ready_file_id,ready_md5", ignoreDuplicates: true });
+  return { package_id: n.packageId, status, errors: errors.slice(0, 8), counts, provisional, archived };
+}
+
+/** Chuyển gói đã nhận vào <MÃ>/_DA_NHAN: chỉ đổi thư mục cha, đọc lại để kiểm. Một tệp lỗi thì trả các tệp đã chuyển về chỗ cũ. */
+async function archiveFlat(drive: Drive, folder: string, files: { id: string; name: string }[]) {
+  const sub = await drive.list(`'${q(folder)}' in parents and trashed = false and mimeType = '${FOLDER}' and name = '${RECEIVED}'`, "id,name");
+  if (sub.length > 1) return { moved: false, error: `folder_not_unique:${RECEIVED}` };
+  const target = sub[0]?.id ?? await drive.createFolder(folder, RECEIVED);
+  for (const f of files) {
+    const m = await drive.meta(f.id, "id,name,parents,capabilities(canMoveItemWithinDrive)");
+    if (m.name !== f.name || !(m.parents ?? []).includes(folder)) return { moved: false, error: `changed:${f.name}` };
+    if (m.capabilities?.canMoveItemWithinDrive === false) return { moved: false, error: `no_move_permission:${f.name}` };
+  }
+  const done: string[] = [];
+  try {
+    for (const f of files) {
+      await drive.move(f.id, folder, target);
+      const after = await drive.meta(f.id, "id,parents");
+      if ((after.parents ?? []).join() !== target) throw new Error(`verify_failed:${f.name}`);
+      done.push(f.id);
+    }
+    return { moved: true, folder: `${RECEIVED}`, files: files.map((f) => f.name) };
+  } catch (e) {
+    for (const id of done.reverse()) await drive.move(id, target, folder).catch(() => {});
+    return { moved: false, error: (e as Error).message, reverted: done.length };
+  }
 }
 
 /* ---------- Máy chủ ---------- */

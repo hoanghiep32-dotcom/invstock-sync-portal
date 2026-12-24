@@ -229,6 +229,22 @@ Deno.serve(async (req) => {
         if (r.error || p.error || sch.error) throw r.error || p.error || sch.error;
         return json({ success: true, runs: r.data, profiles: p.data, schedules: sch.data, settings: s });
       }
+      case "thesis_baselines": {
+        // Lệnh 13c: nền luận điểm (gói THESIS thật) theo mã: staged / active / superseded, nhãn tạm thời. Chỉ admin.
+        const { data, error } = await db.from("intel_runs").select("run_id,ticker,package_id,review_status,provisional,baseline_state,cutoff,created_at,activated_at,activation_reason,counts,intel_watch(needs_review)")
+          .eq("package_type", "THESIS").eq("sandbox", false).not("package_id", "is", null).order("ticker").order("created_at", { ascending: false }).limit(100);
+        if (error) throw error;
+        const rows = (data ?? []).map(({ intel_watch, ...r }: any) => ({ ...r, watch_needs_review: (intel_watch ?? []).filter((w: any) => w.needs_review).length }));
+        return json({ success: true, baselines: rows }, 200, { "Cache-Control": "no-store" });
+      }
+      case "thesis_activate": {
+        const founder = await requireFounder(req, svc);
+        const reason = text(body.reason, 300);
+        if (!reason) throw new HttpError(400, "reason_required");
+        const { data, error } = await db.rpc("intel_thesis_activate", { p_run: uuidOf(body.run_id), p_actor: founder, p_reason: reason });
+        if (error) throw new HttpError(String(error.message).includes("not_founder") ? 403 : 400, String(error.message));
+        return json({ success: true, ...data });
+      }
       case "daily_board": {
         // Lệnh 13b: bản đọc nhanh phiên DAILY theo ngày (cutoff), lọc mã và P0–P3, tác động theo giả thuyết. Chỉ admin.
         const day = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date ?? "")) ? String(body.date) : null;
@@ -246,7 +262,7 @@ Deno.serve(async (req) => {
           ids.length ? db.from("intel_event_impacts").select("run_id,ticker,hyp_key,direction,impact,mechanism,confidence,counterevidence,next_check,metric_id,intel_events(event_key,title,event_date,published_at,theme,source_tier,source_refs,status)").in("run_id", ids) : { data: [] },
           ids.length ? db.from("intel_hypotheses").select("run_id,hyp_key,statement,status,reason,update_kind").in("run_id", ids) : { data: [] },
           ids.length ? db.from("intel_watch").select("run_id,watch_key,hyp_key,metric,metric_id,observed_value,period,breached,breached_basis,status,registry_status,needs_review,review_reasons").in("run_id", ids) : { data: [] },
-          tickers.length ? db.from("intel_runs").select("run_id,ticker,sandbox,cutoff,created_at,intel_hypotheses(hyp_key,statement,status,update_kind,mechanism,invalidation,evidence_needed,evidence_note),intel_watch(watch_key,hyp_key,origin,metric,metric_id,metric_ids,input_metric_ids,comparison,period,review_date,review_date_origin,required_evidence,action,needs_review,review_reasons,registry_status,full_path)").eq("package_type", "THESIS").in("ticker", tickers).order("created_at", { ascending: false }).limit(50) : { data: [] },
+          tickers.length ? db.from("intel_runs").select("run_id,ticker,sandbox,cutoff,created_at,package_id,baseline_state,provisional,intel_hypotheses(hyp_key,statement,status,update_kind,mechanism,invalidation,evidence_needed,evidence_note),intel_watch(watch_key,hyp_key,origin,metric,metric_id,metric_ids,input_metric_ids,comparison,period,review_date,review_date_origin,required_evidence,action,needs_review,review_reasons,registry_status,full_path)").eq("package_type", "THESIS").in("ticker", tickers).or("sandbox.eq.true,baseline_state.eq.active").order("created_at", { ascending: false }).limit(50) : { data: [] },
           db.from("intel_runs").select("cutoff").eq("package_type", "DAILY").order("cutoff", { ascending: false }).limit(500),
         ]);
         for (const x of [imp, hyp, wat, thesis, days] as any[]) if (x.error) throw x.error;
@@ -261,7 +277,7 @@ Deno.serve(async (req) => {
             by_hypothesis: keys.map((k) => ({ hyp_key: k, statement: (th?.intel_hypotheses ?? []).find((h: any) => h.hyp_key === k)?.statement ?? updates.find((u) => u.hyp_key === k)?.statement ?? null,
               update: updates.find((u) => u.hyp_key === k) ?? null, impacts: impacts.filter((x) => (x.hyp_key ?? "(không gắn giả thuyết)") === k) })),
             watch_updates: ((wat.data ?? []) as any[]).filter((x) => x.run_id === r.run_id),
-            thesis_run: th ? { run_id: th.run_id, cutoff: th.cutoff, watchlist: th.intel_watch ?? [] } : null };
+            thesis_run: th ? { run_id: th.run_id, cutoff: th.cutoff, package_id: th.package_id ?? null, provisional: th.provisional === true, watchlist: th.intel_watch ?? [] } : null };
         });
         const dates = [...new Set(((days.data ?? []) as any[]).map((x) => x.cutoff).filter(Boolean))].slice(0, 60);
         return json({ success: true, date: day, runs: out, dates }, 200, { "Cache-Control": "no-store" });
