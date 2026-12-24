@@ -340,7 +340,9 @@ async function sheet(db: any, opts: { trigger: "manual" | "cron"; actor: string 
     const cols = "disclosure_id,ticker,source,title,published_at,url,category,priority_suggested,fetched_at";
     const [byPub, byFetch] = await Promise.all([
       db.from("intel_disclosures").select(cols).in("ticker", tickers).gt("published_at", markFrom.toISOString()).lte("published_at", markTo.toISOString()).limit(1000),
-      db.from("intel_disclosures").select(cols).in("ticker", tickers).gt("fetched_at", markFrom.toISOString()).limit(1000),
+      // Tin đăng muộn (trang IR chỉ có ngày): máy mới thấy sau mốc, ngày đăng trong vòng 3 ngày trước mốc.
+      db.from("intel_disclosures").select(cols).in("ticker", tickers).gt("fetched_at", markFrom.toISOString())
+        .gt("published_at", new Date(markFrom.getTime() - 3 * 86400e3).toISOString()).limit(1000),
     ]);
     if (byPub.error) throw byPub.error;
     if (byFetch.error) throw byFetch.error;
@@ -357,7 +359,8 @@ async function sheet(db: any, opts: { trigger: "manual" | "cron"; actor: string 
     // 3) Giá đóng cửa và khối lượng.
     const px = await prices(db, tickers);
     // 4) Trạng thái nguồn.
-    const srcOut = [...collected.sources, vsdc, ...px.status].map((s: SourceResult) => ({ source: s.source, label: s.label, ok: s.ok, error: s.error, http_status: s.http_status,
+    const relevant = (s: SourceResult) => !/^IR_/.test(s.source) || tickers.includes(s.source.slice(3));
+    const srcOut = [...collected.sources.filter(relevant), vsdc, ...px.status].map((s: SourceResult) => ({ source: s.source, label: s.label, ok: s.ok, error: s.error, http_status: s.http_status,
       probe_only: s.probe_only === true, note: s.note ?? null,
       by_ticker: s.by_ticker ? Object.fromEntries(tickers.map((t) => [t, s.by_ticker![t] ?? 0])) : null }));
     const core = srcOut.filter((s) => !s.probe_only);
