@@ -11,20 +11,23 @@
 //      thêm nguồn HOSE_BCTC (mục Báo cáo tài chính của từng mã trên HOSE); báo khoảng thời gian HOSE bao phủ.
 // POST { action: "bulletin", from?, to? }        admin: tin theo ngày + tình trạng nguồn + cảnh báo
 // POST { action: "status" }                      admin: các lần chạy gần đây, lịch hằng ngày đang bật hay tắt
-// POST { action: "daily", on: boolean, reason }  chỉ Founder: bật/tắt chạy hằng ngày (18:30 giờ VN mọi ngày, mỗi lượt lùi 5 ngày)
+// POST { action: "daily", on: boolean, reason }  chỉ Founder: bật/tắt chạy hằng ngày (18:30 giờ VN, thứ Hai–thứ Sáu)
+// Bước 12 (24/12/2026, Founder duyệt bật Intelligence hằng ngày): thêm SSI, TCB, VIX; mode "since_last_success" lấy cửa sổ từ lần chạy
+//      thành công trước (HOSE đọc được) đến hôm nay, vẫn lùi ít nhất 4 ngày để không sót tin cuối tuần (khóa source+url chống trùng).
+//      Nguồn chỉ kiểm truy cập (HNX, UBCKNN, trang cổ đông chưa có bộ đọc) lỗi thì ghi lại nhưng không làm lần chạy thành "partial".
 import { cors, json, serviceClient, requireAdmin, requireFounder, HttpError, sha256Hex } from "../_shared/common.ts";
 import { classify, groupEvents, RULE_SET } from "./rules.ts";
 
-const TICKERS = ["FPT", "KOS", "MBB", "NVL", "PNJ"];
+const TICKERS = ["FPT", "KOS", "MBB", "NVL", "PNJ", "SSI", "TCB", "VIX"];
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
 const TIMEOUT = 20000;
 const VN = 7 * 3600 * 1000;
 
 type Item = { ticker: string; source: string; source_item_id: string | null; title: string; published_at: string; url: string };
-type SourceResult = { source: string; label: string; ok: boolean; error: string | null; http_status: number | null; parsed: number; in_window: number; note?: string;
+type SourceResult = { source: string; label: string; ok: boolean; error: string | null; http_status: number | null; parsed: number; in_window: number; note?: string; probe_only?: boolean;
   coverage?: { oldest_vn: string | null; newest_vn: string | null; covers_window: boolean; pages: number; all_tickers_in_window: number }; by_ticker?: Record<string, number> };
 // Mã chứng khoán trên HOSE (relatedId) để đọc mục Báo cáo tài chính.
-const HOSE_ID: Record<string, number> = { FPT: 2129, KOS: 2223, MBB: 2481, NVL: 2219, PNJ: 2310 };
+const HOSE_ID: Record<string, number> = { FPT: 2129, KOS: 2223, MBB: 2481, NVL: 2219, PNJ: 2310, SSI: 2204, TCB: 2779, VIX: 3090 };
 const vnStamp = (d: Date) => new Date(d.getTime() + VN).toISOString().slice(0, 16).replace("T", " ");
 
 const vnDate = (d: Date) => new Date(d.getTime() + VN).toISOString().slice(0, 10);
@@ -126,7 +129,7 @@ async function hoseFinancials(from: string, to: string): Promise<{ r: SourceResu
 
 // Nguồn chỉ kiểm khả năng truy cập (chưa có cách đọc danh sách tin ổn định từ máy chủ).
 async function probe(source: string, label: string, url: string, note: string): Promise<SourceResult> {
-  const r: SourceResult = { source, label, ok: false, error: null, http_status: null, parsed: 0, in_window: 0, note };
+  const r: SourceResult = { source, label, ok: false, error: null, http_status: null, parsed: 0, in_window: 0, note, probe_only: true };
   try {
     const res = await get(url);
     r.http_status = res.status;
@@ -176,7 +179,7 @@ async function irPage(src: typeof IR[number], from: string, to: string): Promise
 
 /* ---------- Chạy ---------- */
 
-async function run(db: any, opts: { from: string; to: string; trigger: "manual" | "cron"; actor: string | null }) {
+async function run(db: any, opts: { from: string; to: string; trigger: "manual" | "cron"; actor: string | null; basis?: Record<string, unknown> }) {
   const { data: runRow, error: re } = await db.from("intel_collect_runs")
     .insert({ trigger: opts.trigger, actor: opts.actor, window_from: opts.from, window_to: opts.to, tickers: TICKERS }).select("run_id").single();
   if (re) throw re;
@@ -188,7 +191,10 @@ async function run(db: any, opts: { from: string; to: string; trigger: "manual" 
   ]);
   const probes = await Promise.all([
     probe("IR_MBB", "Trang quan hệ cổ đông MBB", "https://www.mbbank.com.vn/Investor", "Trang MB chặn máy chủ (Akamai). Tin MBB vẫn có qua HOSE."),
-    probe("HNX", "HNX – công bố thông tin", "https://www.hnx.vn/vi-vn/cong-bo-thong-tin.html", "Cả 5 mã niêm yết trên HOSE, HNX không đăng tin của các mã này; chỉ kiểm truy cập."),
+    probe("IR_TCB", "Trang quan hệ cổ đông TCB", "https://techcombank.com/nha-dau-tu/cong-bo-thong-tin", "Danh sách tin nạp bằng JavaScript, chưa có bộ đọc; chỉ kiểm truy cập. Tin TCB vẫn có qua HOSE."),
+    probe("IR_SSI", "Trang quan hệ cổ đông SSI", "https://www.ssi.com.vn/quan-he-nha-dau-tu/cong-bo-thong-tin", "Trang SSI chặn máy chủ (Security Check); chỉ kiểm truy cập. Tin SSI vẫn có qua HOSE."),
+    probe("IR_VIX", "Trang quan hệ cổ đông VIX", "https://vixs.vn/quan-he-co-dong", "Trang chưa có danh sách tin đọc được; chỉ kiểm truy cập. Tin VIX vẫn có qua HOSE."),
+    probe("HNX", "HNX – công bố thông tin", "https://www.hnx.vn/vi-vn/cong-bo-thong-tin.html", "Cả 8 mã niêm yết trên HOSE, HNX không đăng tin của các mã này; chỉ kiểm truy cập."),
     probe("UBCKNN", "UBCKNN – cổng công bố thông tin", "https://congbothongtin.ssc.gov.vn/", "Chỉ kiểm truy cập."),
   ]);
   const results = [h, ...rest];
@@ -201,8 +207,11 @@ async function run(db: any, opts: { from: string; to: string; trigger: "manual" 
     if (error) throw error;
     inserted = data ?? [];
   }
-  const failed = sources.filter((s) => !s.ok).length;
-  const status = failed === 0 ? "ok" : sources.some((s) => s.ok) ? "partial" : "failed";
+  // Trạng thái lần chạy chỉ tính các nguồn có bộ đọc; nguồn chỉ kiểm truy cập lỗi thì ghi vào probe_errors, không chặn lần chạy.
+  const core = sources.filter((s) => !s.probe_only);
+  const failed = core.filter((s) => !s.ok).length;
+  const status = failed === 0 ? "ok" : core.some((s) => s.ok) ? "partial" : "failed";
+  const probeErrors = sources.filter((s) => s.probe_only && !s.ok).map((s) => ({ source: s.source, error: s.error }));
 
   // Tệp tóm tắt cho ChatGPT trên Cloud 2 / 04_SYNC_REPORTS.
   const { data: inWin } = await db.from("intel_disclosures").select("ticker,source,title,published_at,url,category,priority_suggested,rule_hit,suggested_by")
@@ -214,9 +223,11 @@ async function run(db: any, opts: { from: string; to: string; trigger: "manual" 
   const count = (k: string) => list.reduce((a: Record<string, number>, x: any) => ({ ...a, [x[k]]: (a[x[k]] ?? 0) + 1 }), {});
   const report = {
     kind: "INVSTOCK_INTEL_DISCLOSURE_RUN_SUMMARY", version: 1, run_id: runId, trigger: opts.trigger,
-    generated_at: new Date().toISOString(), window_vn: { from: opts.from, to: opts.to }, tickers: TICKERS, status,
+    generated_at: new Date().toISOString(), window_vn: { from: opts.from, to: opts.to }, window_basis: opts.basis ?? null, tickers: TICKERS, status,
+    items_new: inserted.length, probe_errors: probeErrors,
+    policy: "Chỉ Admin xem; không tự đăng ra ngoài; không chấm tác động; không đổi số liệu, Registry, FV, MOS hay bảng điểm.",
     note: `Mức P0–P3 là GỢI Ý CỦA MÁY theo luật ${RULE_SET} (chuẩn pilot 16/12), chưa được Research hay Founder đánh giá. Tin trang doanh nghiệp chỉ có ngày (giờ ghi 00:00). Tin trùng giữa các nguồn được gộp thành một tin, giữ link mọi nguồn trong "sources".`,
-    sources: sources.map(({ source, label, ok, error, http_status, parsed, in_window, note, coverage, by_ticker }) => ({ source, label, ok, error, http_status, parsed, in_window, note: note ?? null, coverage: coverage ?? null, by_ticker: by_ticker ?? null })),
+    sources: sources.map(({ source, label, ok, error, http_status, parsed, in_window, note, coverage, by_ticker, probe_only }) => ({ source, label, ok, error, http_status, parsed, in_window, probe_only: probe_only === true, note: note ?? null, coverage: coverage ?? null, by_ticker: by_ticker ?? null })),
     counts: { events_in_window: list.length, source_rows_in_window: raw.length, new_rows_this_run: inserted.length, by_ticker: count("ticker"), by_priority: count("priority_suggested") },
     items: list,
   };
@@ -227,7 +238,7 @@ async function run(db: any, opts: { from: string; to: string; trigger: "manual" 
   const { error: ue } = await db.from("intel_collect_runs").update({ finished_at: new Date().toISOString(), status, sources, items_seen: all.length, items_new: inserted.length,
     report_file: oe ? null : fileName, error: oe ? `outbox:${oe.message}` : null }).eq("run_id", runId);
   if (ue) throw ue;
-  return { run_id: runId, status, window: { from: opts.from, to: opts.to }, items_seen: all.length, items_new: inserted.length, report_file: oe ? null : fileName, sources };
+  return { run_id: runId, status, window: { from: opts.from, to: opts.to }, window_basis: opts.basis ?? null, items_seen: all.length, items_new: inserted.length, report_file: oe ? null : fileName, probe_errors: probeErrors, sources };
 }
 
 // Cảnh báo nguồn: lỗi ở lần chạy gần nhất, hoặc 0 tin trong khung ở lần chạy cuối của 2 ngày liền nhau.
@@ -239,8 +250,9 @@ function alerts(runs: any[]) {
   const last = runs.find((x) => x.status !== "running");
   if (!last) return out;
   for (const s of (last.sources ?? []) as SourceResult[]) {
+    if (!s.ok && s.probe_only) continue; // nguồn chỉ kiểm truy cập: lỗi đã ghi trong lần chạy, không báo động
     if (!s.ok) { out.push({ source: s.source, level: "error", message: `${s.label}: lỗi ${s.error ?? ""} ở lần chạy ${last.run_id}` }); continue; }
-    if (s.source === "HNX" || s.source === "UBCKNN" || s.source === "IR_MBB") continue;
+    if (s.probe_only || s.source === "HNX" || s.source === "UBCKNN" || s.source === "IR_MBB") continue;
     if (days.length >= 2 && days.slice(0, 2).every((d) => (byDay.get(d).sources ?? []).some((x: SourceResult) => x.source === s.source && x.ok && x.in_window === 0)))
       out.push({ source: s.source, level: "zero_2d", message: `${s.label}: 0 tin trong 2 ngày chạy liền (${days[1]}, ${days[0]})` });
   }
@@ -268,12 +280,24 @@ Deno.serve(async (req) => {
       const today = vnDate(new Date());
       const days = Math.max(1, Math.min(14, Number(body.days ?? 2) || 2));
       const to = isoDay(body.to) ?? today;
-      const asked = isoDay(body.from) ?? vnDate(new Date(new Date(`${to}T00:00:00Z`).getTime() - (days - 1) * 86400e3));
+      let asked = isoDay(body.from) ?? vnDate(new Date(new Date(`${to}T00:00:00Z`).getTime() - (days - 1) * 86400e3));
+      let basis: Record<string, unknown> = { mode: isoDay(body.from) ? "from_to" : "days", days };
+      if (body.mode === "since_last_success" && !isoDay(body.from)) {
+        // Lần chạy thành công trước: đã kết thúc, ok hoặc partial, và nguồn HOSE đọc được.
+        const { data: prev } = await db.from("intel_collect_runs").select("run_id,started_at,window_to,status,sources")
+          .in("status", ["ok", "partial"]).not("finished_at", "is", null).order("run_id", { ascending: false }).limit(50);
+        const last = (prev ?? []).find((x: any) => ((x.sources ?? []) as SourceResult[]).some((s) => s.source === "HOSE" && s.ok));
+        const cap = vnDate(new Date(new Date(`${to}T00:00:00Z`).getTime() - 13 * 86400e3));
+        const since = last ? vnDate(new Date(last.started_at)) : null;
+        asked = since && since > cap ? since : cap;
+        basis = { mode: "since_last_success", last_success_run_id: last?.run_id ?? null, last_success_started_vn: last ? vnStamp(new Date(last.started_at)) : null,
+          capped_14_days: !since || since < cap };
+      }
       if (asked > to) throw new HttpError(400, "invalid_window");
       const back4 = vnDate(new Date(new Date(`${to}T00:00:00Z`).getTime() - 4 * 86400e3));
       const from = asked < back4 ? asked : back4;
       const trigger = !cron || body.trigger === "manual" ? "manual" : "cron";
-      return json({ success: true, ...(await run(db, { from, to, trigger, actor })) });
+      return json({ success: true, ...(await run(db, { from, to, trigger, actor, basis: { ...basis, min_lookback_days: 4 } })) });
     }
     if (action === "status") {
       const { data: runs, error } = await db.from("intel_collect_runs").select("*").order("run_id", { ascending: false }).limit(30);
