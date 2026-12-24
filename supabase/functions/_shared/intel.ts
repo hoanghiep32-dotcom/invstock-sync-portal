@@ -63,18 +63,22 @@ export function validate(p: any) {
 }
 
 
-// Gói THESIS / DAILY (lệnh Founder 13b, 24/12/2026): ChatGPT chấm tác động, website kiểm khung rồi lưu.
-// update.json = { package_type: "THESIS" | "DAILY", interface_version?, run: {...}, events?, impacts?, hypotheses?, watch?,
-//                 hypothesis_updates?, watch_updates? }
+// Gói THESIS / DAILY (lệnh Founder 13b và bổ sung, 24/12/2026): ChatGPT chấm tác động, website kiểm khung rồi lưu. Tên trường tiếng Anh.
+// THESIS: { package_type, run, hypotheses[], watchlist[], events?, impacts? }
+// DAILY:  { package_type, run{..., coverage{checked[], failed[]}}, events[], impacts[], hypothesis_updates[], watch_updates[] }
 export const PACKAGE_TYPES = ["THESIS", "DAILY"];
 export const packageType = (p: any, manifest?: any) => {
   const t = String(p?.package_type ?? manifest?.package_type ?? "").trim().toUpperCase();
   return PACKAGE_TYPES.includes(t) ? t : null;
 };
 const DIRECTIONS = ["positive", "negative", "mixed", "unclear", "neutral"];
+const LOGIC = ["SINGLE", "AND", "OR", "MANUAL"];
+const MACHINE_OPS = [">", ">=", "<", "<=", "=", "==", "!=", "between", "outside"];
+// Tên trường cũ (tiếng Việt) đã đổi theo bổ sung 13b.
+const RENAMED: [string, string][] = [["lý do", "reason"], ["ly_do", "reason"], ["giá trị", "value"], ["gia_tri", "value"], ["kỳ", "period"], ["ky", "period"]];
 
 export function validateV2(p: any) {
-  const errors: string[] = [], warnings: string[] = [];
+  const errors: string[] = [], warnings: string[] = [], review: string[] = [];
   const type = packageType(p);
   if (!type) errors.push("package_type phải là THESIS hoặc DAILY");
   const run = p?.run && typeof p.run === "object" && !Array.isArray(p.run) ? p.run : null;
@@ -91,12 +95,22 @@ export function validateV2(p: any) {
   if (type === "DAILY" && !prio) errors.push("DAILY cần run.priority (P0–P3)");
   if (type === "DAILY" && !ds) warnings.push("DAILY thiếu run.data_status");
   if (r.material_change != null && typeof r.material_change !== "boolean") errors.push("run.material_change phải là true/false");
-  const arrays = type === "THESIS" ? ["hypotheses", "watch", "events", "impacts"] : ["events", "impacts", "hypothesis_updates", "watch_updates"];
-  for (const k of ["events", "impacts", "hypotheses", "watch", "hypothesis_updates", "watch_updates"]) {
+  if (r.coverage != null) {
+    const c = r.coverage;
+    if (typeof c !== "object" || Array.isArray(c)) errors.push("run.coverage phải là object { checked, failed }");
+    else {
+      for (const k of ["checked", "failed"]) if (c[k] != null && !Array.isArray(c[k])) errors.push(`run.coverage.${k} phải là mảng`);
+      for (const k of Object.keys(c)) if (!["checked", "failed"].includes(k)) warnings.push(`run.coverage.${k} không thuộc khung (checked, failed), vẫn lưu trong payload`);
+    }
+  } else if (type === "DAILY") warnings.push("DAILY thiếu run.coverage (checked, failed)");
+  const allowed = type === "THESIS" ? ["hypotheses", "watchlist", "events", "impacts"] : ["events", "impacts", "hypothesis_updates", "watch_updates"];
+  for (const k of ["events", "impacts", "hypotheses", "watchlist", "hypothesis_updates", "watch_updates"]) {
     if (p?.[k] !== undefined && p[k] !== null && !Array.isArray(p[k])) errors.push(`${k} phải là mảng`);
-    else if (p?.[k] != null && !arrays.includes(k)) warnings.push(`${k} không thuộc gói ${type}, vẫn lưu theo khung`);
+    else if (p?.[k] != null && !allowed.includes(k)) errors.push(`${k} không thuộc gói ${type}`);
   }
+  if (type === "THESIS" && p?.watch != null) errors.push("THESIS dùng watchlist[], không dùng watch[]");
   const list = (k: string) => (Array.isArray(p?.[k]) ? p[k] : []);
+  const renamed = (k: string, o: any, i: number) => { for (const [old, now] of RENAMED) if (o && typeof o === "object" && old in o) errors.push(`${k}[${i}] dùng tên trường cũ "${old}", đổi thành "${now}"`); };
   const evKeys = new Set<string>();
   list("events").forEach((e: any, i: number) => {
     const k = String(e?.event_key ?? "").trim();
@@ -112,23 +126,45 @@ export function validateV2(p: any) {
     if (!DIRECTIONS.includes(String(x?.direction ?? "").toLowerCase())) errors.push(`impacts[${i}].direction phải là positive/negative/mixed/unclear`);
     if (!String(x?.hyp_key ?? "").trim()) warnings.push(`impacts[${i}] thiếu hyp_key`);
   });
+  const hypKeys = new Set<string>();
   list("hypotheses").forEach((h: any, i: number) => {
-    if (!String(h?.hyp_key ?? "").trim()) errors.push(`hypotheses[${i}] thiếu hyp_key`);
+    const k = String(h?.hyp_key ?? "").trim();
+    if (!k) errors.push(`hypotheses[${i}] thiếu hyp_key`); else hypKeys.add(k);
     if (!String(h?.statement ?? "").trim()) errors.push(`hypotheses[${i}] thiếu statement`);
+    if (h?.evidence_refs != null && !Array.isArray(h.evidence_refs)) errors.push(`hypotheses[${i}].evidence_refs phải là mảng`);
+  });
+  const watchKeys = new Set<string>();
+  list("watchlist").forEach((w: any, i: number) => {
+    const k = String(w?.watch_key ?? "").trim();
+    if (!k) errors.push(`watchlist[${i}] thiếu watch_key`);
+    else if (watchKeys.has(k)) errors.push(`watchlist[${i}] trùng watch_key ${k}`); else watchKeys.add(k);
+    if (w?.hyp_key && hypKeys.size && !hypKeys.has(String(w.hyp_key))) warnings.push(`watchlist[${i}].hyp_key ${w.hyp_key} không có trong hypotheses`);
+    if (w?.origin != null && !["FULL", "PROPOSED"].includes(String(w.origin).toUpperCase())) errors.push(`watchlist[${i}].origin phải là FULL hoặc PROPOSED`);
+    for (const a of ["metric_ids", "input_metric_ids", "source_refs"]) if (w?.[a] != null && !Array.isArray(w[a])) errors.push(`watchlist[${i}].${a} phải là mảng`);
+    const c = w?.comparison;
+    if (!c || typeof c !== "object" || Array.isArray(c)) { errors.push(`watchlist[${i}] thiếu comparison { logic, tests[] }`); return; }
+    if (!LOGIC.includes(String(c.logic ?? "").toUpperCase())) errors.push(`watchlist[${i}].comparison.logic phải là SINGLE/AND/OR/MANUAL`);
+    if (!Array.isArray(c.tests)) { errors.push(`watchlist[${i}].comparison.tests phải là mảng`); return; }
+    if (String(c.logic).toUpperCase() === "MANUAL") review.push(`watchlist[${i}] (${k}): logic MANUAL`);
+    c.tests.forEach((x: any, j: number) => {
+      if (!String(x?.indicator ?? "").trim()) warnings.push(`watchlist[${i}].tests[${j}] thiếu indicator`);
+      const numeric = typeof x?.value === "number" || (Array.isArray(x?.value) && x.value.length === 2 && x.value.every((v: unknown) => typeof v === "number"));
+      if (!MACHINE_OPS.includes(String(x?.operator ?? ""))) review.push(`watchlist[${i}] (${k}).tests[${j}]: operator dạng chữ "${x?.operator ?? ""}", lưu nguyên, cần người xét`);
+      if (!numeric) review.push(`watchlist[${i}] (${k}).tests[${j}]: value dạng chữ "${x?.value ?? ""}", lưu nguyên, cần người xét`);
+    });
   });
   list("hypothesis_updates").forEach((h: any, i: number) => {
+    renamed("hypothesis_updates", h, i);
     if (!String(h?.hyp_key ?? "").trim()) errors.push(`hypothesis_updates[${i}] thiếu hyp_key`);
     if (!String(h?.status ?? "").trim()) errors.push(`hypothesis_updates[${i}] thiếu status`);
   });
-  list("watch").forEach((w: any, i: number) => {
-    if (!String(w?.metric_id ?? w?.metric ?? "").trim()) errors.push(`watch[${i}] thiếu metric_id`);
-  });
   list("watch_updates").forEach((w: any, i: number) => {
-    if (!String(w?.metric_id ?? "").trim()) errors.push(`watch_updates[${i}] thiếu metric_id`);
-    const v = w?.value ?? w?.gia_tri ?? w?.["giá trị"];
-    if (v !== null && v !== undefined && typeof v !== "number") errors.push(`watch_updates[${i}] giá trị phải là số hoặc null`);
+    renamed("watch_updates", w, i);
+    if (!String(w?.watch_key ?? "").trim()) errors.push(`watch_updates[${i}] thiếu watch_key (bắt buộc)`);
+    if (w?.value != null && typeof w.value !== "number") review.push(`watch_updates[${i}] (${w?.watch_key}): value dạng chữ "${w.value}", lưu trong payload, cần người xét`);
     if (w?.breached != null && typeof w.breached !== "boolean") errors.push(`watch_updates[${i}].breached phải là true/false`);
   });
   if (type === "THESIS" && !list("hypotheses").length) errors.push("THESIS cần ít nhất một giả thuyết (hypotheses)");
-  return { type, ticker: t, errors, warnings, prio };
+  if (review.length) warnings.push(...review.map((x) => `Cần người xét: ${x}`));
+  return { type, ticker: t, errors, warnings, prio, review };
 }

@@ -245,8 +245,8 @@ Deno.serve(async (req) => {
         const [imp, hyp, wat, thesis, days] = await Promise.all([
           ids.length ? db.from("intel_event_impacts").select("run_id,ticker,hyp_key,direction,impact,mechanism,confidence,counterevidence,next_check,metric_id,intel_events(event_key,title,event_date,published_at,theme,source_tier,source_refs,status)").in("run_id", ids) : { data: [] },
           ids.length ? db.from("intel_hypotheses").select("run_id,hyp_key,statement,status,reason,update_kind").in("run_id", ids) : { data: [] },
-          ids.length ? db.from("intel_watch").select("run_id,metric,metric_id,observed_value,period,breached,status").in("run_id", ids) : { data: [] },
-          tickers.length ? db.from("intel_runs").select("run_id,ticker,sandbox,cutoff,created_at,intel_hypotheses(hyp_key,statement,status,update_kind)").eq("package_type", "THESIS").in("ticker", tickers).order("created_at", { ascending: false }).limit(50) : { data: [] },
+          ids.length ? db.from("intel_watch").select("run_id,watch_key,hyp_key,metric,metric_id,observed_value,period,breached,breached_basis,status,registry_status,needs_review,review_reasons").in("run_id", ids) : { data: [] },
+          tickers.length ? db.from("intel_runs").select("run_id,ticker,sandbox,cutoff,created_at,intel_hypotheses(hyp_key,statement,status,update_kind,mechanism,invalidation,evidence_needed,evidence_note),intel_watch(watch_key,hyp_key,origin,metric,metric_id,metric_ids,input_metric_ids,comparison,period,review_date,review_date_origin,required_evidence,action,needs_review,review_reasons,registry_status,full_path)").eq("package_type", "THESIS").in("ticker", tickers).order("created_at", { ascending: false }).limit(50) : { data: [] },
           db.from("intel_runs").select("cutoff").eq("package_type", "DAILY").order("cutoff", { ascending: false }).limit(500),
         ]);
         for (const x of [imp, hyp, wat, thesis, days] as any[]) if (x.error) throw x.error;
@@ -261,7 +261,7 @@ Deno.serve(async (req) => {
             by_hypothesis: keys.map((k) => ({ hyp_key: k, statement: (th?.intel_hypotheses ?? []).find((h: any) => h.hyp_key === k)?.statement ?? updates.find((u) => u.hyp_key === k)?.statement ?? null,
               update: updates.find((u) => u.hyp_key === k) ?? null, impacts: impacts.filter((x) => (x.hyp_key ?? "(không gắn giả thuyết)") === k) })),
             watch_updates: ((wat.data ?? []) as any[]).filter((x) => x.run_id === r.run_id),
-            thesis_run: th ? { run_id: th.run_id, cutoff: th.cutoff } : null };
+            thesis_run: th ? { run_id: th.run_id, cutoff: th.cutoff, watchlist: th.intel_watch ?? [] } : null };
         });
         const dates = [...new Set(((days.data ?? []) as any[]).map((x) => x.cutoff).filter(Boolean))].slice(0, 60);
         return json({ success: true, date: day, runs: out, dates }, 200, { "Cache-Control": "no-store" });

@@ -15,10 +15,10 @@
 // Bước 12 (24/12/2026, Founder duyệt bật Intelligence hằng ngày): thêm SSI, TCB, VIX; mode "since_last_success" lấy cửa sổ từ lần chạy
 //      thành công trước (HOSE đọc được) đến hôm nay, vẫn lùi ít nhất 4 ngày để không sót tin cuối tuần (khóa source+url chống trùng).
 //      Nguồn chỉ kiểm truy cập (HNX, UBCKNN, trang cổ đông chưa có bộ đọc) lỗi thì ghi lại nhưng không làm lần chạy thành "partial".
-// Lệnh 13b (24/12/2026): tờ dữ liệu hằng ngày cho Research (ChatGPT chấm tác động). 17:30 giờ VN, thứ Hai–thứ Sáu, lịch tạo ở trạng thái TẮT.
-// POST { action: "sheet", trigger? }   admin, hoặc header x-cron-key: thu tin (như "run"), kiểm VSDC, lấy giá đóng cửa và khối lượng,
-//      rồi ghi INTEL_DAILY_SHEET_<ngày>_sheetNNNN.json vào 04_SYNC_REPORTS. Chỉ tiêu đề, ngày, link, tóm tắt ngắn; không chép toàn văn.
-// POST { action: "sheet_daily", on, reason }  chỉ Founder: bật/tắt lịch xuất tờ dữ liệu.
+// Bổ sung lệnh 13b (24/12/2026): không có lịch tờ dữ liệu riêng. Bản tin INTEL_DISCLOSURES_<ngày>_runNNNN.json của lịch 18:30 là tờ dữ liệu
+//      cho Research: thêm giá đóng cửa và khối lượng của các mã intel_settings.daily_tickers (MBB, TCB, PNJ, FPT, NVL) và kiểm truy cập VSDC.
+//      Chỉ tiêu đề, ngày, link, mức gợi ý của máy; không chép toàn văn.
+// POST { action: "sheets" }  admin: các lần chạy gần đây kèm giá, tình trạng gói DAILY, lịch sử 2 tờ chạy thử trước bổ sung.
 import { cors, json, serviceClient, requireAdmin, requireFounder, HttpError, sha256Hex } from "../_shared/common.ts";
 import { classify, groupEvents, RULE_SET } from "./rules.ts";
 
@@ -200,7 +200,12 @@ async function run(db: any, opts: { from: string; to: string; trigger: "manual" 
     probe("IR_VIX", "Trang quan hệ cổ đông VIX", "https://vixs.vn/quan-he-co-dong", "Trang chưa có danh sách tin đọc được; chỉ kiểm truy cập. Tin VIX vẫn có qua HOSE."),
     probe("HNX", "HNX – công bố thông tin", "https://www.hnx.vn/vi-vn/cong-bo-thong-tin.html", "Cả 8 mã niêm yết trên HOSE, HNX không đăng tin của các mã này; chỉ kiểm truy cập."),
     probe("UBCKNN", "UBCKNN – cổng công bố thông tin", "https://congbothongtin.ssc.gov.vn/", "Chỉ kiểm truy cập."),
+    probe("VSDC", "VSDC – tin tổ chức phát hành", "https://www.vsd.vn/vi/tin-tuc-to-chuc-phat-hanh", "Chỉ kiểm truy cập; máy chủ chưa xác minh được chứng chỉ của vsd.vn."),
   ]);
+  // Giá đóng cửa và khối lượng của các mã phiên hằng ngày (bổ sung 13b).
+  const { data: set } = await db.from("intel_settings").select("daily_tickers").eq("id", 1).single();
+  const dailyTickers: string[] = (set?.daily_tickers ?? ["MBB", "TCB", "PNJ", "FPT", "NVL"]).filter((t: string) => TICKERS.includes(t));
+  const px = await prices(db, dailyTickers).catch((e) => ({ prices: {}, status: [{ source: "PRICE", label: "Giá đóng cửa", ok: false, error: errText(e), http_status: null, parsed: 0, in_window: 0 } as SourceResult] }));
   const results = [h, ...rest];
   const all = results.flatMap((x) => x.items);
   const sources = [...results.map((x) => x.r), ...probes];
@@ -223,12 +228,15 @@ async function run(db: any, opts: { from: string; to: string; trigger: "manual" 
     .order("published_at", { ascending: false }).limit(1000);
   // Tin đã lưu từ lượt trước (luật cũ) được chấm lại theo luật hiện hành khi xuất báo cáo; bảng giữ nguyên dòng gốc.
   const raw = (inWin ?? []).map((x: any) => { const c = classify(x.title, Boolean(x.url)); return { ...x, priority_suggested: c.priority, category: c.category, rule_hit: c.rule, suggested_by: RULE_SET }; });
-  const list = groupEvents(raw).map((x: any) => ({ ...x, published_vn: vnStamp(new Date(x.published_at)), sources: x.sources.map((s: any) => ({ ...s, published_vn: vnStamp(new Date(s.published_at)) })) }));
+  const list = groupEvents(raw).map((x: any) => ({ ...x, category_vi: CATEGORY_VI[x.category] ?? x.category, published_vn: vnStamp(new Date(x.published_at)), sources: x.sources.map((s: any) => ({ ...s, published_vn: vnStamp(new Date(s.published_at)) })) }));
   const count = (k: string) => list.reduce((a: Record<string, number>, x: any) => ({ ...a, [x[k]]: (a[x[k]] ?? 0) + 1 }), {});
   const report = {
     kind: "INVSTOCK_INTEL_DISCLOSURE_RUN_SUMMARY", version: 1, run_id: runId, trigger: opts.trigger,
     generated_at: new Date().toISOString(), window_vn: { from: opts.from, to: opts.to }, window_basis: opts.basis ?? null, tickers: TICKERS, status,
     items_new: inserted.length, probe_errors: probeErrors,
+    daily_tickers: dailyTickers,
+    prices: { note: "Giá đóng cửa (đồng) và khối lượng khớp lệnh của phiên gần nhất đã lưu (market-prices lưu lúc 18:00, VNDirect đối chiếu Vietcap). stored=false là phiên hôm nay đọc trực tiếp VNDirect, chưa lưu, chưa đối chiếu. Research dùng giá tại ngày cắt dữ liệu của mình.",
+      by_ticker: px.prices, status: px.status.map(({ source, ok, error, note, http_status }) => ({ source, ok, error, note: note ?? null, http_status })) },
     policy: "Chỉ Admin xem; không tự đăng ra ngoài; không chấm tác động; không đổi số liệu, Registry, FV, MOS hay bảng điểm.",
     note: `Mức P0–P3 là GỢI Ý CỦA MÁY theo luật ${RULE_SET} (chuẩn pilot 16/12), chưa được Research hay Founder đánh giá. Tin trang doanh nghiệp chỉ có ngày (giờ ghi 00:00). Tin trùng giữa các nguồn được gộp thành một tin, giữ link mọi nguồn trong "sources".`,
     sources: sources.map(({ source, label, ok, error, http_status, parsed, in_window, note, coverage, by_ticker, probe_only }) => ({ source, label, ok, error, http_status, parsed, in_window, probe_only: probe_only === true, note: note ?? null, coverage: coverage ?? null, by_ticker: by_ticker ?? null })),
@@ -240,9 +248,9 @@ async function run(db: any, opts: { from: string; to: string; trigger: "manual" 
   const fileName = `INTEL_DISCLOSURES_${opts.to}_run${String(runId).padStart(4, "0")}.json`;
   const { error: oe } = await db.from("lib_registry_outbox").insert({ folder: "reports", file_name: fileName, mime: "application/json", body_text: text, sha256: await sha256Hex(bytes), bytes: bytes.length });
   const { error: ue } = await db.from("intel_collect_runs").update({ finished_at: new Date().toISOString(), status, sources, items_seen: all.length, items_new: inserted.length,
-    report_file: oe ? null : fileName, error: oe ? `outbox:${oe.message}` : null }).eq("run_id", runId);
+    report_file: oe ? null : fileName, error: oe ? `outbox:${oe.message}` : null, prices: { by_ticker: px.prices, status: px.status } }).eq("run_id", runId);
   if (ue) throw ue;
-  return { run_id: runId, status, window: { from: opts.from, to: opts.to }, window_basis: opts.basis ?? null, items_seen: all.length, items_new: inserted.length, report_file: oe ? null : fileName, probe_errors: probeErrors, sources };
+  return { run_id: runId, status, window: { from: opts.from, to: opts.to }, window_basis: opts.basis ?? null, items_seen: all.length, items_new: inserted.length, report_file: oe ? null : fileName, probe_errors: probeErrors, sources, prices: px.prices };
 }
 
 // Cảnh báo nguồn: lỗi ở lần chạy gần nhất, hoặc 0 tin trong khung ở lần chạy cuối của 2 ngày liền nhau.
@@ -278,7 +286,6 @@ async function sinceLastSuccess(db: any, to: string) {
     last_success_started_vn: last ? vnStamp(new Date(last.started_at)) : null, capped_14_days: !since || since < cap, min_lookback_days: 4 } };
 }
 
-/* ---------- Tờ dữ liệu hằng ngày (lệnh 13b) ---------- */
 const CATEGORY_VI: Record<string, string> = { NIEM_YET: "Niêm yết", PHAP_LY: "Pháp lý", TRAI_PHIEU: "Trái phiếu", BCTC: "Báo cáo tài chính",
   SAP_NHAP: "Sáp nhập, quyền kiểm soát", VON_CO_TUC: "Vốn, cổ tức", DHDCD: "Đại hội cổ đông", NHAN_SU: "Nhân sự", DAU_TU_THOAI_VON: "Đầu tư, thoái vốn",
   GIAO_DICH_NOI_BO: "Giao dịch nội bộ, cổ đông lớn", GIAO_DICH_LIEN_QUAN: "Giao dịch bên liên quan", QUAN_TRI: "Quản trị, HĐQT", KHAC: "Thủ tục, khác" };
@@ -320,76 +327,6 @@ async function prices(db: any, tickers: string[]) {
   return { prices: out, status };
 }
 
-async function sheet(db: any, opts: { trigger: "manual" | "cron"; actor: string | null }) {
-  const { data: set } = await db.from("intel_settings").select("daily_tickers").eq("id", 1).single();
-  const tickers: string[] = (set?.daily_tickers ?? ["MBB", "TCB", "PNJ", "FPT", "NVL"]).filter((t: string) => TICKERS.includes(t));
-  const { data: lastSheet } = await db.from("intel_daily_sheets").select("sheet_id,mark_to").in("status", ["ok", "partial"]).order("sheet_id", { ascending: false }).limit(1).maybeSingle();
-  const markTo = new Date();
-  const markFrom = lastSheet?.mark_to ? new Date(lastSheet.mark_to) : new Date(markTo.getTime() - 4 * 86400e3);
-  const { data: row, error } = await db.from("intel_daily_sheets").insert({ trigger: opts.trigger, actor: opts.actor, tickers, mark_from: markFrom.toISOString(), mark_to: markTo.toISOString() })
-    .select("sheet_id").single();
-  if (error) throw error;
-  const sheetId = row.sheet_id as number;
-  try {
-    // 1) Thu tin như lượt hằng ngày (HOSE, BCTC HOSE, trang IR; HNX, UBCKNN chỉ kiểm truy cập), rồi kiểm VSDC.
-    const to = vnDate(markTo);
-    const w = await sinceLastSuccess(db, to);
-    const collected = await run(db, { from: w.from, to, trigger: opts.trigger, actor: opts.actor, basis: { ...w.basis, for_sheet: sheetId } });
-    const vsdc = await probe("VSDC", "VSDC – Tổng công ty Lưu ký và Bù trừ", "https://vsd.vn/vi/tin-thi-truong", "Chỉ kiểm truy cập; chưa có bộ đọc tin theo mã.");
-    // 2) Công bố mới từ mốc trước: tin đăng hoặc tin máy mới thấy sau mốc.
-    const cols = "disclosure_id,ticker,source,title,published_at,url,category,priority_suggested,fetched_at";
-    const [byPub, byFetch] = await Promise.all([
-      db.from("intel_disclosures").select(cols).in("ticker", tickers).gt("published_at", markFrom.toISOString()).lte("published_at", markTo.toISOString()).limit(1000),
-      // Tin đăng muộn (trang IR chỉ có ngày): máy mới thấy sau mốc, ngày đăng trong vòng 3 ngày trước mốc.
-      db.from("intel_disclosures").select(cols).in("ticker", tickers).gt("fetched_at", markFrom.toISOString())
-        .gt("published_at", new Date(markFrom.getTime() - 3 * 86400e3).toISOString()).limit(1000),
-    ]);
-    if (byPub.error) throw byPub.error;
-    if (byFetch.error) throw byFetch.error;
-    const seen = new Map<number, any>();
-    for (const x of [...(byPub.data ?? []), ...(byFetch.data ?? [])]) seen.set(x.disclosure_id, x);
-    const rescored = [...seen.values()].map((x: any) => { const c = classify(x.title, Boolean(x.url)); return { ...x, category: c.category, priority_suggested: c.priority, rule_hit: c.rule }; });
-    const grouped = groupEvents(rescored);
-    const disclosures = Object.fromEntries(tickers.map((t) => [t, grouped.filter((x: any) => x.ticker === t).map((x: any) => ({
-      title: x.title, published_vn: vnStamp(new Date(x.published_at)), date_vn: vnDate(new Date(x.published_at)),
-      links: x.sources.map((s: any) => ({ source: s.source, url: s.url })),
-      short_summary: `${CATEGORY_VI[x.category] ?? x.category} (phân loại theo tiêu đề)`,
-      machine_hint: { category: x.category, priority: x.priority_suggested, rule_set: RULE_SET, note: "Gợi ý của máy, không phải chấm tác động" },
-    }))]));
-    // 3) Giá đóng cửa và khối lượng.
-    const px = await prices(db, tickers);
-    // 4) Trạng thái nguồn.
-    const relevant = (s: SourceResult) => !/^IR_/.test(s.source) || tickers.includes(s.source.slice(3));
-    const srcOut = [...collected.sources.filter(relevant), vsdc, ...px.status].map((s: SourceResult) => ({ source: s.source, label: s.label, ok: s.ok, error: s.error, http_status: s.http_status,
-      probe_only: s.probe_only === true, note: s.note ?? null,
-      by_ticker: s.by_ticker ? Object.fromEntries(tickers.map((t) => [t, s.by_ticker![t] ?? 0])) : null }));
-    const core = srcOut.filter((s) => !s.probe_only);
-    const status = core.every((s) => s.ok) ? "ok" : core.some((s) => s.ok) ? "partial" : "failed";
-    const counts = { tickers: tickers.length, disclosures_new: Object.values(disclosures).reduce((a: number, l: any) => a + l.length, 0),
-      by_ticker: Object.fromEntries(tickers.map((t) => [t, (disclosures[t] as any[]).length])), prices: Object.values(px.prices).filter(Boolean).length };
-    const date = vnDate(markTo);
-    const report = {
-      kind: "INVSTOCK_INTEL_DAILY_SHEET", version: 1, sheet_id: sheetId, trigger: opts.trigger, generated_at: markTo.toISOString(), date_vn: date,
-      mark: { from_utc: markFrom.toISOString(), to_utc: markTo.toISOString(), from_vn: vnStamp(markFrom), to_vn: vnStamp(markTo),
-        basis: lastSheet ? `lần xuất tờ thành công trước (#${lastSheet.sheet_id})` : "chưa có tờ trước: lùi 4 ngày" },
-      tickers, status, collect_run_id: collected.run_id,
-      policy: "Tờ dữ liệu cho Research chấm tác động. Chỉ tiêu đề, ngày, link, tóm tắt ngắn; không chép toàn văn. Giá là giá đóng cửa đã lưu (hoặc ghi rõ nếu đọc trực tiếp). Website không chấm tác động, không đổi số liệu, Registry, FV, MOS hay bảng điểm.",
-      counts, per_ticker: Object.fromEntries(tickers.map((t) => [t, { price: px.prices[t] ?? null, disclosures: disclosures[t] }])),
-      sources: srcOut,
-    };
-    const text = JSON.stringify(report, null, 2);
-    const bytes = new TextEncoder().encode(text);
-    const sha = await sha256Hex(bytes);
-    const fileName = `INTEL_DAILY_SHEET_${date}_sheet${String(sheetId).padStart(4, "0")}.json`;
-    const { error: oe } = await db.from("lib_registry_outbox").insert({ folder: "reports", file_name: fileName, mime: "application/json", body_text: text, sha256: sha, bytes: bytes.length });
-    await db.from("intel_daily_sheets").update({ finished_at: new Date().toISOString(), collect_run_id: collected.run_id, status: oe ? "failed" : status, sources: srcOut, counts,
-      file_name: oe ? null : fileName, sha256: oe ? null : sha, error: oe ? `outbox:${oe.message}` : null }).eq("sheet_id", sheetId);
-    return { sheet_id: sheetId, status: oe ? "failed" : status, file_name: oe ? null : fileName, sha256: sha, counts, mark: report.mark, sources: srcOut };
-  } catch (e) {
-    await db.from("intel_daily_sheets").update({ finished_at: new Date().toISOString(), status: "failed", error: errText(e) }).eq("sheet_id", sheetId);
-    throw e;
-  }
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: { ...cors, "Access-Control-Allow-Headers": `${cors["Access-Control-Allow-Headers"]}, x-cron-key` } });
@@ -400,7 +337,7 @@ Deno.serve(async (req) => {
     const action = String(body.action ?? "");
     let actor: string | null = null, cron = false;
     const key = req.headers.get("x-cron-key");
-    if ((action === "run" || action === "sheet") && key) {
+    if (action === "run" && key) {
       const { data } = await db.rpc("service_key_ok", { p_name: "intel_scan_cron", p_key: key });
       cron = data === true;
     }
@@ -421,25 +358,16 @@ Deno.serve(async (req) => {
       const trigger = !cron || body.trigger === "manual" ? "manual" : "cron";
       return json({ success: true, ...(await run(db, { from, to, trigger, actor, basis: { ...basis, min_lookback_days: 4 } })) });
     }
-    if (action === "sheet") {
-      const trigger = !cron || body.trigger === "manual" ? "manual" : "cron";
-      return json({ success: true, ...(await sheet(db, { trigger, actor })) });
-    }
-    if (action === "sheet_daily") {
-      const founder = await requireFounder(req, svc);
-      const reason = String(body.reason ?? "").trim().slice(0, 300);
-      if (!reason) throw new HttpError(400, "reason_required");
-      const { data, error } = await db.rpc("intel_sheet_set_daily", { p_on: body.on === true, p_actor: founder, p_reason: reason });
-      if (error) throw new HttpError(String(error.message).includes("not_founder") ? 403 : 400, String(error.message));
-      return json({ success: true, ...data });
-    }
+    if (action === "sheet" || action === "sheet_daily")
+      throw new HttpError(410, "replaced: bổ sung 13b dùng bản tin INTEL_DISCLOSURES của lịch invstock-intel-collect-daily (18:30) làm tờ dữ liệu");
     if (action === "sheets") {
-      const { data: sheets, error } = await db.from("intel_daily_sheets").select("sheet_id,started_at,finished_at,trigger,tickers,mark_from,mark_to,collect_run_id,status,counts,file_name,sha256,error,sources")
-        .order("sheet_id", { ascending: false }).limit(20);
+      const { data: runs, error } = await db.from("intel_collect_runs").select("run_id,started_at,finished_at,trigger,window_from,window_to,status,items_seen,items_new,report_file,error,prices")
+        .order("run_id", { ascending: false }).limit(20);
       if (error) throw error;
-      const { data: on } = await db.rpc("intel_sheet_daily_enabled");
+      const { data: daily } = await db.rpc("intel_collect_daily_enabled");
       const { data: missing } = await db.rpc("intel_daily_missing");
-      return json({ success: true, sheets, sheet_daily_enabled: on === true, daily_missing: missing }, 200, { "Cache-Control": "no-store" });
+      const { data: trial } = await db.from("intel_daily_sheets").select("sheet_id,started_at,status,counts,file_name").order("sheet_id", { ascending: false }).limit(5);
+      return json({ success: true, runs, daily_enabled: daily === true, daily_missing: missing, trial_sheets: trial ?? [] }, 200, { "Cache-Control": "no-store" });
     }
     if (action === "status") {
       const { data: runs, error } = await db.from("intel_collect_runs").select("*").order("run_id", { ascending: false }).limit(30);
