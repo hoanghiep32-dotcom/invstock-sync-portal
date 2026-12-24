@@ -18,6 +18,9 @@ set search_path = invstock, public, extensions;
 alter table lib_write_batches add column if not exists superseded_by text, add column if not exists superseded_at timestamptz;
 alter table lib_write_batches drop constraint if exists lib_write_batches_status_check;
 alter table lib_write_batches add constraint lib_write_batches_status_check check (status = any (array['staged', 'approved', 'applied', 'rolled_back', 'superseded']));
+alter table lib_write_batches drop constraint if exists lib_write_batches_check;
+alter table lib_write_batches add constraint lib_write_batches_check check (status in ('staged', 'superseded') or (approved_sha256 is not null and approved_by is not null));
+alter table lib_write_batches add constraint lib_write_batches_superseded_check check (status <> 'superseded' or (approved_at is null and applied_at is null and superseded_by is not null));
 do $do$
 declare
   rows_text text := $rows${t}$rows$;
@@ -74,6 +77,9 @@ begin
   insert into lib_registry_log (object, object_id, action, actor, before, after)
   values ('batch', '{B}', 'stage_fs_extraction_rollback', null, jsonb_build_object('deleted', n), jsonb_build_object('w1_stage_outside_registered', {w_old}, 'restored_batch', '{OLD}'));
 end $do$;
+alter table lib_write_batches drop constraint if exists lib_write_batches_superseded_check;
+alter table lib_write_batches drop constraint if exists lib_write_batches_check;
+alter table lib_write_batches add constraint lib_write_batches_check check (status = 'staged' or (approved_sha256 is not null and approved_by is not null));
 alter table lib_write_batches drop constraint if exists lib_write_batches_status_check;
 alter table lib_write_batches add constraint lib_write_batches_status_check check (status = any (array['staged', 'approved', 'applied', 'rolled_back']));
 alter table lib_write_batches drop column if exists superseded_by, drop column if exists superseded_at;

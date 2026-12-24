@@ -17,6 +17,9 @@ begin
   insert into lib_registry_log (object, object_id, action, actor, before, after)
   values ('batch', 'PNJ_FS_Q3_2026_HOSE_v002', 'stage_fs_extraction_rollback', null, jsonb_build_object('deleted', n), jsonb_build_object('w1_stage_outside_registered', 126, 'restored_batch', 'PNJ_FS_Q3_2026_HOSE_v001'));
 end $do$;
+alter table lib_write_batches drop constraint if exists lib_write_batches_superseded_check;
+alter table lib_write_batches drop constraint if exists lib_write_batches_check;
+alter table lib_write_batches add constraint lib_write_batches_check check (status = 'staged' or (approved_sha256 is not null and approved_by is not null));
 alter table lib_write_batches drop constraint if exists lib_write_batches_status_check;
 alter table lib_write_batches add constraint lib_write_batches_status_check check (status = any (array['staged', 'approved', 'applied', 'rolled_back']));
 alter table lib_write_batches drop column if exists superseded_by, drop column if exists superseded_at;
