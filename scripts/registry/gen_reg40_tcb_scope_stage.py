@@ -109,7 +109,7 @@ begin
   execute replace(d, anchor, $b$and action = 'stage_corp_w1_source_series')) = {w_new},$b$);
 
   insert into lib_registry_log (object, object_id, action, actor, before, after)
-  values ('scope_rules', '{PKG}', 'stage_scope_rules', null, null,
+  values ('rule', '{PKG}', 'stage_scope_rules', null, null,
     jsonb_build_object('status', 'staged', 'rules_sha256', '{RULES_SHA}', 'manifest_sha256', '{MAN_SHA}', 'reader_md_sha256', '{MD_SHA}',
       'parent_registry', jsonb_build_object('version', 5, 'sha256', '{PARENT}'), 'registry_changed', false, 'founder_ref', '{FREF}'));
   insert into lib_registry_log (object, object_id, action, actor, before, after)

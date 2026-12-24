@@ -1018,7 +1018,7 @@ begin
   execute replace(d, anchor, $b$and action = 'stage_corp_w1_source_series')) = 162,$b$);
 
   insert into lib_registry_log (object, object_id, action, actor, before, after)
-  values ('scope_rules', 'BANK_MARGIN_SCOPE_RULES_TCB_MBB_v001', 'stage_scope_rules', null, null,
+  values ('rule', 'BANK_MARGIN_SCOPE_RULES_TCB_MBB_v001', 'stage_scope_rules', null, null,
     jsonb_build_object('status', 'staged', 'rules_sha256', '0ee107dfbf3387f9f792b4e993f894486e92eaae4a31eb20822072c5bc7adb38', 'manifest_sha256', 'af41bb51a8539c1dbaf08dee3cf98df7d5df59a52d46b245854c0e58cabb37ef', 'reader_md_sha256', '7c38a91fcb19a68e1ed4b344c81b809377e2ac8b258a5893f612aaba69789025',
       'parent_registry', jsonb_build_object('version', 5, 'sha256', '6d99f13be7360af1741d23e5741b08d6f02937667a3dbb5b70a0c5a1df6c57aa'), 'registry_changed', false, 'founder_ref', 'cmsg_016tfZrLx9ezjKtULUQ4yNeuPryUx3PSzu7HYq6UmLa2Uj'));
   insert into lib_registry_log (object, object_id, action, actor, before, after)
