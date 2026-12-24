@@ -1,0 +1,296 @@
+[
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_LOANS_RESEARCH",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 813733.754,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "loan_book_basis": "OTHER_SOURCE_DOCUMENTED_RESEARCH_BOOK",
+   "loan_book_definition": "TM9.1, tổng nhóm 1–5, loại ký quỹ và ứng trước"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_SCOPE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 47 (trang in 43), TM 9.1 Phân tích chất lượng nợ cho vay, tổng nhóm 1–5 813.733.754 triệu; đối chiếu 795.044.933 + 7.640.722 + 3.235.156 + 2.462.069 + 5.350.874 = 813.733.754; ký quỹ và ứng trước 54.739.638 nằm sau dòng tổng",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_SCOPE_v001-01"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_GROUP2_AMT",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 7640.722,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "loan_book_basis": "OTHER_SOURCE_DOCUMENTED_RESEARCH_BOOK",
+   "loan_book_definition": "TM9.1, tổng nhóm 1–5, loại ký quỹ và ứng trước",
+   "classification_basis": "TM9.1 · Phân tích chất lượng nợ cho vay"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_SCOPE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 47 (trang in 43), TM 9.1, Nợ cần chú ý 7.640.722 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_SCOPE_v001-02"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_GROUP3_AMT",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 3235.156,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "loan_book_basis": "OTHER_SOURCE_DOCUMENTED_RESEARCH_BOOK",
+   "loan_book_definition": "TM9.1, tổng nhóm 1–5, loại ký quỹ và ứng trước",
+   "classification_basis": "TM9.1 · Phân tích chất lượng nợ cho vay"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_SCOPE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 47 (trang in 43), TM 9.1, Nợ dưới tiêu chuẩn 3.235.156 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_SCOPE_v001-03"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_GROUP4_AMT",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 2462.069,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "loan_book_basis": "OTHER_SOURCE_DOCUMENTED_RESEARCH_BOOK",
+   "loan_book_definition": "TM9.1, tổng nhóm 1–5, loại ký quỹ và ứng trước",
+   "classification_basis": "TM9.1 · Phân tích chất lượng nợ cho vay"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_SCOPE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 47 (trang in 43), TM 9.1, Nợ nghi ngờ 2.462.069 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_SCOPE_v001-04"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_GROUP5_AMT",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 5350.874,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "loan_book_basis": "OTHER_SOURCE_DOCUMENTED_RESEARCH_BOOK",
+   "loan_book_definition": "TM9.1, tổng nhóm 1–5, loại ký quỹ và ứng trước",
+   "classification_basis": "TM9.1 · Phân tích chất lượng nợ cho vay"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_SCOPE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 47 (trang in 43), TM 9.1, Nợ có khả năng mất vốn 5.350.874 triệu",
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_SCOPE_v001-05"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_NPL_RESEARCH",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 1.3577044021698528,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED_MATCHED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "loan_book_basis": "OTHER_SOURCE_DOCUMENTED_RESEARCH_BOOK",
+   "loan_book_definition": "TM9.1, tổng nhóm 1–5, loại ký quỹ và ứng trước"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_SCOPE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 47 (trang in 43), TM 9.1, (3.235.156 + 2.462.069 + 5.350.874) / 813.733.754",
+  "lineage": {
+   "method": "100 × (nhóm 3 + nhóm 4 + nhóm 5) / tổng nhóm 1–5",
+   "rules": "BANK_MARGIN_SCOPE_RULES_TCB_MBB_v001 (JSON sha 0ee107df…db38)",
+   "numerator": 11048099,
+   "numerator_definition": "BANK_GROUP3_AMT + BANK_GROUP4_AMT + BANK_GROUP5_AMT, TM 9.1",
+   "denominator": 813733754,
+   "denominator_definition": "BANK_LOANS_RESEARCH, tổng nhóm 1–5 TM 9.1",
+   "exclusions": [
+    "Cho vay ký quỹ và ứng trước tiền bán 54.739.638 triệu nằm sau dòng tổng 100% của TM9.1, không thuộc năm nhóm, không đưa vào mẫu số."
+   ],
+   "inputs": {
+    "group3_mn": 3235156,
+    "group4_mn": 2462069,
+    "group5_mn": 5350874,
+    "classified_total_mn": 813733754,
+    "margin_and_advances_outside_mn": 54739638
+   },
+   "unit_inputs": "triệu VND",
+   "rounding": "lưu số gốc, chỉ làm tròn khi hiển thị"
+  },
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_SCOPE_v001-06"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_GROUP2_RESEARCH",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 0.938970758241399,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED_MATCHED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "loan_book_basis": "OTHER_SOURCE_DOCUMENTED_RESEARCH_BOOK",
+   "loan_book_definition": "TM9.1, tổng nhóm 1–5, loại ký quỹ và ứng trước"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_SCOPE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 47 (trang in 43), TM 9.1, 7.640.722 / 813.733.754",
+  "lineage": {
+   "method": "100 × nhóm 2 / tổng nhóm 1–5",
+   "rules": "BANK_MARGIN_SCOPE_RULES_TCB_MBB_v001 (JSON sha 0ee107df…db38)",
+   "numerator": 7640722,
+   "numerator_definition": "BANK_GROUP2_AMT, TM 9.1",
+   "denominator": 813733754,
+   "denominator_definition": "BANK_LOANS_RESEARCH, tổng nhóm 1–5 TM 9.1",
+   "exclusions": [
+    "Cho vay ký quỹ và ứng trước tiền bán 54.739.638 triệu nằm sau dòng tổng 100% của TM9.1, không thuộc năm nhóm, không đưa vào mẫu số."
+   ],
+   "inputs": {
+    "group2_mn": 7640722,
+    "classified_total_mn": 813733754,
+    "margin_and_advances_outside_mn": 54739638
+   },
+   "unit_inputs": "triệu VND",
+   "rounding": "lưu số gốc, chỉ làm tròn khi hiển thị"
+  },
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_SCOPE_v001-07"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_CASA",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 31.046138656470408,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED_MATCHED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "deposit_basis": "NARROW_CUSTOMER_DEMAND_DEPOSITS"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_SCOPE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 58 (trang in 54), TM 18 Tiền gửi của khách hàng, 205.336.117 / 661.390.195",
+  "lineage": {
+   "method": "100 × tiền gửi không kỳ hạn của khách hàng / tổng tiền gửi khách hàng (CASA hẹp)",
+   "rules": "BANK_MARGIN_SCOPE_RULES_TCB_MBB_v001 (JSON sha 0ee107df…db38)",
+   "numerator": 205336117,
+   "numerator_definition": "Tiền gửi không kỳ hạn TM 18 (VND 185.633.852 + ngoại tệ 19.702.265)",
+   "denominator": 661390195,
+   "denominator_definition": "BANK_DEPOSITS, tổng TM 18 gồm tiền gửi ký quỹ",
+   "exclusions": [
+    "Tử số không gồm tiền gửi ký quỹ 9.827.052 triệu (dòng riêng trong TM 18).",
+    "TCB không tách dòng vốn chuyên dùng; không coi là 0, không điều chỉnh.",
+    "Mẫu số giữ nguyên tổng công bố, không trừ ký quỹ, không dùng CASA rộng."
+   ],
+   "inputs": {
+    "demand_mn": 205336117,
+    "term_mn": 446227026,
+    "margin_deposits_mn": 9827052,
+    "special_purpose_separate_mn": null,
+    "customer_deposits_mn": 661390195
+   },
+   "unit_inputs": "triệu VND",
+   "rounding": "lưu số gốc, chỉ làm tròn khi hiển thị"
+  },
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_SCOPE_v001-08"
+ },
+ {
+  "ticker": "TCB",
+  "metric_id": "BANK_COVERAGE_RESEARCH",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 107.04288583945528,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED_MATCHED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "loan_book_basis": "OTHER_SOURCE_DOCUMENTED_RESEARCH_BOOK",
+   "loan_book_definition": "TM9.1, tổng nhóm 1–5, loại ký quỹ và ứng trước"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "TCB_FS_Q3_2026_HOSE_SCOPE_v001",
+  "source_disclosed_on": "2026-10-20",
+  "source_locator": "BCTC hợp nhất Q3/2026 Techcombank, bản HOSE tin 2505924, SHA-256 fd82d64db310dbdb…, trang PDF 49 (trang in 45) TM 10 và trang PDF 47 TM 9.1, (6.062.872 + 5.763.332) / 11.048.099",
+  "lineage": {
+   "method": "100 × dự phòng chung và cụ thể cùng danh mục TM 9.1 / (nhóm 3 + 4 + 5)",
+   "rules": "BANK_MARGIN_SCOPE_RULES_TCB_MBB_v001 (JSON sha 0ee107df…db38)",
+   "numerator": 11826204,
+   "numerator_definition": "Dự phòng chung 6.062.872 + dự phòng cụ thể 5.763.332 (TM 10), = 11.832.114 − 5.910",
+   "denominator": 11048099,
+   "denominator_definition": "Nhóm 3 + 4 + 5 TM 9.1",
+   "exclusions": [
+    "Loại 5.910 triệu dự phòng cho vay ký quỹ và ứng trước (ngoài danh mục TM 9.1), loại đúng một lần.",
+    "Không dùng chi phí dự phòng trong kỳ, không gồm dự phòng chứng khoán đầu tư.",
+    "BANK_LLR giữ nguyên 11.832,114 tỷ REPORTED; số 11.826.204 là số tự tính, không gắn nhãn công bố."
+   ],
+   "inputs": {
+    "general_mn": 6062872,
+    "specific_mn": 5763332,
+    "margin_provision_excluded_mn": 5910,
+    "reported_llr_mn": 11832114,
+    "matched_provisions_mn": 11826204,
+    "npl_amt_mn": 11048099,
+    "check": "6.062.872 + 5.763.332 = 11.832.114 − 5.910"
+   },
+   "unit_inputs": "triệu VND",
+   "rounding": "lưu số gốc, chỉ làm tròn khi hiển thị"
+  },
+  "source_obs_id": "TCB_FS_Q3_2026_HOSE_SCOPE_v001-09"
+ }
+]
