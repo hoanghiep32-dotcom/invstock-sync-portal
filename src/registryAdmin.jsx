@@ -58,7 +58,7 @@ function AliasForm({ init, defs, onSave, onCancel, busy }) {
       <label className="wide">Ghi chú<input value={f.note} onChange={e => set('note', e.target.value)} placeholder="Lý do / nguồn đối chiếu" /></label>
     </div>
     <div className="reg-form-actions">
-      <button className="primary" disabled={busy}>Lưu ánh xạ</button>
+      <button className="button primary" disabled={busy}>Lưu ánh xạ</button>
       <button type="button" className="link-btn" onClick={onCancel}>Hủy</button>
       {init.alias_id && <span className="muted">Lưu sẽ tạo phiên bản v{(init.alias_version || 0) + 1}; bản v{init.alias_version} chuyển sang ngừng dùng.</span>}
     </div>
@@ -171,7 +171,7 @@ export default function RegistryAdminPanel({ session, callFn }) {
         <h2>Metric Registry</h2>
         <p className="muted">Quy định đo cái gì, đo thế nào. {counts.active} mã đang dùng · {counts.draft} nháp · {counts.hold} tạm giữ · {counts.import}/{counts.total} ánh xạ được phép nhập.</p>
       </div>
-      <button className="primary" onClick={doExport} disabled={busy}>Tạo bản Registry mới</button>
+      <button className="button primary" onClick={doExport} disabled={busy}>Tạo bản Registry mới</button>
     </div>
     <div className="reg-tabs" role="tablist">
       {TABS.map(([k, v]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{v}</button>)}
