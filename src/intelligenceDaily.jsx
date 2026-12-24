@@ -1,16 +1,16 @@
 // Admin › Intelligence (lệnh Founder 13b, 24/12/2026): phần máy của Intelligence hằng ngày. Chỉ admin thấy.
 // - Phiên hằng ngày: bản đọc nhanh gói DAILY do Research (ChatGPT) chấm, theo ngày và mã, lọc P0–P3, tác động xếp theo giả thuyết.
-// - Tờ dữ liệu: tờ website xuất cho Research lúc 17:30 (công bố mới, giá đóng cửa, trạng thái nguồn); lịch chỉ Founder bật/tắt.
+// - Tờ dữ liệu: bản tin INTEL_DISCLOSURES của máy thu 18:30 (bổ sung 13b: công bố mới, giá đóng cửa, khối lượng, trạng thái nguồn).
 // Website không chấm tác động, không tự đăng. Xuất bản vẫn theo chính sách hiện hành (MANUAL_PILOT) ở mục Hộp nhận.
 import React, { useEffect, useState } from 'react'
 import { intelApi, Chip, STATE, dateVi, dateTimeVi } from './intelligence.jsx'
-import { toast, toastError } from './adminToast.jsx'
 
 const collectApi = (action, body) => intelApi(action, body, 'intel-collect')
 const msg = e => ({ not_founder: 'Chỉ tài khoản Founder được làm thao tác này.', reason_required: 'Cần ghi lý do.', not_admin: 'Tài khoản này không có quyền admin.' }[e?.message] || e?.message || String(e))
 const PRI_CLS = { P0: 'warn', P1: 'warn', P2: '', P3: 'muted' }
 const DIR = { positive: ['Tích cực', 'ok'], negative: ['Tiêu cực', 'warn'], mixed: ['Hai chiều', ''], unclear: ['Chưa rõ', 'muted'] }
-const vnToday = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+const BASIS = { research_sent: 'do Research gửi', research_sent_metric_not_active: 'do Research gửi; chỉ tiêu chưa active, website không tính', not_sent: 'Research chưa gửi' }
+const RegStatus = ({ m }) => { const e = Object.entries(m || {}); return e.length ? <small>{e.map(([k, v]) => <span key={k} className={`in-chip ${v === 'active' ? 'ok' : 'warn'}`} title={k}>{k}: {v}</span>)}</small> : <small className="muted">—</small> }
 
 export function DailyBoard() {
   const [f, setF] = useState({ date: '', ticker: '', priority: '', include_sandbox: true })
@@ -57,8 +57,20 @@ export function DailyBoard() {
                 <td><small>{x.impact}</small></td><td><small>{x.mechanism}</small></td><td><small>{x.confidence}</small></td><td><small>{x.counterevidence}</small></td><td><small>{x.next_check}{x.metric_id ? ` (${x.metric_id})` : ''}</small></td>
               </tr>)}</tbody></table></div>}
           </div>)}
-          {r.watch_updates.length > 0 && <div className="in-table-wrap"><table className="in-table"><thead><tr><th>Chỉ tiêu theo dõi</th><th>Giá trị</th><th>Kỳ</th><th>Vượt ngưỡng</th></tr></thead>
-            <tbody>{r.watch_updates.map((w, i) => <tr key={i}><td>{w.metric} <small className="muted">{w.metric_id}</small></td><td>{w.observed_value ?? '—'}</td><td>{w.period || '—'}</td><td>{w.breached == null ? '—' : w.breached ? <span className="in-chip warn">Có</span> : 'Không'}</td></tr>)}</tbody></table></div>}
+          {r.watch_updates.length > 0 && <div className="in-table-wrap"><table className="in-table"><thead><tr><th>Ngưỡng theo dõi</th><th>Giá trị Research gửi</th><th>Kỳ</th><th>Vượt ngưỡng (Research)</th><th>Registry</th></tr></thead>
+            <tbody>{r.watch_updates.map((w, i) => <tr key={i}><td><code>{w.watch_key}</code> {w.metric} <small className="muted">{w.metric_id}{w.hyp_key ? ` · ${w.hyp_key}` : ''}</small>
+              {w.needs_review && <div><span className="in-chip warn">Cần người xét</span> <small className="muted">{(w.review_reasons || []).join('; ')}</small></div>}</td>
+              <td>{w.observed_value ?? '—'}</td><td>{w.period || '—'}</td>
+              <td>{w.breached == null ? '—' : w.breached ? <span className="in-chip warn">Có</span> : 'Không'}<div><small className="muted">{BASIS[w.breached_basis] || ''}</small></div></td>
+              <td><RegStatus m={w.registry_status} /></td></tr>)}</tbody></table></div>}
+          {r.thesis_run?.watchlist?.length > 0 && <details><summary>Ngưỡng trong THESIS gần nhất ({r.thesis_run.watchlist.length})</summary>
+            <div className="in-table-wrap"><table className="in-table"><thead><tr><th>watch_key</th><th>Chỉ tiêu</th><th>So sánh</th><th>Kỳ · xét lại</th><th>Registry</th></tr></thead>
+              <tbody>{r.thesis_run.watchlist.map(w => <tr key={w.watch_key}><td><code>{w.watch_key}</code><div><small className="muted">{w.hyp_key} · {w.origin || '—'}</small></div></td>
+                <td>{w.metric}<div><small className="muted">{[w.metric_id, ...(w.metric_ids || []), ...(w.input_metric_ids || [])].filter(Boolean).join(', ')}</small></div></td>
+                <td><small>{w.comparison?.logic}: {(w.comparison?.tests || []).map((t, j) => <span key={j}>{j ? ' · ' : ''}{t.indicator} {String(t.operator ?? '')} {JSON.stringify(t.value)}{t.unit ? ` ${t.unit}` : ''}</span>)}</small>
+                  {w.needs_review && <div><span className="in-chip warn">Cần người xét</span> <small className="muted">{(w.review_reasons || []).join('; ')}</small></div>}</td>
+                <td><small>{w.period || '—'} · {w.review_date ? dateVi(w.review_date) : '—'}{w.review_date_origin ? ` (${w.review_date_origin})` : ''}</small></td>
+                <td><RegStatus m={w.registry_status} /></td></tr>)}</tbody></table></div></details>}
         </div>}
       </article>)}
     </section>)}
@@ -68,41 +80,26 @@ export function DailyBoard() {
 export function DailySheets() {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const load = () => collectApi('sheets').then(x => { setD(x); setErr('') }).catch(e => setErr(msg(e)))
-  useEffect(() => { load() }, [])
-  const runNow = async () => {
-    if (!window.confirm('Chạy thử tờ dữ liệu ngay? Máy thu tin một lượt, lấy giá đóng cửa, rồi ghi một tệp INTEL_DAILY_SHEET lên Cloud 2 / 04_SYNC_REPORTS.')) return
-    setBusy(true)
-    try { const r = await collectApi('sheet'); toast(`Tờ #${r.sheet_id}: ${r.status}, ${r.counts?.disclosures_new ?? 0} công bố mới.`); load() } catch (e) { toastError(msg(e)) } finally { setBusy(false) }
-  }
-  const toggle = async () => {
-    const on = !d.sheet_daily_enabled
-    const reason = window.prompt(`${on ? 'BẬT' : 'TẮT'} lịch xuất tờ dữ liệu (17:30 giờ VN, thứ Hai–thứ Sáu)? Chỉ tài khoản Founder.\n\nLý do (bắt buộc, ghi nhật ký):`)
-    if (!reason || !reason.trim()) return
-    try { await collectApi('sheet_daily', { on, reason: reason.trim() }); toast(on ? 'Đã bật lịch tờ dữ liệu.' : 'Đã tắt lịch tờ dữ liệu.'); load() } catch (e) { toastError(msg(e)) }
-  }
+  useEffect(() => { collectApi('sheets').then(x => { setD(x); setErr('') }).catch(e => setErr(msg(e))) }, [])
   if (err) return <p className="error">Không tải được tờ dữ liệu: {err}</p>
   if (!d) return <p className="muted">Đang tải…</p>
   const m = d.daily_missing || {}
   return <>
-    <p className="muted">Tờ dữ liệu hằng ngày cho Research (MBB, TCB, PNJ, FPT, NVL): công bố mới từ mốc trước (HOSE, BCTC trên HOSE, trang quan hệ cổ đông; HNX, VSDC, UBCKNN chỉ kiểm truy cập), giá đóng cửa và khối lượng, trạng thái từng nguồn. Chỉ tiêu đề, ngày, link, tóm tắt ngắn; không chép toàn văn. Tệp ghi vào Cloud 2 / 04_SYNC_REPORTS.</p>
-    <section className="in-card in-form">
-      <button className="button" disabled={busy} onClick={runNow}>{busy ? 'Đang chạy…' : 'Chạy thử ngay'}</button>
-      <button className="button secondary" onClick={toggle}>{d.sheet_daily_enabled ? 'Tắt lịch 17:30 (Founder)' : 'Bật lịch 17:30 (Founder)'}</button>
-      <p className="wide muted"><small>Lịch tờ dữ liệu: <b>{d.sheet_daily_enabled ? 'đang bật' : 'đang tắt'}</b> (cron <code>invstock-intel-daily-sheet</code>, 17:30 giờ VN, thứ Hai–thứ Sáu). Tắt nhanh bằng SQL: <code>select cron.unschedule('invstock-intel-daily-sheet');</code></small></p>
-      <p className="wide"><small>Gói DAILY ngày {m.date_vn ? dateVi(m.date_vn) : '—'}: dự kiến {m.expected_vn || '—'}, chờ thêm {m.grace_minutes ?? '—'} phút. Đã nhận: {(m.received || []).join(', ') || 'chưa có'}.
+    <p className="muted">Tờ dữ liệu cho Research là bản tin <code>INTEL_DISCLOSURES_&lt;ngày&gt;_runNNNN.json</code> của máy thu tin hằng ngày (lịch <code>invstock-intel-collect-daily</code>, 18:30 giờ VN, thứ Hai–thứ Sáu; bật/tắt ở mục Bản tin ngày). Bản tin gồm công bố mới từ lần chạy thành công trước, giá đóng cửa và khối lượng của MBB, TCB, PNJ, FPT, NVL, trạng thái từng nguồn (HNX, VSDC, UBCKNN chỉ kiểm truy cập). Chỉ tiêu đề, ngày, link; không chép toàn văn. Tệp ghi vào Cloud 2 / 04_SYNC_REPORTS. Không có lịch 17:30 riêng.</p>
+    <section className="in-card">
+      <p><small>Lịch máy thu: <b>{d.daily_enabled ? 'đang bật' : 'đang tắt'}</b>. Gói DAILY ngày {m.date_vn ? dateVi(m.date_vn) : '—'}: dự kiến {m.expected_vn || '—'}, chờ thêm {m.grace_minutes ?? '—'} phút. Đã nhận: {(m.received || []).join(', ') || 'chưa có'}.
         {m.checked ? (m.missing?.length ? <> <span className="in-chip warn">Thiếu {m.missing.join(', ')}</span> (đã ghi vào SITE_STATUS; không chạy bù)</> : ' Đủ gói.') : ' Chưa đến giờ kiểm hoặc lịch đang tắt.'}</small></p>
     </section>
-    {!d.sheets.length ? <p className="muted">Chưa có tờ dữ liệu nào.</p> : <div className="in-table-wrap"><table className="in-table">
-      <thead><tr><th>#</th><th>Lúc</th><th>Mốc</th><th>Trạng thái</th><th>Công bố mới</th><th>Nguồn</th><th>Tệp</th></tr></thead>
-      <tbody>{d.sheets.map(s => <tr key={s.sheet_id}>
-        <td>{s.sheet_id}</td><td className="nowrap">{dateTimeVi(s.started_at)}<div><small className="muted">{s.trigger === 'cron' ? 'tự động' : 'chạy tay'}</small></div></td>
-        <td><small>{dateTimeVi(s.mark_from)} → {dateTimeVi(s.mark_to)}</small></td>
-        <td><span className={`in-chip ${s.status === 'ok' ? 'ok' : s.status === 'running' ? '' : 'warn'}`}>{s.status}</span>{s.error && <div><small className="error">{s.error}</small></div>}</td>
-        <td><small>{s.counts ? Object.entries(s.counts.by_ticker || {}).map(([t, n]) => `${t} ${n}`).join(', ') : '—'}</small></td>
-        <td><small>{(s.sources || []).map(x => <span key={x.source} className={`in-chip ${x.ok ? 'ok' : x.probe_only ? 'muted' : 'warn'}`} title={x.note || x.error || ''}>{x.source}{x.ok ? '' : ': lỗi'}</span>)}</small></td>
-        <td><small>{s.file_name || '—'}</small></td>
+    {!d.runs.length ? <p className="muted">Chưa có lần chạy nào.</p> : <div className="in-table-wrap"><table className="in-table">
+      <thead><tr><th>#</th><th>Lúc</th><th>Cửa sổ</th><th>Trạng thái</th><th>Tin mới</th><th>Giá đóng cửa · khối lượng</th><th>Tệp</th></tr></thead>
+      <tbody>{d.runs.map(r => <tr key={r.run_id}>
+        <td>{r.run_id}</td><td className="nowrap">{dateTimeVi(r.started_at)}<div><small className="muted">{r.trigger === 'cron' ? 'tự động' : 'chạy tay'}</small></div></td>
+        <td><small>{r.window_from} → {r.window_to}</small></td>
+        <td><span className={`in-chip ${r.status === 'ok' ? 'ok' : r.status === 'running' ? '' : 'warn'}`}>{r.status}</span>{r.error && <div><small className="error">{r.error}</small></div>}</td>
+        <td>{r.items_new ?? '—'}</td>
+        <td><small>{r.prices?.by_ticker ? Object.entries(r.prices.by_ticker).map(([t, p]) => <div key={t}><b>{t}</b> {p ? <>{Number(p.close).toLocaleString('vi-VN')} · {Number(p.volume).toLocaleString('vi-VN')} cp <span className="muted">({dateVi(p.trade_date)}{p.stored === false ? ', chưa lưu' : ''})</span></> : <span className="muted">không có</span>}</div>) : <span className="muted">chưa có (lần chạy trước bổ sung 13b)</span>}</small></td>
+        <td><small>{r.report_file || '—'}</small></td>
       </tr>)}</tbody></table></div>}
+    {d.trial_sheets?.length > 0 && <p className="muted"><small>Lịch sử: {d.trial_sheets.length} tờ chạy thử theo lệnh 13b trước bổ sung ({d.trial_sheets.map(s => s.file_name).filter(Boolean).join(', ')}); lịch 17:30 đã bỏ.</small></p>}
   </>
 }
