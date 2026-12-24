@@ -1,0 +1,70 @@
+{
+  "kind": "INVSTOCK_BANK_MARGIN_SCOPE_RULES_MANIFEST",
+  "package_id": "BANK_MARGIN_SCOPE_RULES_TCB_MBB_v001",
+  "version": 1,
+  "created_on_vn": "2026-12-24",
+  "rules_date": "2026-12-23",
+  "cloud2_convention_version": 3,
+  "predecessor": {
+    "file_name": "METRIC_REGISTRY_v005_2026-12-22.json",
+    "bytes": 1596177,
+    "sha256": "6d99f13be7360af1741d23e5741b08d6f02937667a3dbb5b70a0c5a1df6c57aa",
+    "registry_version": 5,
+    "path": "04_SYNC_REPORTS/METRIC_REGISTRY_v005_2026-12-22.json"
+  },
+  "source_rules": {
+    "file_name": "BANK_MARGIN_SCOPE_RULES_TCB_MBB_v001_20261223.md",
+    "bytes": 12247,
+    "sha256": "7c38a91fcb19a68e1ed4b344c81b809377e2ac8b258a5893f612aaba69789025"
+  },
+  "scope": "BANK_CONSOLIDATED_SCOPE_RULES_ONLY",
+  "activate_on_import": false,
+  "production_import_allowed": false,
+  "formula_exec_allowed": false,
+  "publication_allowed": false,
+  "allowed_action": "STAGE_SCOPE_RULES_ONLY",
+  "on_unknown_schema_or_parent_mismatch": "HOLD",
+  "on_duplicate_same_hash": "NO_OP",
+  "on_same_version_different_hash": "HOLD",
+  "ready": true,
+  "ready_scope": "RULES_HANDOFF_ONLY",
+  "metric_count": 15,
+  "metric_ids_by_role": {
+    "ratio": [
+      "BANK_NPL_RESEARCH",
+      "BANK_GROUP2_RESEARCH",
+      "BANK_COVERAGE_RESEARCH",
+      "BANK_CASA",
+      "BANK_RE_LOANS_SHARE"
+    ],
+    "input": [
+      "BANK_LOANS_RESEARCH",
+      "BANK_GROUP2_AMT",
+      "BANK_GROUP3_AMT",
+      "BANK_GROUP4_AMT",
+      "BANK_GROUP5_AMT",
+      "BANK_LLR",
+      "BANK_DEPOSITS",
+      "BANK_RE_LOANS"
+    ],
+    "reference_only": [
+      "BANK_CUSTOMER_LOANS",
+      "BANK_CASA_REPORTED"
+    ]
+  },
+  "hash_algorithm": "SHA-256",
+  "files": [
+    {
+      "file_name": "BANK_MARGIN_SCOPE_RULES_TCB_MBB_v001_20261223.md",
+      "bytes": 12247,
+      "sha256": "7c38a91fcb19a68e1ed4b344c81b809377e2ac8b258a5893f612aaba69789025",
+      "role": "READER"
+    },
+    {
+      "file_name": "BANK_MARGIN_SCOPE_RULES_TCB_MBB_v001_20261223.json",
+      "bytes": 36089,
+      "sha256": "0ee107dfbf3387f9f792b4e993f894486e92eaae4a31eb20822072c5bc7adb38",
+      "role": "SCOPE_RULES"
+    }
+  ]
+}
