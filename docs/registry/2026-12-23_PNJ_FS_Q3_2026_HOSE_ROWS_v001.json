@@ -1,0 +1,591 @@
+[
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_REVENUE_NET",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 6994.690437483,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 10 «Doanh thu thuần về bán hàng và cung cấp dịch vụ», cột Quý 3 năm 2026: 6.994.690.437.483 VND",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-01"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_REVENUE_NET",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 32703.887283884,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 10 «Doanh thu thuần về bán hàng và cung cấp dịch vụ», cột Lũy kế từ đầu năm 2026: 32.703.887.283.884 VND",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-02"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_GROSS_PROFIT",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 609.050226786,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 20 «Lợi nhuận gộp về bán hàng và cung cấp dịch vụ», cột Quý 3 năm 2026: 609.050.226.786 VND",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-03"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_GROSS_PROFIT",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 3383.124576853,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 20 «Lợi nhuận gộp về bán hàng và cung cấp dịch vụ», cột Lũy kế từ đầu năm 2026: 3.383.124.576.853 VND",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-04"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_PBT",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": -327.546809254,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 50 «Tổng (lỗ)/lợi nhuận kế toán trước thuế», cột Quý 3 năm 2026: (327.546.809.254) VND. Số âm in trong ngoặc trên bản quét, đã đối chiếu ảnh trang",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-05"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_PBT",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 534.708294983,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 50 «Tổng (lỗ)/lợi nhuận kế toán trước thuế», cột Lũy kế từ đầu năm 2026: 534.708.294.983 VND",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-06"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_NPAT_TOTAL",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": -257.860943449,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 60 «(Lỗ)/lợi nhuận sau thuế TNDN», cột Quý 3 năm 2026: (257.860.943.449) VND. Số âm in trong ngoặc trên bản quét, đã đối chiếu ảnh trang",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-07"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_NPAT_TOTAL",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 470.525065605,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 60 «(Lỗ)/lợi nhuận sau thuế TNDN», cột Lũy kế từ đầu năm 2026: 470.525.065.605 VND",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-08"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_NPAT_PARENT",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": -256.865431344,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 61 «(Lỗ)/lợi nhuận sau thuế của công ty mẹ», cột Quý 3 năm 2026: (256.865.431.344) VND. Số âm in trong ngoặc trên bản quét, đã đối chiếu ảnh trang",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-09"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_NPAT_PARENT",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 471.664357528,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 61 «(Lỗ)/lợi nhuận sau thuế của công ty mẹ», cột Lũy kế từ đầu năm 2026: 471.664.357.528 VND",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-10"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_EPS_BASIC",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": -569,
+  "unit": "VND/cp",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "eps_basis": "BASIC_AS_REPORTED"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 70 «(Lỗ)/lãi cơ bản trên cổ phiếu», cột Quý 3 năm 2026: (569) VND/cp. Số âm trong ngoặc, đã đối chiếu ảnh trang. Bản quý III không có thuyết minh căn cứ điều chỉnh mẫu số (PNJ phát hành cổ phiếu tỷ lệ 2:1 ngày 20/5/2026, TM 18 trang PDF 29): để trống share_adjustment_basis, giữ HOLD theo đề xuất",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-11"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_EPS_BASIC",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 1011,
+  "unit": "VND/cp",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "eps_basis": "BASIC_AS_REPORTED"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 70 «(Lỗ)/lãi cơ bản trên cổ phiếu», cột Lũy kế từ đầu năm 2026: 1.011 VND/cp. Ô số bị dấu mộc che một phần, đọc ở 400 dpi. Bản quý III không có thuyết minh căn cứ điều chỉnh mẫu số (PNJ phát hành cổ phiếu tỷ lệ 2:1 ngày 20/5/2026, TM 18 trang PDF 29): để trống share_adjustment_basis, giữ HOLD theo đề xuất",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-12"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_GROSS_MARGIN",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 8.707322107097612,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 20 và 10 «Lợi nhuận gộp / Doanh thu thuần», cột Quý 3 năm 2026: 100 × 609.050.226.786 / 6.994.690.437.483 VND",
+  "lineage": {
+   "method": "100 * CORP_GROSS_PROFIT / CORP_REVENUE_NET, cùng kỳ, cùng bản, cùng đơn vị (VND gốc); công thức không chạy trong Registry",
+   "formula": "100 * CORP_GROSS_PROFIT / CORP_REVENUE_NET",
+   "inputs": {
+    "CORP_GROSS_PROFIT": {
+     "value": 609050226786,
+     "unit": "VND",
+     "line": "B02a-DN/HN:20",
+     "pdf_page": 6,
+     "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-03"
+    },
+    "CORP_REVENUE_NET": {
+     "value": 6994690437483,
+     "unit": "VND",
+     "line": "B02a-DN/HN:10",
+     "pdf_page": 6,
+     "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-01"
+    }
+   },
+   "denominator": 6994690437483
+  },
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-13"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_GROSS_MARGIN",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 10.344716967392909,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 6, B02a-DN/HN, mã dòng 20 và 10 «Lợi nhuận gộp / Doanh thu thuần», cột Lũy kế từ đầu năm 2026: 100 × 3.383.124.576.853 / 32.703.887.283.884 VND",
+  "lineage": {
+   "method": "100 * CORP_GROSS_PROFIT / CORP_REVENUE_NET, cùng kỳ, cùng bản, cùng đơn vị (VND gốc); công thức không chạy trong Registry",
+   "formula": "100 * CORP_GROSS_PROFIT / CORP_REVENUE_NET",
+   "inputs": {
+    "CORP_GROSS_PROFIT": {
+     "value": 3383124576853,
+     "unit": "VND",
+     "line": "B02a-DN/HN:20",
+     "pdf_page": 6,
+     "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-04"
+    },
+    "CORP_REVENUE_NET": {
+     "value": 32703887283884,
+     "unit": "VND",
+     "line": "B02a-DN/HN:10",
+     "pdf_page": 6,
+     "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-02"
+    }
+   },
+   "denominator": 32703887283884
+  },
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-14"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_ASSETS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 20125.889256496,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 4, B01a-DN/HN, mã dòng 280 «Tổng cộng tài sản», cột Số cuối kỳ (30/9/2026): 20.125.889.256.496 VND. Kiểm 100 + 200 = 280 = 440",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-15"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_EQUITY_TOTAL",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 13198.670418017,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 5, B01a-DN/HN, mã dòng 400 «Vốn chủ sở hữu», cột Số cuối kỳ (30/9/2026): 13.198.670.418.017 VND. Kiểm 300 + 400 = 440; đã gồm 421 lợi ích cổ đông không kiểm soát 16.360.708.077",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-16"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_CASH_EQUIVALENTS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 1242.2140838,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 4, B01a-DN/HN, mã dòng 110 «Tiền và các khoản tương đương tiền», cột Số cuối kỳ (30/9/2026): 1.242.214.083.800 VND. Kiểm 111 + 112 = 110, khớp B03a dòng 70 trang PDF 7",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-17"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_INVENTORY_GROSS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 18855.15931453,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "GROSS_COST"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 4, B01a-DN/HN, mã dòng 141 «Hàng tồn kho», cột Số cuối kỳ (30/9/2026): 18.855.159.314.530 VND. Khớp cột Giá gốc dòng Tổng cộng TM 7 trang PDF 21",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-18"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_INVENTORY_ALLOWANCE",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 2228.971413641,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "ALLOWANCE_MAGNITUDE"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 4, B01a-DN/HN, mã dòng 142 «Dự phòng giảm giá hàng tồn kho», cột Số cuối kỳ (30/9/2026): (2.228.971.413.641) VND, lưu độ lớn dương. Số gốc âm in trong ngoặc, đã đối chiếu ảnh trang và cột Dự phòng TM 7 trang PDF 21; tách khỏi dự phòng phải trả 322 (TM 17)",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-19"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_INVENTORY_NET",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 16626.187900889,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 4, B01a-DN/HN, mã dòng 140 «Hàng tồn kho», cột Số cuối kỳ (30/9/2026): 16.626.187.900.889 VND. Kiểm 141 + 142 = 140",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-20"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_SHORT_TERM_BORROWINGS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 4320.567064944,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "CARRYING_AMOUNT",
+   "maturity_class": "current",
+   "debt_type": "BORROWINGS_INCL_FINANCE_LEASE"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 5, B01a-DN/HN, mã dòng 321 «Vay và nợ thuê tài chính ngắn hạn», cột Số cuối kỳ (30/9/2026): 4.320.567.064.944 VND. Khớp số dư cuối kỳ TM 16 trang PDF 27, gồm vay ngoài ngân hàng 703.700.000.000",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-21"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_CFO",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": -883.015862398,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 7, B03a-DN/HN, mã dòng 20 «Lưu chuyển tiền thuần từ hoạt động kinh doanh», cột Lũy kế từ đầu năm 2026: (883.015.862.398) VND. Số âm in trong ngoặc trên bản quét, đã đối chiếu ảnh trang; kiểm 20 + 30 + 40 = 50; 60 + 50 + 61 = 70",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-22"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_CFI",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 1828.013803822,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 7, B03a-DN/HN, mã dòng 30 «Lưu chuyển tiền thuần từ hoạt động đầu tư», cột Lũy kế từ đầu năm 2026: 1.828.013.803.822 VND. kiểm 20 + 30 + 40 = 50; 60 + 50 + 61 = 70",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-23"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_CFF",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": -225.345843229,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 7, B03a-DN/HN, mã dòng 40 «Lưu chuyển tiền thuần từ hoạt động tài chính», cột Lũy kế từ đầu năm 2026: (225.345.843.229) VND. Số âm in trong ngoặc trên bản quét, đã đối chiếu ảnh trang; kiểm 20 + 30 + 40 = 50; 60 + 50 + 61 = 70",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-24"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_CAPEX_CASH",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 57.353901519,
+  "unit": "tỷ VND",
+  "dims": {
+   "asset_class": "PPE_AND_INTANGIBLES",
+   "measurement_basis": "CASH_PAID"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 7, B03a-DN/HN, mã dòng 21 «Tiền chi để mua sắm, xây dựng TSCĐ», cột Lũy kế từ đầu năm 2026: (57.353.901.519) VND, lưu độ lớn dương. Số chi âm in trong ngoặc, đã đối chiếu ảnh trang. Nhãn quý III chỉ ghi TSCĐ (hữu hình và vô hình), không gồm tài sản dài hạn khác như bản bán niên",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-25"
+ },
+ {
+  "ticker": "PNJ",
+  "metric_id": "CORP_DIVIDENDS_PAID_CASH",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 340.02727252,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "CASH_PAID",
+   "cash_rights_basis": "CONSOLIDATED_DIVIDENDS"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "PNJ_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-30",
+  "source_locator": "BCTC hợp nhất Q3/2026 PNJ, bản HOSE tin 2510173, SHA-256 a7e4de5b56f4ddf8…, trang PDF 7, B03a-DN/HN, mã dòng 36 «Cổ tức, lợi nhuận đã trả cho chủ sở hữu», cột Lũy kế từ đầu năm 2026: (340.027.272.520) VND, lưu độ lớn dương. Số chi âm in trong ngoặc, đã đối chiếu ảnh trang. Khớp dòng Chi trả cổ tức bằng tiền (340.027.272.520) TM 12 trang PDF 24",
+  "source_obs_id": "PNJ_FS_Q3_2026_HOSE_v001-26"
+ }
+]
