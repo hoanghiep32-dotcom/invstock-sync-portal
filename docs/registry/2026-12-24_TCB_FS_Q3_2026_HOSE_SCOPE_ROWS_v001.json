@@ -238,11 +238,11 @@
     "demand_mn": 205336117,
     "term_mn": 446227026,
     "margin_deposits_mn": 9827052,
-    "special_purpose_separate_mn": null,
     "customer_deposits_mn": 661390195
    },
    "unit_inputs": "triệu VND",
-   "rounding": "lưu số gốc, chỉ làm tròn khi hiển thị"
+   "rounding": "lưu số gốc, chỉ làm tròn khi hiển thị",
+   "not_separated": "Vốn chuyên dùng: TM 18 không tách dòng riêng (không phải đầu vào, không coi là 0)."
   },
   "source_obs_id": "TCB_FS_Q3_2026_HOSE_SCOPE_v001-08"
  },

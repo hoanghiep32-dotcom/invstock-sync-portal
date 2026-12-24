@@ -83,7 +83,8 @@ rows.append(calc(8, "BANK_CASA", 100 * demand / deposits,
     ["Tử số không gồm tiền gửi ký quỹ 9.827.052 triệu (dòng riêng trong TM 18).",
      "TCB không tách dòng vốn chuyên dùng; không coi là 0, không điều chỉnh.",
      "Mẫu số giữ nguyên tổng công bố, không trừ ký quỹ, không dùng CASA rộng."],
-    {"demand_mn": demand, "term_mn": term, "margin_deposits_mn": mdep, "special_purpose_separate_mn": None, "customer_deposits_mn": deposits}))
+    {"demand_mn": demand, "term_mn": term, "margin_deposits_mn": mdep, "customer_deposits_mn": deposits}))
+rows[-1]["lineage"]["not_separated"] = "Vốn chuyên dùng: TM 18 không tách dòng riêng (không phải đầu vào, không coi là 0)."
 rows.append(calc(9, "BANK_COVERAGE_RESEARCH", 100 * matched / npl_amt, dict(cdims),
     "trang PDF 49 (trang in 45) TM 10 và trang PDF 47 TM 9.1, (6.062.872 + 5.763.332) / 11.048.099",
     "100 × dự phòng chung và cụ thể cùng danh mục TM 9.1 / (nhóm 3 + 4 + 5)", matched,
