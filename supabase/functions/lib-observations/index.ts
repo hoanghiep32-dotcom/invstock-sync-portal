@@ -15,7 +15,7 @@
 // Bước 4b (23/12/2026): production hiện đúng một số cho mỗi chuỗi kỳ, lấy dòng ưu tiên nếu có.
 import { cors, json, serviceClient, requireAdmin, HttpError } from "../_shared/common.ts";
 
-const OBS = "obs_id,ticker,exchange,metric_id,period_type,period_end,scope,definition_version,value,unit,value_raw,unit_raw,name_raw,period_raw,classification,verification_raw,source_ids,method,missing_reason,preview_ok,record_id,note_version_id,json_pointer,status,source_locator,review_note,reviewed_at,created_at,is_preferred,period_start";
+const OBS = "obs_id,ticker,exchange,metric_id,period_type,period_end,scope,definition_version,value,unit,value_raw,unit_raw,name_raw,period_raw,classification,verification_raw,source_ids,method,missing_reason,preview_ok,record_id,note_version_id,json_pointer,status,source_locator,review_note,reviewed_at,created_at,is_preferred,period_start,nature,lineage";
 const DEFS = "metric_id,sector,grp,sort,is_core,name_vi,unit,flow,definition,scope_note,chart_ok";
 const NORM = "NORM:*"; // mẫu PostgREST cho source_vintage của dòng chuẩn hóa
 const tickerOf = (v: unknown) => {

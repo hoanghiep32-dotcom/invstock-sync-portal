@@ -93,3 +93,6 @@
   .fb-drawer dl{grid-template-columns:1fr;gap:2px}
   .fb-drawer dd{margin-bottom:8px}
 }
+
+/* Bước 10 (24/12/2026): nhãn số tính CALCULATED trong bảng Số liệu */
+.fb-calc { margin-left: 2px; font-size: 0.68em; font-weight: 600; letter-spacing: 0.02em; color: var(--muted, #6b7280); text-transform: uppercase; }

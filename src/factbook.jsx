@@ -215,7 +215,7 @@ function Tables({ obs, defs, onCell }) {
             <th scope="row">{m.name_vi}<small>{unitShort(m.unit)}{m.scope_note ? ` · ${m.scope_note}` : ''}{m.is_core ? '' : ' · bổ sung'}</small></th>
             {cols.map(c => { const o = list.find(x => x.metric_id === m.metric_id && pkey(x) === pkey(c))
               return <td key={pkey(c)} className={`num ${o ? o.status : 'na'}`}>{o
-                ? <button type="button" onClick={() => onCell(o)} title={`${STATUS[o.status]} · bấm để xem nguồn`}>{isNum(o.value) ? fmtVal(o.value, o.unit) : <span className="na">—<sup>NA</sup></span>}{o.status !== 'verified' && <sup aria-label="chưa xác minh">*</sup>}</button>
+                ? <button type="button" onClick={() => onCell(o)} title={`${STATUS[o.status]} · bấm để xem nguồn`}>{isNum(o.value) ? fmtVal(o.value, o.unit) : <span className="na">—<sup>NA</sup></span>}{o.status !== 'verified' && <sup aria-label="chưa xác minh">*</sup>}{o.nature === 'CALCULATED' && <sup className="fb-calc" title="CALCULATED: số tính từ các dòng công bố, xem công thức trong nguồn">tính</sup>}</button>
                 : <span className="na" title="Chưa có quan sát cho kỳ này">—</span>}</td> })}
           </tr>)}</tbody>
         </table></div> : <p className="fb-note">Chưa có số cho nhóm này ở chế độ đang chọn.</p>)}
@@ -267,6 +267,7 @@ function SourceDrawer({ o, def, sources, item, onClose }) {
         <dt>Định nghĩa</dt><dd>{def?.definition}</dd>
         <dt>Phân loại</dt><dd>{CLS[o.classification] || o.classification || '—'}{o.verification_raw ? ` · bản nghiên cứu ghi ${o.verification_raw}` : ''}</dd>
         <dt>Phương pháp</dt><dd>{o.method || '—'}</dd>
+        {o.nature && <><dt>Loại số</dt><dd>{o.nature === 'CALCULATED' ? <>CALCULATED · số tính, không in trực tiếp trong báo cáo{o.lineage?.formula ? <> · công thức <code>{o.lineage.formula}</code></> : null}{o.lineage?.method ? ` · ${o.lineage.method}` : ''}</> : o.nature === 'REPORTED' ? 'REPORTED · số công bố trực tiếp' : o.nature}</dd></>}
         {!isNum(o.value) && <><dt>Lý do không có số</dt><dd>{o.missing_reason}</dd></>}
         <dt>Tài liệu</dt><dd><ul>{src.map(s => <li key={s.id}><b>{s.id}</b> {s.locator ? <a href={s.locator} target="_blank" rel="noopener noreferrer">{s.title || 'Mở tài liệu'}</a> : (s.title || 'Không tìm thấy trong bản nghiên cứu')}{s.published_on ? ` · công bố ${dateVi(s.published_on)}` : ''}</li>)}</ul></dd>
         <dt>Vị trí đã đối chiếu</dt><dd>{o.status === 'verified' ? `${o.source_locator} · ${dateVi(o.reviewed_at)}` : 'Chưa đối chiếu với tài liệu gốc'}</dd>
