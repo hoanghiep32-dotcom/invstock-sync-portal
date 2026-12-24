@@ -28,6 +28,7 @@ export function DailyBoard() {
   const byDay = {}
   for (const r of b.runs) (byDay[r.cutoff || '—'] ||= []).push(r)
   return <>
+    <ThesisBaselines />
     <p className="muted">Gói <b>DAILY</b> do Research chấm tác động, website chỉ nhận, lưu và hiện. Mỗi mã một bản đọc nhanh theo ngày dữ liệu (cutoff); tác động xếp theo giả thuyết của gói <b>THESIS</b> gần nhất. Chỉ admin xem; xuất bản vẫn duyệt tay ở mục Hộp nhận. Gói từ <code>_SANDBOX</code> mang nhãn sandbox và không bao giờ xuất bản được.</p>
     <section className="in-card in-form">
       <label>Ngày <select value={f.date} onChange={e => setF(x => ({ ...x, date: e.target.value }))}><option value="">Mọi ngày</option>{b.dates.map(d => <option key={d} value={d}>{dateVi(d)}</option>)}</select></label>
@@ -75,6 +76,34 @@ export function DailyBoard() {
       </article>)}
     </section>)}
   </>
+}
+
+// Lệnh 13c: nền luận điểm (gói THESIS thật) nhập ở trạng thái staged; Founder kích hoạt từng mã. Gói DAILY chỉ nối nền đã kích hoạt.
+const BASE = { staged: ['Chờ kích hoạt', ''], active: ['Đã kích hoạt', 'ok'], superseded: ['Đã thay', 'muted'] }
+function ThesisBaselines() {
+  const [rows, setRows] = useState(null)
+  const [err, setErr] = useState('')
+  const load = () => intelApi('thesis_baselines').then(x => { setRows(x.baselines); setErr('') }).catch(e => setErr(msg(e)))
+  useEffect(() => { load() }, [])
+  const activate = async r => {
+    const reason = window.prompt(`Kích hoạt nền luận điểm ${r.package_id} cho ${r.ticker}? Chỉ tài khoản Founder. Từ đó gói DAILY của ${r.ticker} nối vào nền này.\n\nLý do (bắt buộc, ghi nhật ký):`)
+    if (!reason || !reason.trim()) return
+    try { await intelApi('thesis_activate', { run_id: r.run_id, reason: reason.trim() }); load() } catch (e) { window.alert(msg(e)) }
+  }
+  if (err) return <p className="error">Không tải được nền luận điểm: {err}</p>
+  if (!rows) return null
+  if (!rows.length) return <p className="muted">Chưa có nền luận điểm (gói THESIS thật) nào.</p>
+  return <section className="in-card">
+    <h3>Nền luận điểm</h3>
+    <div className="in-table-wrap"><table className="in-table"><thead><tr><th>Mã</th><th>Gói</th><th>Trạng thái</th><th>Giả thuyết · ngưỡng</th><th></th></tr></thead>
+      <tbody>{rows.map(r => <tr key={r.run_id}>
+        <td><b>{r.ticker}</b></td>
+        <td><code>{r.package_id}</code>{r.provisional && <> <span className="in-chip warn" title={r.review_status || ''}>tạm thời</span></>}<div><small className="muted">nhận {dateTimeVi(r.created_at)}</small></div></td>
+        <td><span className={`in-chip ${(BASE[r.baseline_state] || [])[1] || ''}`}>{(BASE[r.baseline_state] || [r.baseline_state || '—'])[0]}</span>{r.activated_at && <div><small className="muted">{dateTimeVi(r.activated_at)}</small></div>}</td>
+        <td><small>{r.counts?.hypotheses ?? '—'} · {r.counts?.watch ?? '—'}{r.watch_needs_review ? <>, <span className="in-chip warn">{r.watch_needs_review} cần người xét</span></> : ''}</small></td>
+        <td>{r.baseline_state === 'staged' && <button type="button" className="button small" onClick={() => activate(r)}>Kích hoạt nền luận điểm (Founder)</button>}</td>
+      </tr>)}</tbody></table></div>
+  </section>
 }
 
 export function DailySheets() {
