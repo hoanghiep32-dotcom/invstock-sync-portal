@@ -155,8 +155,8 @@ export default function RegistryAdminPanel({ session, callFn }) {
     const r = await call({ action: 'export_approve', version: v, sha256: p.sha256, shown }, `Đã duyệt Registry v${v}`)
     if (r) load()
   }
-  const getExport = async v => {
-    const r = await call({ action: 'export_get', version: v }, null)
+  const getExport = async x => {
+    const r = await call({ action: 'export_get', version: x.version, export_id: x.export_id }, null)
     if (!r) return
     if (!r.sha_ok) { toastError('Bản lưu không khớp sha256, không tải'); return }
     download(r.file_name || `METRIC_REGISTRY_v${String(r.version).padStart(3, '0')}.json`, r.text)
@@ -265,11 +265,11 @@ export default function RegistryAdminPanel({ session, callFn }) {
       <p className="muted small">Mỗi bản xuất được dựng trong database (mã, quan hệ, đối tượng, ánh xạ còn hiệu lực, biên nhận) kèm sha256 của đúng nội dung file. Bộ quét Cloud 2 tự đẩy file lên 04_SYNC_REPORTS. Duyệt bản xuất không tự chuyển mã nào sang Đang dùng. Chỉ bản mới nhất có nút duyệt (chỉ Founder).</p>
       {(data.exports || []).length === 0 ? <p className="muted">Chưa có bản xuất nào.</p> :
         <div className="table-wrap"><table className="reg-table"><thead><tr><th>Phiên bản</th><th>sha256</th><th>Hiệu lực</th><th>Trạng thái</th><th>Cloud 2</th><th></th></tr></thead>
-          <tbody>{data.exports.map(x => <tr key={x.version}><td>v{x.version}<div className="small muted">{x.file_name} · {(x.bytes / 1024).toFixed(1)} KB</div></td><td className="mono small">{x.sha256}</td>
+          <tbody>{data.exports.map(x => <tr key={x.export_id || `${x.version}-${x.sha256}`}><td>v{x.version}<div className="small muted">{x.file_name} · {(x.bytes / 1024).toFixed(1)} KB</div></td><td className="mono small">{x.sha256}</td>
             <td className="small">{new Date(x.effective_at || x.created_at).toLocaleString('vi-VN')}</td>
             <td className="small">{APPROVAL[x.approval_status] || x.approval_status}{x.approved_at && <div className="muted">{new Date(x.approved_at).toLocaleString('vi-VN')}</div>}</td>
             <td className="small">{x.drive_file_id ? `Đã đẩy ${new Date(x.uploaded_at).toLocaleString('vi-VN')}` : 'Chờ lần quét tới'}</td>
-            <td><button className="link-btn" onClick={() => getExport(x.version)}>Tải</button>
+            <td><button className="link-btn" onClick={() => getExport(x)}>Tải</button>
               {x.approval_status === 'for_acceptance' && x.version === Math.max(...data.exports.map(e => e.version)) && <button className="link-btn" onClick={() => approveExport(x.version)} disabled={busy} title="Chỉ tài khoản Founder">Duyệt (Founder)</button>}</td></tr>)}</tbody></table></div>}
     </>}
     {tab === 'batches' && <WriteBatchPanel session={session} callFn={callFn} />}

@@ -4,7 +4,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { toast, toastError } from './adminToast.jsx'
 
-const STATUS = { staged: 'Chờ duyệt', approved: 'Đã duyệt, chưa áp', applied: 'Đã áp vào kho chính', rolled_back: 'Đã hoàn tác' }
+const STATUS = { staged: 'Chờ duyệt', approved: 'Đã duyệt, chưa áp', applied: 'Đã áp vào kho chính', rolled_back: 'Đã hoàn tác', superseded: 'Đã thay bằng lô mới' }
 const MATCH = { khop: ['Khớp', 'ok'], lech: ['Lệch', 'no'], moi: ['Mới', 'wait'] }
 const PT = { POINT: 'Thời điểm', Q: 'Quý', YTD: 'Lũy kế', FY: 'Năm', TTM: '4 quý' }
 const ERR = {

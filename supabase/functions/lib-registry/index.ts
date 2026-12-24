@@ -34,7 +34,7 @@ import { cors, json, serviceClient, requireAdmin, requireFounder, HttpError, sha
 const DEFS = "metric_id,sector,grp,sort,is_core,name_vi,unit,flow,definition,scope_note,chart_ok,definition_version,status,kind,time_basis,formula_expr,formula_exec_allowed,unit_scale,currency,dimension_schema,parent_metric_id,review_status,review_note,valid_from,proposal_source,updated_at";
 const ALIAS = "alias_id,source_system,ticker,legacy_key,label_raw,unit_raw,action,target_metric_id,dims,scope,period_type_rule,alias_version,status,import_allowed,source_review_file,source_review_sha256,note,decided_at,created_at,route_raw,batch_key";
 const ENT = "entity_id,name,legal_name,kind,ticker,exchange,fiscal_year_end,valid_from,valid_to,status,aliases,parent_entity_id,members,note,source";
-const EXP = "version,sha256,bytes,created_at,effective_at,approval_status,approved_at,file_name,drive_file_id,uploaded_at";
+const EXP = "export_id,version,sha256,bytes,created_at,effective_at,approval_status,approved_at,file_name,drive_file_id,uploaded_at";
 const NULL_TARGET_OK = ["SCENARIO_ONLY", "UNKNOWN", "MODEL_ONLY", "GAP_ONLY", "EVENT_ONLY"];
 const ACTIONS = ["REUSE_EXISTING", "NEW_DEFINITION", "HOLD_DEFINITION", "HOLD_PERIOD_SCOPE", "HOLD_STAKE_BASIS", "DERIVED_ONLY", "GAP_ONLY", "EVENT_ONLY", "SCENARIO_ONLY", "MODEL_ONLY", "UNKNOWN"];
 const SCOPES = ["consolidated", "separate", "research_loan_book", "regulatory_consolidated_tbc", "proxy", "unknown"];
@@ -250,9 +250,12 @@ Deno.serve(async (req) => {
     }
 
     if (a === "export_get") {
+      // (reg_36) cùng số phiên bản có thể có một bản đã thay (superseded): tải theo export_id nếu có, nếu không lấy bản chưa bị thay.
+      const id = Number(body.export_id);
       const v = Number(body.version);
-      if (!Number.isInteger(v) || v < 1) throw new HttpError(400, "invalid_version");
-      const { data, error } = await db.from("lib_registry_exports").select(`${EXP},body_text`).eq("version", v).maybeSingle();
+      if (!(Number.isInteger(id) && id > 0) && !(Number.isInteger(v) && v >= 1)) throw new HttpError(400, "invalid_version");
+      const q = db.from("lib_registry_exports").select(`${EXP},body_text`);
+      const { data, error } = await (Number.isInteger(id) && id > 0 ? q.eq("export_id", id) : q.eq("version", v).neq("approval_status", "superseded")).maybeSingle();
       if (error) throw error;
       if (!data) throw new HttpError(404, "export_not_found");
       if (!data.body_text) throw new HttpError(409, "export_has_no_text");
@@ -264,12 +267,12 @@ Deno.serve(async (req) => {
       await requireFounder(req, svc);
       const v = Number(body.version);
       if (!Number.isInteger(v) || v < 1) throw new HttpError(400, "invalid_version");
-      const { data, error } = await db.from("lib_registry_exports").select(`${EXP},manifest`).eq("version", v).maybeSingle();
+      const { data, error } = await db.from("lib_registry_exports").select(`${EXP},manifest`).eq("version", v).neq("approval_status", "superseded").maybeSingle();
       if (error) throw error;
       if (!data) throw new HttpError(404, "export_not_found");
-      const { data: sc } = await db.from("lib_registry_exports").select("scope:body->import_scope").eq("version", v).maybeSingle();
+      const { data: sc } = await db.from("lib_registry_exports").select("scope:body->import_scope").eq("version", v).neq("approval_status", "superseded").maybeSingle();
       const scope = (sc as any)?.scope ?? null;
-      const { data: top } = await db.from("lib_registry_exports").select("version").order("version", { ascending: false }).limit(1).maybeSingle();
+      const { data: top } = await db.from("lib_registry_exports").select("version").neq("approval_status", "superseded").order("version", { ascending: false }).limit(1).maybeSingle();
       if (top && top.version !== v) throw new HttpError(409, "not_latest");
       return json({ success: true, version: v, file_name: data.file_name, sha256: data.sha256, bytes: data.bytes, approval_status: data.approval_status,
         counts: data.manifest?.counts ?? null, import_scope: scope ? { counts: scope.counts, importable: (scope.importable ?? []).map((x: any) => x.metric_id), hold_only: (scope.importable ?? []).filter((x: any) => x.hold_only).map((x: any) => x.metric_id) } : null,
@@ -295,7 +298,7 @@ Deno.serve(async (req) => {
 
     if (a === "batch_list") {
       const { data, error } = await db.from("lib_write_batches")
-        .select("batch_key,source,ticker,fs_doc_id,status,registered_rows_sha256,registered_row_count,approved_at,applied_at,applied_rows,rolled_back_at,created_at")
+        .select("batch_key,source,ticker,fs_doc_id,status,registered_rows_sha256,registered_row_count,approved_at,applied_at,applied_rows,rolled_back_at,created_at,superseded_by,superseded_at")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return json({ success: true, batches: data ?? [] }, 200, { "Cache-Control": "no-store" });
