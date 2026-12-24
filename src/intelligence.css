@@ -165,3 +165,13 @@
 .in-sched-pill{display:inline-flex;align-items:center;gap:4px;margin:0 12px 6px 0;white-space:nowrap}
 .in-filter input[type=search]{border:1px solid var(--line-2);border-radius:8px;padding:4px 10px;font:inherit;min-width:220px}
 .in-filter .muted{align-self:center}
+
+/* Lệnh 13b: phiên hằng ngày */
+.in-daily { border-top: 1px solid var(--line, #e5e5e5); padding: .6rem 0; }
+.in-daily:first-of-type { border-top: 0; }
+.in-daily header { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.in-daily .button.small { font-size: .85rem; padding: .2rem .6rem; margin-top: .3rem; }
+.in-pre { white-space: pre-wrap; font: inherit; background: rgba(0,0,0,.03); padding: .5rem .7rem; border-radius: 6px; }
+.in-hyps { margin-top: .5rem; }
+.in-hyp { margin: .4rem 0 .8rem; }
+.in-form label.check { display: flex; align-items: center; gap: .35rem; }

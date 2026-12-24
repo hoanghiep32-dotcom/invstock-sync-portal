@@ -229,6 +229,43 @@ Deno.serve(async (req) => {
         if (r.error || p.error || sch.error) throw r.error || p.error || sch.error;
         return json({ success: true, runs: r.data, profiles: p.data, schedules: sch.data, settings: s });
       }
+      case "daily_board": {
+        // Lệnh 13b: bản đọc nhanh phiên DAILY theo ngày (cutoff), lọc mã và P0–P3, tác động theo giả thuyết. Chỉ admin.
+        const day = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date ?? "")) ? String(body.date) : null;
+        let q = db.from("intel_runs").select("run_id,ticker,run_key,package_type,sandbox,cutoff,data_status,check_status,priority,material_change,summary,brief_md,detail_md,coverage,research_impact,state,created_at,package_sha256")
+          .eq("package_type", "DAILY").order("cutoff", { ascending: false }).order("created_at", { ascending: false }).limit(200);
+        if (day) q = q.eq("cutoff", day);
+        if (body.ticker) q = q.eq("ticker", tickerOf(body.ticker));
+        if (["P0", "P1", "P2", "P3"].includes(String(body.priority ?? ""))) q = q.eq("priority", body.priority);
+        if (body.include_sandbox === false) q = q.eq("sandbox", false);
+        const { data: runs, error } = await q;
+        if (error) throw error;
+        const ids = (runs ?? []).map((r: any) => r.run_id);
+        const tickers = [...new Set((runs ?? []).map((r: any) => r.ticker))];
+        const [imp, hyp, wat, thesis, days] = await Promise.all([
+          ids.length ? db.from("intel_event_impacts").select("run_id,ticker,hyp_key,direction,impact,mechanism,confidence,counterevidence,next_check,metric_id,intel_events(event_key,title,event_date,published_at,theme,source_tier,source_refs,status)").in("run_id", ids) : { data: [] },
+          ids.length ? db.from("intel_hypotheses").select("run_id,hyp_key,statement,status,reason,update_kind").in("run_id", ids) : { data: [] },
+          ids.length ? db.from("intel_watch").select("run_id,metric,metric_id,observed_value,period,breached,status").in("run_id", ids) : { data: [] },
+          tickers.length ? db.from("intel_runs").select("run_id,ticker,sandbox,cutoff,created_at,intel_hypotheses(hyp_key,statement,status,update_kind)").eq("package_type", "THESIS").in("ticker", tickers).order("created_at", { ascending: false }).limit(50) : { data: [] },
+          db.from("intel_runs").select("cutoff").eq("package_type", "DAILY").order("cutoff", { ascending: false }).limit(500),
+        ]);
+        for (const x of [imp, hyp, wat, thesis, days] as any[]) if (x.error) throw x.error;
+        const latestThesis: Record<string, any> = {};
+        for (const t of (thesis.data ?? []) as any[]) { const k = `${t.ticker}|${t.sandbox}`; if (!latestThesis[k]) latestThesis[k] = t; }
+        const out = (runs ?? []).map((r: any) => {
+          const th = latestThesis[`${r.ticker}|${r.sandbox}`];
+          const impacts = ((imp.data ?? []) as any[]).filter((x) => x.run_id === r.run_id);
+          const keys = [...new Set([...(th?.intel_hypotheses ?? []).map((h: any) => h.hyp_key), ...impacts.map((x) => x.hyp_key ?? "(không gắn giả thuyết)")])];
+          const updates = ((hyp.data ?? []) as any[]).filter((x) => x.run_id === r.run_id);
+          return { ...r,
+            by_hypothesis: keys.map((k) => ({ hyp_key: k, statement: (th?.intel_hypotheses ?? []).find((h: any) => h.hyp_key === k)?.statement ?? updates.find((u) => u.hyp_key === k)?.statement ?? null,
+              update: updates.find((u) => u.hyp_key === k) ?? null, impacts: impacts.filter((x) => (x.hyp_key ?? "(không gắn giả thuyết)") === k) })),
+            watch_updates: ((wat.data ?? []) as any[]).filter((x) => x.run_id === r.run_id),
+            thesis_run: th ? { run_id: th.run_id, cutoff: th.cutoff } : null };
+        });
+        const dates = [...new Set(((days.data ?? []) as any[]).map((x) => x.cutoff).filter(Boolean))].slice(0, 60);
+        return json({ success: true, date: day, runs: out, dates }, 200, { "Cache-Control": "no-store" });
+      }
       case "run": {
         const id = uuidOf(body.run_id);
         const { data, error } = await db.from("intel_runs").select("*").eq("run_id", id).maybeSingle();

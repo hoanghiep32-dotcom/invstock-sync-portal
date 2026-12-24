@@ -6,9 +6,10 @@ import { intelApi, Chip, AutoChip, STATE, CHECK, PRIORITY, TEMPLATE, SCHED, date
 import { readZip, groupPackages } from './zipRead.js'
 import { Hash, FilePick, StatCards } from './adminUi.jsx'
 import { toast, toastError } from './adminToast.jsx'
+import { DailyBoard, DailySheets } from './intelligenceDaily.jsx'
 import './intelligence.css'
 
-const VIEWS = [['theo-doi', 'Theo dõi'], ['ban-tin', 'Bản tin ngày'], ['hop-nhan', 'Hộp nhận'], ['nhap', 'Nhập gói'], ['cloud2', 'Cloud 2'], ['lich', 'Lịch chạy'], ['thanh-vien', 'Thành viên'], ['chinh-sach', 'Chính sách'], ['nhat-ky', 'Nhật ký']]
+const VIEWS = [['theo-doi', 'Theo dõi'], ['phien-ngay', 'Phiên hằng ngày'], ['to-du-lieu', 'Tờ dữ liệu'], ['ban-tin', 'Bản tin ngày'], ['hop-nhan', 'Hộp nhận'], ['nhap', 'Nhập gói'], ['cloud2', 'Cloud 2'], ['lich', 'Lịch chạy'], ['thanh-vien', 'Thành viên'], ['chinh-sach', 'Chính sách'], ['nhat-ky', 'Nhật ký']]
 const driveApi = (action, body) => intelApi(action, body, 'lib-intel-drive')
 const collectApi = (action, body) => intelApi(action, body, 'intel-collect')
 const ERR = {
@@ -55,6 +56,8 @@ export default function IntelligenceAdminPanel() {
     <nav className="in-views" aria-label="Mục Intelligence">{VIEWS.map(([id, t]) => <button key={id} type="button" className={view === id ? 'on' : ''} onClick={() => setView(id)}>
       {t}{id === 'hop-nhan' && pending > 0 && <small>{pending}</small>}</button>)}</nav>
     {view === 'theo-doi' && <Watchlist d={d} go={setView} />}
+    {view === 'phien-ngay' && <DailyBoard />}
+    {view === 'to-du-lieu' && <DailySheets />}
     {view === 'ban-tin' && <Bulletin />}
     {view === 'hop-nhan' && <Inbox d={d} reload={reload} />}
     {view === 'nhap' && <Import reload={reload} done={() => setView('hop-nhan')} />}
@@ -228,7 +231,7 @@ function Bulletin() {
   }
   const toggleDaily = async () => {
     const on = !b.daily_enabled
-    const reason = window.prompt(`${on ? 'BẬT' : 'TẮT'} chạy hằng ngày (18:30 giờ VN, mọi ngày, mỗi lượt lùi 5 ngày)? Chỉ tài khoản Founder.\n\nLý do (bắt buộc, ghi nhật ký):`)
+    const reason = window.prompt(`${on ? 'BẬT' : 'TẮT'} chạy hằng ngày (18:30 giờ VN, thứ Hai–thứ Sáu, từ lần chạy thành công trước)? Chỉ tài khoản Founder.\n\nLý do (bắt buộc, ghi nhật ký):`)
     if (!reason || !reason.trim()) return
     try { await collectApi('daily', { on, reason: reason.trim() }); toast(on ? 'Đã bật chạy hằng ngày.' : 'Đã tắt chạy hằng ngày.'); load() } catch (e) { toastError(msg(e)) }
   }
@@ -238,12 +241,12 @@ function Bulletin() {
   const days = [...new Set(items.map(x => vnDay(x.published_at)))].sort().reverse()
   const lr = b.last_run
   return <>
-    <p className="muted">Tin công bố thông tin của FPT, KOS, MBB, NVL, PNJ do máy chủ thu từ HOSE và trang quan hệ cổ đông. <b>Mức P0–P3 là gợi ý của máy</b> theo luật từ khóa (chuẩn pilot 16/12: P0 khẩn, P1 cao, P2 theo dõi, P3 lưu), chưa phải đánh giá của Research. Tin trùng ở nhiều nguồn được gộp làm một, giữ link mọi nguồn. Chỉ admin xem, không hiện cho thành viên.</p>
+    <p className="muted">Tin công bố thông tin của FPT, KOS, MBB, NVL, PNJ, SSI, TCB, VIX do máy chủ thu từ HOSE và trang quan hệ cổ đông. <b>Mức P0–P3 là gợi ý của máy</b> theo luật từ khóa (chuẩn pilot 16/12: P0 khẩn, P1 cao, P2 theo dõi, P3 lưu), chưa phải đánh giá của Research. Tin trùng ở nhiều nguồn được gộp làm một, giữ link mọi nguồn. Chỉ admin xem, không hiện cho thành viên.</p>
     {b.alerts.length > 0 && <section className="in-card"><h3>Cảnh báo nguồn</h3><ul>{b.alerts.map((a, i) => <li key={i}><span className={`in-chip ${a.level === 'error' ? 'warn' : ''}`}>{a.level === 'error' ? 'Lỗi' : '0 tin 2 ngày'}</span> {a.message}</li>)}</ul></section>}
     <section className="in-card in-form">
       <label>Từ <input type="date" value={range.from} max={range.to} onChange={e => setRange(r => ({ ...r, from: e.target.value }))} /></label>
       <label>Đến <input type="date" value={range.to} max={today} onChange={e => setRange(r => ({ ...r, to: e.target.value }))} /></label>
-      <label>Mã <select value={tk} onChange={e => setTk(e.target.value)}><option value="">Tất cả</option>{['FPT', 'KOS', 'MBB', 'NVL', 'PNJ'].map(x => <option key={x}>{x}</option>)}</select></label>
+      <label>Mã <select value={tk} onChange={e => setTk(e.target.value)}><option value="">Tất cả</option>{['FPT', 'KOS', 'MBB', 'NVL', 'PNJ', 'SSI', 'TCB', 'VIX'].map(x => <option key={x}>{x}</option>)}</select></label>
       <button className="button" disabled={busy} onClick={runNow}>{busy ? 'Đang chạy…' : 'Chạy tay'}</button>
       <button className="button secondary" onClick={toggleDaily}>{b.daily_enabled ? 'Tắt chạy hằng ngày (Founder)' : 'Bật chạy hằng ngày (Founder)'}</button>
       <p className="wide muted"><small>Chạy hằng ngày: <b>{b.daily_enabled ? 'đang bật' : 'đang tắt'}</b>.{lr && <> Lần chạy gần nhất #{lr.run_id} lúc {dateTimeVi(lr.started_at)} ({lr.trigger === 'cron' ? 'tự động' : 'chạy tay'}, {lr.window_from} → {lr.window_to}): {lr.status}, {lr.items_seen} tin, {lr.items_new} mới{lr.report_file ? `, tệp ${lr.report_file}` : ''}.</>}</small></p>
