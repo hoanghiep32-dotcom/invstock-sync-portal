@@ -175,3 +175,33 @@
 .in-hyps { margin-top: .5rem; }
 .in-hyp { margin: .4rem 0 .8rem; }
 .in-form label.check { display: flex; align-items: center; gap: .35rem; }
+
+/* Giao diện 24/12/2026 (admin): tab con dạng nút chọn, bảng có khung, kẻ mảnh, tiêu đề căn giữa, vừa một trang */
+.in-admin .in-views{gap:4px;padding:4px;border:1px solid var(--c-line);border-radius:12px;background:var(--c-panel)}
+.in-admin .in-views button{border:1px solid transparent;border-radius:9px;padding:7px 14px;color:var(--c-text-2);transition:background .15s,color .15s}
+.in-admin .in-views button:hover{background:#f1f5f8;color:var(--c-heading)}
+.in-admin .in-views button.on{background:var(--c-accent);border-color:var(--c-accent);color:#fff;box-shadow:0 1px 3px rgba(15,23,42,.15)}
+.in-admin .in-views button:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
+.in-admin .in-table-wrap{margin:0;border:1px solid var(--c-line);border-radius:12px;background:var(--c-panel)}
+.in-admin .in-table{font-size:13px;line-height:1.45}
+.in-admin .in-table th,.in-admin .in-table td{padding:8px 10px;border-bottom:1px solid #e7ecf1;border-right:1px solid #eef2f5;overflow-wrap:break-word}
+.in-admin .in-table th:last-child,.in-admin .in-table td:last-child{border-right:0}
+.in-admin .in-table thead th{background:#f4f7fa;color:var(--c-text-2);font-weight:700;text-align:center;vertical-align:middle;white-space:normal;border-bottom:1px solid var(--c-line)}
+.in-admin .in-table tbody tr:hover>td{background:#fafcfd}
+.in-admin .in-table td .button{padding:6px 10px;font-size:12px;margin:2px 6px 2px 0;white-space:nowrap}
+.in-admin select,.in-admin .in-form select,.in-admin .in-form input{height:36px;padding:0 10px;border:1px solid var(--c-line-2);border-radius:10px;font-size:13px}
+.in-admin .in-form select{padding-right:28px}
+.in-admin .button{border-radius:10px}
+.in-admin .button:not(.secondary):not(.subtle){background:var(--c-accent);color:#fff}
+.in-admin .in-filter button{height:32px;padding:0 12px;border-radius:9px;font-size:13px;transition:background .15s,border-color .15s}
+.in-admin .in-filter button:hover{border-color:var(--c-accent)}
+.in-admin .in-filter button.on{background:var(--c-accent);border-color:var(--c-accent);color:#fff}
+.in-admin .in-table code,.in-admin .in-table .mono,.in-admin .in-table .in-hash{overflow-wrap:anywhere}
+.in-admin .in-table td .link-btn{margin:2px 8px 2px 0}
+.in-admin .in-views button{padding:7px 11px}
+.in-admin .in-table td{min-width:64px}
+.in-admin .in-table td.nowrap{white-space:normal}
+.in-admin .in-table td:first-child{white-space:nowrap}
+.in-admin .in-table td:last-child{min-width:0}
+.in-admin .in-views button{font-size:13.5px;padding:7px 10px}
+.in-admin .in-table .in-chip{white-space:normal}

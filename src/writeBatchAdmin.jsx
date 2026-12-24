@@ -59,26 +59,26 @@ function PreferenceChanges({ call }) {
       <div className="reg-form-actions">
         <b>{g.key}</b> <span className={`reg-pill ${g.status === 'applied' ? 'ok' : g.status === 'proposed' ? 'wait' : 'no'}`}>{PSTATUS[g.status]}</span>
         <span className="small muted">{g.rows.length} chuỗi chưa có dòng ưu tiên · {g.rows[0].reason}</span>
-        {g.status === 'proposed' && <button className="primary" onClick={() => actSet(g, 'pref_set_apply')}>Duyệt cả danh sách (Founder)</button>}
+        {g.status === 'proposed' && <button className="button primary" onClick={() => actSet(g, 'pref_set_apply')}>Duyệt cả danh sách (Founder)</button>}
         {g.status === 'applied' && <button className="link-btn" onClick={() => actSet(g, 'pref_set_revert')}>Hoàn tác danh sách (Founder)</button>}
         <button className="link-btn" onClick={() => setOpen(o => ({ ...o, [g.key + g.status]: !o[g.key + g.status] }))}>{open[g.key + g.status] ? 'Ẩn' : 'Xem'} {g.rows.length} dòng</button>
       </div>
-      {open[g.key + g.status] && <table className="reg-table"><thead><tr><th>#</th><th>Chỉ tiêu</th><th>Kỳ</th><th>Dòng sẽ là ưu tiên</th></tr></thead>
+      {open[g.key + g.status] && <table className="reg-table reg-pref-rows"><thead><tr><th>#</th><th>Chỉ tiêu</th><th>Kỳ</th><th>Dòng sẽ là ưu tiên</th></tr></thead>
         <tbody>{[...g.rows].sort((a, b) => a.change_id - b.change_id).map(c => <tr key={c.change_id}>
-          <td>{c.change_id}</td><td>{c.ticker} · {c.metric_id}</td><td>{PT[c.period_type] || c.period_type} {c.period_end}</td>
+          <td className="c">{c.change_id}</td><td><b>{c.ticker}</b><div className="small mono">{c.metric_id}</div></td><td className="small">{PT[c.period_type] || c.period_type}<div className="nowrap">{c.period_end}</div></td>
           <td>{fmt(c.to.value)} {c.to.unit} <span className="muted small">{c.to.source_vintage}{c.to.is_preferred ? ' · ưu tiên' : ''}</span><div className="muted small">{c.to.source_locator}</div></td>
         </tr>)}</tbody></table>}
     </div>)}
-    {singles.length > 0 && <table className="reg-table"><thead><tr><th>#</th><th>Chỉ tiêu</th><th>Kỳ</th><th>Dòng ưu tiên hiện tại</th><th>Đề xuất chuyển sang</th><th>Lý do đề xuất</th><th>Trạng thái</th><th></th></tr></thead>
+    {singles.length > 0 && <div className="table-wrap"><table className="reg-table reg-pref-table"><thead><tr><th>#</th><th>Chỉ tiêu</th><th>Kỳ</th><th>Dòng ưu tiên hiện tại</th><th>Đề xuất chuyển sang</th><th>Lý do đề xuất</th><th>Trạng thái</th></tr></thead>
       <tbody>{singles.map(c => <tr key={c.change_id}>
-        <td>{c.change_id}</td><td>{c.ticker} · {c.metric_id}</td><td>{PT[c.period_type] || c.period_type} {c.period_end}</td>
+        <td className="c">{c.change_id}</td><td><b>{c.ticker}</b><div className="small mono">{c.metric_id}</div></td><td className="small">{PT[c.period_type] || c.period_type}<div className="nowrap">{c.period_end}</div></td>
         <td>{fmt(c.from?.value)} <span className="muted small">{c.from?.source_vintage}{c.from?.is_preferred ? ' · ưu tiên' : ''}</span></td>
-        <td>{fmt(c.to.value)} <span className="muted small">{c.to.source_vintage}{c.to.is_preferred ? ' · ưu tiên' : ''}</span><div className="muted small">{c.to.source_locator}</div></td>
+        <td>{fmt(c.to.value)} <span className="muted small">{c.to.source_vintage}{c.to.is_preferred ? ' · ưu tiên' : ''}</span><div className="muted small reg-clamp" title={c.to.source_locator}>{c.to.source_locator}</div></td>
         <td className="small">{c.reason}{c.approval_reason ? <div className="muted">Founder: {c.approval_reason}</div> : null}{c.revert_reason ? <div className="muted">Hoàn tác: {c.revert_reason}</div> : null}</td>
-        <td><span className={`reg-pill ${c.status === 'applied' ? 'ok' : c.status === 'proposed' ? 'wait' : 'no'}`}>{PSTATUS[c.status]}</span></td>
-        <td>{c.status === 'proposed' && <button className="primary" onClick={() => act(c, 'pref_apply')}>Duyệt đổi ưu tiên (Founder)</button>}
-          {c.status === 'applied' && <button className="link-btn" onClick={() => act(c, 'pref_revert')}>Hoàn tác (Founder)</button>}</td>
-      </tr>)}</tbody></table>}
+        <td><span className={`reg-pill ${c.status === 'applied' ? 'ok' : c.status === 'proposed' ? 'wait' : 'no'}`}>{PSTATUS[c.status]}</span>
+          <div className="reg-cell-acts">{c.status === 'proposed' && <button className="button primary" onClick={() => act(c, 'pref_apply')}>Duyệt đổi ưu tiên (Founder)</button>}
+          {c.status === 'applied' && <button className="link-btn" onClick={() => act(c, 'pref_revert')}>Hoàn tác (Founder)</button>}</div></td>
+      </tr>)}</tbody></table></div>}
   </div>
 }
 const fmt = v => v === null || v === undefined ? '—' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 6 })
@@ -158,8 +158,8 @@ export default function WriteBatchPanel({ session, callFn }) {
           <span className="small muted">Sẽ áp {pv.counts.will_apply} · qua bộ kiểm {pv.counts.valid}/{pv.rows} · ngoài Registry {pv.counts.outside_registry}</span>
         </div>
         <div className="reg-form-actions">
-          {pv.status === 'staged' && <button className="primary" onClick={approve} disabled={busy || !pv.registry} title="Chỉ tài khoản Founder">Duyệt lô (Founder)</button>}
-          {pv.status === 'approved' && <button className="primary" onClick={apply} disabled={busy} title="Chỉ tài khoản Founder">Áp vào kho chính (Founder)</button>}
+          {pv.status === 'staged' && <button className="button primary" onClick={approve} disabled={busy || !pv.registry} title="Chỉ tài khoản Founder">Duyệt lô (Founder)</button>}
+          {pv.status === 'approved' && <button className="button primary" onClick={apply} disabled={busy} title="Chỉ tài khoản Founder">Áp vào kho chính (Founder)</button>}
           {pv.status === 'applied' && <button className="link-btn" onClick={rollback} disabled={busy} title="Chỉ tài khoản Founder">Hoàn tác lô (Founder)</button>}
           {pv.approved_at && <span className="small muted">Duyệt {new Date(pv.approved_at).toLocaleString('vi-VN')}</span>}
           {pv.applied_at && <span className="small muted"> · Áp {new Date(pv.applied_at).toLocaleString('vi-VN')} ({pv.applied_rows} dòng)</span>}

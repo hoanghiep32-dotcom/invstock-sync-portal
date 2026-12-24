@@ -109,7 +109,7 @@ export default function FactbookAdminPanel({ session, callFn }) {
                 {o.method && <small>{o.method}</small>}</td>
               <td><span className={`fba-st ${o.status}`}>{STATUS[o.status]}</span>{o.source_locator && <small>{o.source_locator}</small>}{o.review_note && <small>{o.review_note}</small>}</td>
               <td className="actions">{o.status === 'candidate' ? <>
-                  <button type="button" className="primary sm" disabled={busy || o.value === null} onClick={() => setOpen({ id: o.obs_id, kind: 'verify' })}>Xác minh</button>
+                  <button type="button" className="button primary sm" disabled={busy || o.value === null} onClick={() => setOpen({ id: o.obs_id, kind: 'verify' })}>Xác minh</button>
                   <button type="button" className="link-btn" disabled={busy} onClick={() => setOpen({ id: o.obs_id, kind: 'reject' })}>Loại</button></>
                 : <button type="button" className="link-btn" disabled={busy} onClick={() => act(o, 'reopen', {})}>Mở lại</button>}</td>
             </tr>
@@ -130,6 +130,6 @@ function ReviewForm({ o, kind, busy, onCancel, onSubmit }) {
       <p className="muted small">Xác nhận: số {raw(o.value)} {o.unit}, kỳ {periodLabel(o.period_type, o.period_end)}, phạm vi {SCOPE[o.scope]} khớp đúng tài liệu.</p>
     </> : null}
     <label>{verify ? 'Ghi chú (không bắt buộc)' : 'Lý do loại (bắt buộc)'} <input autoFocus={!verify} value={note} onChange={e => setNote(e.target.value)} maxLength={1000} placeholder={verify ? '' : 'VD: số trong BCTC là 1.615.764, lệch do làm tròn sai'} /></label>
-    <div className="row"><button type="submit" className={verify ? 'primary' : 'danger'} disabled={!ok || busy}>{verify ? 'Xác minh số này' : 'Loại số này'}</button><button type="button" className="link-btn" onClick={onCancel}>Hủy</button></div>
+    <div className="row"><button type="submit" className={verify ? 'button primary' : 'button danger'} disabled={!ok || busy}>{verify ? 'Xác minh số này' : 'Loại số này'}</button><button type="button" className="link-btn" onClick={onCancel}>Hủy</button></div>
   </form>
 }

@@ -34,3 +34,62 @@
 .reg-batch-counts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .reg-chip { border: 1px solid var(--line, #d9d5cc); background: transparent; border-radius: 999px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
 .reg-chip.on { background: #1f2937; color: #fff; border-color: #1f2937; }
+
+/* Giao diện 24/12/2026: bảng gọn trong một trang, kẻ mảnh, tab con dạng nút chọn, nút và ô chọn cùng kiểu admin */
+.reg{--line:var(--c-line);--line-2:var(--c-line-2);--muted:var(--c-muted);--text:var(--c-text);--text-2:var(--c-text-2);--accent:var(--c-accent);--accent-soft:var(--c-accent-soft);--surface:var(--c-panel,#fff);--surface-2:#f6f8fa;gap:14px}
+.reg-head{align-items:center}
+.reg .button.primary,.reg-batches .button.primary{margin:0;padding:8px 16px;font-size:var(--fs-sm);border-radius:10px;white-space:nowrap}
+.reg-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--c-line);border-radius:12px;background:var(--c-panel);border-bottom:1px solid var(--c-line)}
+.reg-tabs button{border:1px solid transparent;border-radius:9px;padding:7px 14px;font-size:var(--fs-sm);font-weight:600;color:var(--c-text-2);transition:background .15s,color .15s,border-color .15s}
+.reg-tabs button:hover{background:#f1f5f8;color:var(--c-heading)}
+.reg-tabs button.on{background:var(--c-accent);border-color:var(--c-accent);color:#fff;font-weight:700;box-shadow:0 1px 3px rgba(15,23,42,.15)}
+.reg-tabs button:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
+.reg-search{flex:1 1 220px;margin:0 0 0 8px;height:34px;border:1px solid var(--c-line-2);border-radius:9px;padding:0 12px;font-size:var(--fs-sm)}
+.reg select,.reg-batches select{height:36px;margin:0;padding:0 30px 0 12px;border:1px solid var(--c-line-2);border-radius:10px;background-color:var(--c-panel);font-size:13px;max-width:100%;width:auto}
+.reg input:not([type=checkbox]):not([type=radio]):not(.reg-search){border-radius:10px}
+.reg-filter{gap:10px 14px}
+/* Bảng: khung bo góc, kẻ ngang/dọc mảnh, tiêu đề căn giữa, chữ dài tự xuống dòng để bảng vừa một trang */
+.reg .table-wrap,.reg-batches .table-wrap{overflow-x:auto;border:1px solid var(--c-line);border-radius:12px;background:var(--c-panel)}
+.reg-table{border-collapse:collapse;width:100%;font-size:13px;line-height:1.45}
+.reg-table th,.reg-table td{padding:8px 10px;border-bottom:1px solid #e7ecf1;border-right:1px solid #eef2f5;overflow-wrap:break-word}
+.reg-table th:last-child,.reg-table td:last-child{border-right:0}
+.reg-table tbody tr:last-child>*{border-bottom:0}
+.reg-table thead th{background:#f4f7fa;color:var(--c-text-2);font-size:12px;font-weight:700;text-align:center;vertical-align:middle;white-space:normal;border-bottom:1px solid var(--c-line)}
+.reg-table tbody tr:hover>td{background:#fafcfd}
+.reg-table td:first-child{min-width:0}
+.reg-table td code{white-space:normal;overflow-wrap:anywhere}
+.reg-table .c{text-align:center}
+.reg-table .nowrap{white-space:nowrap}
+.reg-table .small{font-size:12px}
+.reg-table td .button,.reg-table td .link-btn{white-space:nowrap}
+.reg-table td .button.primary{padding:6px 10px;font-size:12px}
+/* Đổi dòng ưu tiên */
+.reg-pref{display:flex;flex-direction:column;gap:0;margin:4px 0 14px}
+.reg-pref>h4{margin:0 0 6px;font-size:var(--fs-md,16px)}
+.reg-pref-set{padding:12px 0;border-top:1px solid #e7ecf1}
+.reg-pref-set:last-of-type{border-bottom:1px solid #e7ecf1;margin-bottom:12px}
+.reg-pref-set>.reg-form-actions{gap:6px 14px}
+.reg-pref-set>.reg-form-actions>b{font-size:var(--fs-sm);letter-spacing:.01em;overflow-wrap:anywhere}
+.reg-pref-set>.reg-form-actions>span.small{flex-basis:100%;order:2;line-height:1.5}
+.reg-pref-set>.reg-form-actions>button{order:3}
+.reg-pref-set>.reg-table{margin-top:10px;border:1px solid var(--c-line);border-radius:10px;border-collapse:separate;border-spacing:0;overflow:hidden}
+.reg-pref-table{table-layout:fixed}
+.reg-pref-table th:nth-child(1){width:44px}
+.reg-pref-table th:nth-child(2){width:16%}
+.reg-pref-table th:nth-child(3){width:92px}
+.reg-pref-table th:nth-child(4){width:12%}
+.reg-pref-table th:nth-child(5){width:25%}
+.reg-pref-table th:nth-child(7){width:128px}
+.reg-pref-table td:nth-child(7){text-align:center}
+.reg-cell-acts{margin-top:6px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.reg-cell-acts .button.primary{white-space:normal;line-height:1.25}
+.reg-clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:help}
+.reg-table .mono{font-size:11.5px}
+.reg-pref-rows th:nth-child(1){width:52px}
+.reg-pref-rows th:nth-child(3){width:110px}
+.reg-batch-head{border-color:var(--c-line);border-radius:12px;background:var(--c-panel);padding:12px 14px}
+.reg-chip{border-radius:8px;padding:4px 10px}
+.reg-chip:hover{border-color:var(--c-accent)}
+.reg-chip.on{background:var(--c-accent);border-color:var(--c-accent)}
+.reg-pref-table td:nth-child(7) .reg-pill{white-space:normal;margin:0}
+.reg-table small,.reg-table .muted,.reg-table code,.reg-table .mono{overflow-wrap:anywhere}
