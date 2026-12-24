@@ -17,6 +17,8 @@
 //   Website không ghi file nào vào 00_DATA_INTERFACE ngoài việc chuyển gói đã nhận vào _DA_NHAN.
 //   Bản 3 (22/12/2026): gói trong 00 được tự chuyển vào _DA_NHAN khi mọi file trong manifest có biên nhận ACCEPTED (cloud2.ts).
 //   _TRUOC_QUY_UOC giữ file trao đổi trước quy ước, bộ quét không đọc.
+//   Lệnh 13b (24/12/2026): gói THESIS / DAILY (update.json có package_type) đi qua intel_ingest_v2. Làn thử
+//   <gốc>/_SANDBOX/01_INTELLIGENCE/<MÃ>/.../READY.json được nhận như gói sandbox (không bao giờ xuất bản, sự kiện mang tiền tố SANDBOX-).
 //
 // GET  ?code&state                     callback OAuth từ Google → lưu token → quay về trang Admin
 // POST { action: "status" }            (admin) trạng thái kết nối, biên nhận gần đây, các revision lịch
@@ -27,7 +29,7 @@
 //      { action: "inventory" }         (header x-cron-key) kiểm kê Cloud 2, chỉ đọc
 //      { action: "moves", batch, group } (header x-cron-key) chuyển một nhóm trong lib_cloud2_moves (xem cloud2.ts)
 import { cors, json, serviceClient, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
-import { packageOf, validate } from "../_shared/intel.ts";
+import { packageOf, packageType, validate, validateV2 } from "../_shared/intel.ts";
 import { readZip } from "../../../src/zipRead.js";
 import { buildSiteStatus, SITE_STATUS_FILE, SITE_STATUS_KIND } from "./site_status.ts";
 import { archiveAccepted, inventory, runMoves } from "./cloud2.ts";
@@ -304,24 +306,13 @@ async function scan(db: any) {
   // 1c) Làn thử nghiệm _SANDBOX: chỉ staging; biên nhận được tải ở lượt quét kế tiếp
   detail.sandbox = await sandboxLane(db, drive, byName("_SANDBOX")).catch((e) => ({ error: (e as Error).message }));
 
-  // 2) Gói READY trong 01_INTELLIGENCE (duyệt cây, sâu tối đa 4 tầng)
-  const ready: { file: any; folder: string; path: string; ticker: string }[] = [];
-  if (intelId) {
-    let queue: { id: string; path: string; ticker: string }[] = [{ id: intelId, path: "01_INTELLIGENCE", ticker: "" }];
-    let seen = 0;
-    for (let depth = 0; depth < 5 && queue.length; depth++) {
-      const next: typeof queue = [];
-      for (const f of queue) {
-        if (++seen > MAX_FOLDERS) break;
-        const kids = await drive.list(`'${q(f.id)}' in parents and trashed = false and (mimeType = '${FOLDER}' or name = 'READY.json')`);
-        for (const k of kids) {
-          if (k.mimeType === FOLDER) {
-            if (depth < 4 && !k.name.startsWith("_")) next.push({ id: k.id, path: `${f.path}/${k.name}`, ticker: f.ticker || k.name.toUpperCase() });
-          } else if (f.ticker) ready.push({ file: k, folder: f.id, path: f.path, ticker: f.ticker });
-        }
-      }
-      queue = next;
-    }
+  // 2) Gói READY trong 01_INTELLIGENCE (duyệt cây, sâu tối đa 4 tầng); làn thử _SANDBOX/01_INTELLIGENCE nhận như sandbox
+  const ready: Ready[] = [];
+  if (intelId) ready.push(...await findReady(drive, intelId, "01_INTELLIGENCE", false));
+  const sandboxRoot = byName("_SANDBOX");
+  if (sandboxRoot) {
+    const sbIntel = (await drive.list(`'${q(sandboxRoot)}' in parents and trashed = false and mimeType = '${FOLDER}' and name = '01_INTELLIGENCE'`, "id,name"))[0];
+    if (sbIntel) ready.push(...await findReady(drive, sbIntel.id, "_SANDBOX/01_INTELLIGENCE", true));
   }
   const todo: typeof ready = [];
   for (const r of ready) {
@@ -338,10 +329,33 @@ async function scan(db: any) {
   return { status, ...detail };
 }
 
-async function ingestOne(db: any, drive: Drive, r: { file: any; folder: string; path: string; ticker: string }, receiptsId?: string) {
+type Ready = { file: any; folder: string; path: string; ticker: string; sandbox: boolean };
+
+async function findReady(drive: Drive, rootId: string, rootPath: string, sandbox: boolean): Promise<Ready[]> {
+  const out: Ready[] = [];
+  let queue: { id: string; path: string; ticker: string }[] = [{ id: rootId, path: rootPath, ticker: "" }];
+  let seen = 0;
+  for (let depth = 0; depth < 5 && queue.length; depth++) {
+    const next: typeof queue = [];
+    for (const f of queue) {
+      if (++seen > MAX_FOLDERS) break;
+      const kids = await drive.list(`'${q(f.id)}' in parents and trashed = false and (mimeType = '${FOLDER}' or name = 'READY.json')`);
+      for (const k of kids) {
+        if (k.mimeType === FOLDER) {
+          if (depth < 4 && !k.name.startsWith("_")) next.push({ id: k.id, path: `${f.path}/${k.name}`, ticker: f.ticker || k.name.toUpperCase() });
+        } else if (f.ticker) out.push({ file: k, folder: f.id, path: f.path, ticker: f.ticker, sandbox });
+      }
+    }
+    queue = next;
+  }
+  return out;
+}
+
+async function ingestOne(db: any, drive: Drive, r: Ready, receiptsId?: string) {
   const errors: string[] = [];
   let warnings: string[] = [];
   let status: "accepted" | "duplicate" | "rejected" | "error" = "rejected";
+  let pkgType: string | null = null;
   let deliveryKey: string | null = null, runKey: string | null = null, pkgSha: string | null = null, runId: string | null = null, policy: string | null = null, manifestSha: string | null = null, state: string | null = null;
   try {
     const readyJson = JSON.parse(dec.decode(await drive.bytes(r.file.id)).replace(/^\uFEFF/, ""));
@@ -375,25 +389,40 @@ async function ingestOne(db: any, drive: Drive, r: { file: any; folder: string; 
     if (errors.length) throw new Error("stop");
     const pk = await packageOf(texts);
     pkgSha = pk.sha;
-    if (!pk.payload.run_key && deliveryKey) pk.payload.run_key = deliveryKey;
-    const v = validate(pk.payload);
+    pkgType = packageType(pk.payload, manifest);
+    if (pkgType && !pk.payload.package_type) pk.payload.package_type = pkgType;
+    if (pkgType) {
+      // Gói THESIS / DAILY (lệnh 13b): kiểm khung, rồi intel_ingest_v2.
+      const v2 = validateV2(pk.payload);
+      warnings = v2.warnings;
+      runKey = String(pk.payload.run?.run_key ?? "") || null;
+      if (v2.ticker && v2.ticker !== r.ticker) errors.push(`Mã trong update.json (${v2.ticker}) khác thư mục ${r.ticker}`);
+      errors.push(...v2.errors);
+      if (r.sandbox) warnings.push("Gói trong _SANDBOX: chỉ admin xem, không bao giờ xuất bản");
+      if (errors.length) throw new Error("stop");
+    }
+    const v = pkgType ? { warnings, ticker: r.ticker, errors: [] as string[] } : validate(pk.payload);
     warnings = v.warnings;
-    runKey = String(pk.payload.run_key ?? "") || null;
+    if (!pkgType) runKey = String(pk.payload.run_key ?? "") || null;
+    if (!pkgType && r.sandbox) errors.push("Làn _SANDBOX/01_INTELLIGENCE chỉ nhận gói THESIS / DAILY");
     if (v.ticker && v.ticker !== r.ticker) errors.push(`Mã trong update.json (${v.ticker}) khác thư mục ${r.ticker}`);
     errors.push(...v.errors);
     if (errors.length) throw new Error("stop");
     const { data: dup } = await db.from("intel_runs").select("run_id,package_sha256,state").eq("run_key", runKey).maybeSingle();
     if (dup && dup.package_sha256 === pk.sha) { status = "duplicate"; runId = dup.run_id; state = dup.state; }
     else {
-      const { data, error } = await db.rpc("intel_ingest", { p_payload: pk.payload, p_brief: pk.texts["brief.md"] ?? null, p_detail: pk.texts["detail.md"] ?? null,
-        p_sha: pk.sha, p_files: pk.list, p_source: "scanner", p_actor: null });
+      const { data, error } = pkgType
+        ? await db.rpc("intel_ingest_v2", { p_payload: pk.payload, p_brief: pk.texts["brief.md"] ?? null, p_detail: pk.texts["detail.md"] ?? null,
+          p_sha: pk.sha, p_files: pk.list, p_source: "scanner", p_actor: null, p_force_sandbox: r.sandbox })
+        : await db.rpc("intel_ingest", { p_payload: pk.payload, p_brief: pk.texts["brief.md"] ?? null, p_detail: pk.texts["detail.md"] ?? null,
+          p_sha: pk.sha, p_files: pk.list, p_source: "scanner", p_actor: null });
       if (error) { errors.push(String(error.message || error).replace(/^intel: /, "")); throw new Error("stop"); }
       runId = data; status = "accepted";
       const pr = await db.rpc("intel_apply_policy", { p_run: runId });
       policy = pr.error ? `error:${pr.error.message}` : pr.data;
       const { data: after } = await db.from("intel_runs").select("state").eq("run_id", runId).single();
       state = after?.state ?? null;
-      await db.from("intel_audit").insert({ action: "scan_ingest", actor: null, run_id: runId, ticker: r.ticker, detail: { delivery_key: deliveryKey, policy } });
+      await db.from("intel_audit").insert({ action: "scan_ingest", actor: null, run_id: runId, ticker: r.ticker, detail: { delivery_key: deliveryKey, policy, package_type: pkgType, sandbox: r.sandbox } });
     }
   } catch (e) {
     if (e instanceof HttpError) { status = "rejected"; errors.push(e.message); }
@@ -402,8 +431,8 @@ async function ingestOne(db: any, drive: Drive, r: { file: any; folder: string; 
   }
   const at = new Date().toISOString();
   const receipt = {
-    kind: "INTELLIGENCE_RECEIPT", receipt_version: "0.1", scanner: "lib-intel-drive v1",
-    delivery_key: deliveryKey, ticker: r.ticker, run_key: runKey, folder_path: r.path,
+    kind: "INTELLIGENCE_RECEIPT", receipt_version: "0.2", scanner: "lib-intel-drive v13",
+    delivery_key: deliveryKey, ticker: r.ticker, run_key: runKey, folder_path: r.path, package_type: pkgType, sandbox: r.sandbox,
     ready_file_id: r.file.id, ready_md5: r.file.md5Checksum ?? null,
     status, errors, warnings, manifest_sha256: manifestSha, package_sha256: pkgSha,
     run_state: state, policy_result: policy, received_at: at,
@@ -411,12 +440,12 @@ async function ingestOne(db: any, drive: Drive, r: { file: any; folder: string; 
   };
   let receiptFile: string | null = null;
   if (receiptsId) {
-    try { receiptFile = await drive.createJson(receiptsId, `RECEIPT_${sanitize(r.ticker)}_${sanitize(deliveryKey ?? r.file.id)}_${at.replace(/[-:]/g, "").slice(0, 15)}Z_${status}.json`, receipt); }
+    try { receiptFile = await drive.createJson(receiptsId, `RECEIPT_${r.sandbox ? "SANDBOX_" : ""}${pkgType ? `${pkgType}_` : ""}${sanitize(r.ticker)}_${sanitize(deliveryKey ?? r.file.id)}_${at.replace(/[-:]/g, "").slice(0, 15)}Z_${status}.json`, receipt); }
     catch (e) { warnings.push(`Không ghi được biên nhận lên Drive: ${(e as Error).message}`); }
   }
   await db.from("intel_receipts").upsert({ ready_file_id: r.file.id, ready_md5: r.file.md5Checksum ?? "", folder_id: r.folder, folder_path: r.path, ticker: r.ticker,
     run_key: runKey, status, errors, warnings, package_sha256: pkgSha, run_id: runId, policy_result: policy, receipt_file_id: receiptFile }, { onConflict: "ready_file_id,ready_md5", ignoreDuplicates: true });
-  return { path: r.path, status, errors: errors.slice(0, 5), policy };
+  return { path: r.path, status, errors: errors.slice(0, 5), policy, package_type: pkgType, sandbox: r.sandbox };
 }
 
 /* ---------- Máy chủ ---------- */

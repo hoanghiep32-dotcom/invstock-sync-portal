@@ -11,7 +11,7 @@
 
 export const SITE_STATUS_FILE = "SITE_STATUS_latest.json";
 export const SITE_STATUS_KIND = "INVSTOCK_SITE_STATUS";
-export const SITE_STATUS_VERSION = "0.2";
+export const SITE_STATUS_VERSION = "0.3";
 
 type Row = Record<string, any>;
 
@@ -50,11 +50,14 @@ export async function buildSiteStatus(db: any, cloud2?: unknown) {
     rows(db, "lib_notes", "note_version_id,note_id,note_version,profile_id,topic,title,status,requested_visibility,base_record_id,as_of,cutoff,sha256,reviewed_at,created_at", "created_at"),
     rows(db, "lib_narratives", "narrative_id,target_type,target_id,record_id,note_version_id,ticker,exchange,version,parent_narrative_id,title,source_filename,cutoff,edited_on,visibility,status,body_sha256,uploaded_at,updated_at,published_at,scheduled_at,schedule_error,schedule_failed_at,withdrawn_at", "uploaded_at"),
     rows(db, "lib_articles", "article_id,slug,title,kind,visibility,status,categories,tickers,words,body_sha256,uploaded_at,updated_at,published_at,first_published_at,scheduled_at,unpublished_at", "uploaded_at"),
-    rows(db, "intel_runs", "run_id,ticker,run_key,source,package_kind,sandbox,cutoff,packaged_on,data_status,check_status,priority,material_change,package_sha256,state,approved_sha256,approved_at,hold_until,published_at,auto_published,closed_at,close_reason,created_at", "created_at"),
+    rows(db, "intel_runs", "run_id,ticker,run_key,source,package_kind,package_type,sandbox,cutoff,packaged_on,data_status,check_status,priority,material_change,package_sha256,state,approved_sha256,approved_at,hold_until,published_at,auto_published,closed_at,close_reason,created_at", "created_at"),
     rows(db, "lib_registry_stage_packages", "package_id,delivery_key,kind,ticker,zip_name,zip_sha256,manifest_sha256,counts,receipt_key,replays,created_at,last_seen_at", "package_id"),
     rows(db, "lib_registry_exports", "version,sha256,file_name,approval_status,approved_at,effective_at,drive_file_id", "version"),
   ]);
 
+  // Lệnh 13b: gói DAILY nào chưa đến sau giờ dự kiến + thời gian chờ (không chạy bù).
+  const dm = await db.rpc("intel_daily_missing");
+  const dailyPackages = dm.error ? { error: dm.error.message } : dm.data;
   const tickerOf = new Map(secs.map((s) => [s.id, s.ticker]));
   const pubOf = new Map<string, Row[]>();
   for (const p of pubs) pubOf.set(p.record_id, [...(pubOf.get(p.record_id) ?? []), p]);
@@ -102,7 +105,7 @@ export async function buildSiteStatus(db: any, cloud2?: unknown) {
   }));
 
   const runsOut = runs.map((r) => ({
-    ...pick(r, ["run_id", "ticker", "run_key", "source", "package_kind", "sandbox", "cutoff", "packaged_on", "data_status", "check_status", "priority", "material_change", "package_sha256", "approved_sha256", "approved_at", "hold_until", "published_at", "auto_published", "closed_at", "close_reason", "created_at"]),
+    ...pick(r, ["run_id", "ticker", "run_key", "source", "package_kind", "package_type", "sandbox", "cutoff", "packaged_on", "data_status", "check_status", "priority", "material_change", "package_sha256", "approved_sha256", "approved_at", "hold_until", "published_at", "auto_published", "closed_at", "close_reason", "created_at"]),
     state: r.state ?? "unknown",
   }));
 
@@ -136,6 +139,7 @@ export async function buildSiteStatus(db: any, cloud2?: unknown) {
     articles: articlesOut,
     intel_runs: runsOut,
     cloud2_packages: cloud2 ?? [],
+    intel_daily_packages: dailyPackages,
     registry: { exports: exportsOut, stage_packages_recent: stagesOut },
   };
 }
