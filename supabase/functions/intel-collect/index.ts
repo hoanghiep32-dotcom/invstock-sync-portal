@@ -20,6 +20,7 @@
 //      Chỉ tiêu đề, ngày, link, mức gợi ý của máy; không chép toàn văn.
 // POST { action: "sheets" }  admin: các lần chạy gần đây kèm giá, tình trạng gói DAILY, lịch sử 2 tờ chạy thử trước bổ sung.
 import { cors, json, serviceClient, requireAdmin, requireFounder, HttpError, sha256Hex } from "../_shared/common.ts";
+import { GLOBALSIGN_INTERMEDIATES } from "../_shared/ca_intermediates.ts";
 import { classify, groupEvents, RULE_SET } from "./rules.ts";
 
 const TICKERS = ["FPT", "KOS", "MBB", "NVL", "PNJ", "SSI", "TCB", "VIX"];
@@ -42,11 +43,16 @@ const decode = (s: string) => s.replace(/&#(\d+);/g, (_, n) => String.fromCharCo
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 const slug = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 120);
 
-async function get(url: string): Promise<{ status: number; text: string }> {
+// 13d: client riêng cho nguồn có máy chủ không gửi chứng chỉ trung gian (hnx.vn). Chỉ BỔ SUNG chứng chỉ trung gian công khai;
+// kiểm tra chứng chỉ vẫn bật đầy đủ (không có tùy chọn bỏ qua lỗi chứng chỉ).
+let hnxClient: Deno.HttpClient | null = null;
+const intermediateClient = () => hnxClient ??= Deno.createHttpClient({ caCerts: GLOBALSIGN_INTERMEDIATES.map((c) => c.pem) });
+
+async function get(url: string, client?: Deno.HttpClient): Promise<{ status: number; text: string }> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), TIMEOUT);
   try {
-    const r = await fetch(url, { headers: { "User-Agent": UA, "Accept": "text/html,application/json;q=0.9,*/*;q=0.8", "Accept-Language": "vi-VN,vi;q=0.9" }, signal: ctl.signal, redirect: "follow" });
+    const r = await fetch(url, { headers: { "User-Agent": UA, "Accept": "text/html,application/json;q=0.9,*/*;q=0.8", "Accept-Language": "vi-VN,vi;q=0.9" }, signal: ctl.signal, redirect: "follow", ...(client ? { client } : {}) } as RequestInit);
     return { status: r.status, text: await r.text() };
   } finally { clearTimeout(t); }
 }
@@ -132,10 +138,10 @@ async function hoseFinancials(from: string, to: string): Promise<{ r: SourceResu
 }
 
 // Nguồn chỉ kiểm khả năng truy cập (chưa có cách đọc danh sách tin ổn định từ máy chủ).
-async function probe(source: string, label: string, url: string, note: string): Promise<SourceResult> {
+async function probe(source: string, label: string, url: string, note: string, client?: Deno.HttpClient): Promise<SourceResult> {
   const r: SourceResult = { source, label, ok: false, error: null, http_status: null, parsed: 0, in_window: 0, note, probe_only: true };
   try {
-    const res = await get(url);
+    const res = await get(url, client);
     r.http_status = res.status;
     if (res.status !== 200) r.error = `http_${res.status}`;
     else { r.ok = true; }
@@ -198,7 +204,7 @@ async function run(db: any, opts: { from: string; to: string; trigger: "manual" 
     probe("IR_TCB", "Trang quan hệ cổ đông TCB", "https://techcombank.com/nha-dau-tu/cong-bo-thong-tin", "Danh sách tin nạp bằng JavaScript, chưa có bộ đọc; chỉ kiểm truy cập. Tin TCB vẫn có qua HOSE."),
     probe("IR_SSI", "Trang quan hệ cổ đông SSI", "https://www.ssi.com.vn/quan-he-nha-dau-tu/cong-bo-thong-tin", "Trang SSI chặn máy chủ (Security Check); chỉ kiểm truy cập. Tin SSI vẫn có qua HOSE."),
     probe("IR_VIX", "Trang quan hệ cổ đông VIX", "https://vixs.vn/quan-he-co-dong", "Trang chưa có danh sách tin đọc được; chỉ kiểm truy cập. Tin VIX vẫn có qua HOSE."),
-    probe("HNX", "HNX – công bố thông tin", "https://www.hnx.vn/vi-vn/cong-bo-thong-tin.html", "Cả 8 mã niêm yết trên HOSE, HNX không đăng tin của các mã này; chỉ kiểm truy cập. Lỗi UnknownIssuer: chuỗi chứng chỉ của hnx.vn không xác thực được theo kho gốc chuẩn (xem báo cáo 13d); không tắt kiểm tra chứng chỉ."),
+    probe("HNX", "HNX – công bố thông tin", "https://www.hnx.vn/vi-vn/cong-bo-thong-tin.html", "Cả 8 mã niêm yết trên HOSE, HNX không đăng tin của các mã này; chỉ kiểm truy cập. Máy chủ hnx.vn không gửi chứng chỉ trung gian; máy thu bổ sung trung gian GlobalSign công khai, vẫn kiểm chứng chỉ đầy đủ.", intermediateClient()),
     // 13d: congbothongtin.ssc.gov.vn không còn phân giải tên miền; kiểm trang chính thức ssc.gov.vn.
     probe("UBCKNN", "UBCKNN – trang chính thức", "https://www.ssc.gov.vn/", "Chỉ kiểm truy cập. congbothongtin.ssc.gov.vn đã không còn tên miền; ssc.gov.vn bắt tay TLS được nhưng không trả lời máy chủ ở nước ngoài trong thời hạn."),
     // 13d: địa chỉ chính thức của VSDC là vsdc.vn (vsd.vn dùng chứng chỉ không khớp tên miền).
