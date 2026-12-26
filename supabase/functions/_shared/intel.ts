@@ -87,7 +87,10 @@ export function validateV2(p: any) {
   const t = String(r.ticker ?? p?.ticker ?? "").trim().toUpperCase();
   if (!/^[A-Z0-9]{2,10}$/.test(t)) errors.push("run.ticker thiếu hoặc sai dạng");
   if (!String(r.run_key ?? "").trim()) errors.push("run.run_key thiếu");
-  if (!/^\d{4}-\d{2}-\d{2}/.test(String(r.cutoff ?? ""))) errors.push("run.cutoff thiếu (YYYY-MM-DD)");
+  // 13d: YYYY-MM-DD, hoặc ISO 8601 có giờ và múi giờ (Z / ±hh:mm). Ngày dữ liệu = ngày giờ Việt Nam; giá trị gốc lưu nguyên.
+  const cut = String(r.cutoff ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cut) && !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.test(cut) && !Number.isNaN(Date.parse(cut))))
+    errors.push(cut ? `run.cutoff không hợp lệ: ${cut} (YYYY-MM-DD hoặc ISO 8601 có múi giờ, ví dụ 2026-12-28T20:05:00+07:00)` : "run.cutoff thiếu (YYYY-MM-DD hoặc ISO 8601 có múi giờ)");
   const ds = r.data_status == null ? null : String(r.data_status).toUpperCase();
   const prio = r.priority == null ? null : String(r.priority).toUpperCase();
   if (prio && !["P0", "P1", "P2", "P3"].includes(prio)) errors.push(`run.priority không hợp lệ: ${r.priority}`);

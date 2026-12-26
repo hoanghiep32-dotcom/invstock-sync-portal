@@ -198,9 +198,11 @@ async function run(db: any, opts: { from: string; to: string; trigger: "manual" 
     probe("IR_TCB", "Trang quan hệ cổ đông TCB", "https://techcombank.com/nha-dau-tu/cong-bo-thong-tin", "Danh sách tin nạp bằng JavaScript, chưa có bộ đọc; chỉ kiểm truy cập. Tin TCB vẫn có qua HOSE."),
     probe("IR_SSI", "Trang quan hệ cổ đông SSI", "https://www.ssi.com.vn/quan-he-nha-dau-tu/cong-bo-thong-tin", "Trang SSI chặn máy chủ (Security Check); chỉ kiểm truy cập. Tin SSI vẫn có qua HOSE."),
     probe("IR_VIX", "Trang quan hệ cổ đông VIX", "https://vixs.vn/quan-he-co-dong", "Trang chưa có danh sách tin đọc được; chỉ kiểm truy cập. Tin VIX vẫn có qua HOSE."),
-    probe("HNX", "HNX – công bố thông tin", "https://www.hnx.vn/vi-vn/cong-bo-thong-tin.html", "Cả 8 mã niêm yết trên HOSE, HNX không đăng tin của các mã này; chỉ kiểm truy cập."),
-    probe("UBCKNN", "UBCKNN – cổng công bố thông tin", "https://congbothongtin.ssc.gov.vn/", "Chỉ kiểm truy cập."),
-    probe("VSDC", "VSDC – tin tổ chức phát hành", "https://www.vsd.vn/vi/tin-tuc-to-chuc-phat-hanh", "Chỉ kiểm truy cập; máy chủ chưa xác minh được chứng chỉ của vsd.vn."),
+    probe("HNX", "HNX – công bố thông tin", "https://www.hnx.vn/vi-vn/cong-bo-thong-tin.html", "Cả 8 mã niêm yết trên HOSE, HNX không đăng tin của các mã này; chỉ kiểm truy cập. Lỗi UnknownIssuer: chuỗi chứng chỉ của hnx.vn không xác thực được theo kho gốc chuẩn (xem báo cáo 13d); không tắt kiểm tra chứng chỉ."),
+    // 13d: congbothongtin.ssc.gov.vn không còn phân giải tên miền; kiểm trang chính thức ssc.gov.vn.
+    probe("UBCKNN", "UBCKNN – trang chính thức", "https://www.ssc.gov.vn/", "Chỉ kiểm truy cập. congbothongtin.ssc.gov.vn đã không còn tên miền; ssc.gov.vn bắt tay TLS được nhưng không trả lời máy chủ ở nước ngoài trong thời hạn."),
+    // 13d: địa chỉ chính thức của VSDC là vsdc.vn (vsd.vn dùng chứng chỉ không khớp tên miền).
+    probe("VSDC", "VSDC – tin tức", "https://www.vsdc.vn/tin-tuc", "Chỉ kiểm truy cập (địa chỉ chính thức vsdc.vn)."),
   ]);
   // Giá đóng cửa và khối lượng của các mã phiên hằng ngày (bổ sung 13b).
   const { data: set } = await db.from("intel_settings").select("daily_tickers").eq("id", 1).single();
