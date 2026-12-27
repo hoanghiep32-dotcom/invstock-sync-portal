@@ -67,7 +67,8 @@ begin
   if exists (select 1 from jsonb_array_elements(rows) e where e->>'ticker' <> '{tk}' or e->>'source_vintage' <> '{B}') then raise exception 'reg_{c['n']}: dòng sai mã hoặc lô, dừng'; end if;
   if exists (select 1 from lib_write_batches where batch_key = '{B}') then raise exception 'reg_{c['n']}: lô {B} đã có, dừng'; end if;
 
-  ver := lib_entity_verify('ENT_{tk}', $ev${J(claimed)}$ev$::jsonb, $ev${J(ev)}$ev$::jsonb, null, null, $ev${J(check)}$ev$::jsonb, $ev${J(FOUNDER)}$ev$::jsonb);
+  if coalesce(dd.pdf_url, '') = '' then raise exception 'reg_{c['n']}: doc {doc} thiếu pdf_url, dừng'; end if;
+  ver := lib_entity_verify('ENT_{tk}', $ev${J(claimed)}$ev$::jsonb, jsonb_set($ev${J(ev)}$ev$::jsonb, '{{annual_period,url}}', to_jsonb(dd.pdf_url)), null, null, $ev${J(check)}$ev$::jsonb, $ev${J(FOUNDER)}$ev$::jsonb);
   if ver->>'status' <> 'source_checked' then raise exception 'reg_{c['n']}: xác minh ENT_{tk} không đạt: %', ver; end if;
 
   if exists (select 1 from jsonb_array_elements(rows) e where lib_registry_validate_obs(e)->>'status' = 'reject') then raise exception 'reg_{c['n']}: có dòng bị bộ kiểm từ chối, dừng'; end if;
