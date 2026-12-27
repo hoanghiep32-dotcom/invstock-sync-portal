@@ -51,7 +51,7 @@ EPS 9T/2026 của FPT (4.142) hợp lệ: TM 27 nêu rõ mẫu số điều ch�
 
 ## 6. Chỉ tiêu ngành không trích (draft trong Registry v006)
 
-Bản Full Research của mỗi mã dùng các chỉ tiêu ngành sau; tất cả đang **draft** nên không trích:
+Registry có các chỉ tiêu ngành sau cho ngành của mỗi mã (đề xuất từ Research, Full Research của mã dùng làm luận điểm); tất cả đang **draft** nên không trích. Danh sách lấy từ lib_metric_defs theo ngành; chưa đối chiếu từng chỉ tiêu với bản Full Research:
 - NVL (real_estate): RE_BACKLOG_VALUE_EST, RE_NET_CONTRACT_HANDOVER_RATIO, RE_NEW_SALES_UNITS, RE_PROJECT_COLLECTIONS, RE_PROJECT_COST_TO_COMPLETE, RE_PROJECT_MANAGED_CASH, RE_UNITS_HANDED_OVER.
 - FPT (technology): TECH_BILLABLE_UTILIZATION, TECH_CUSTOMER_RETENTION, TECH_FX_SENSITIVITY, TECH_INTL_MARKET_SHARE, TECH_INTL_REVENUE_GROWTH, TECH_NEW_CONTRACT_VALUE_GROWTH.
 Phần lớn các chỉ tiêu này lấy từ báo cáo quản trị/IR, không có trong BCTC.
