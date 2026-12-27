@@ -1,0 +1,638 @@
+[
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_REVENUE_NET",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 5120.112830582,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 12 (trang in 6), B02a-DN/HN, mã số 10 «Doanh thu thuần về bán hàng và cung cấp dịch vụ», cột Quý 3/2026: 5.120.112.830.582 VND. Kiểm 01 + 02 = 10",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-01"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_REVENUE_NET",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 10215.915400623,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 12 (trang in 6), B02a-DN/HN, mã số 10 «Doanh thu thuần về bán hàng và cung cấp dịch vụ», cột Kỳ kế toán kết thúc ngày 30/09/2026: 10.215.915.400.623 VND. Kiểm 01 + 02 = 10",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-02"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_GROSS_PROFIT",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 1760.433859452,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 12 (trang in 6), B02a-DN/HN, mã số 20 «Lợi nhuận gộp về bán hàng và cung cấp dịch vụ», cột Quý 3/2026: 1.760.433.859.452 VND. Kiểm 10 + 11 = 20",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-03"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_GROSS_PROFIT",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 4041.001447254,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 12 (trang in 6), B02a-DN/HN, mã số 20 «Lợi nhuận gộp về bán hàng và cung cấp dịch vụ», cột Kỳ kế toán kết thúc ngày 30/09/2026: 4.041.001.447.254 VND. Kiểm 10 + 11 = 20",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-04"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_PBT",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 1601.976852419,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 12 (trang in 6), B02a-DN/HN, mã số 50 «Tổng lợi nhuận kế toán trước thuế», cột Quý 3/2026: 1.601.976.852.419 VND. Kiểm 30 + 40 = 50",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-05"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_PBT",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 4172.744471209,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 12 (trang in 6), B02a-DN/HN, mã số 50 «Tổng lợi nhuận kế toán trước thuế», cột Kỳ kế toán kết thúc ngày 30/09/2026: 4.172.744.471.209 VND. Kiểm 30 + 40 = 50",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-06"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_NPAT_TOTAL",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 1102.272275783,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 12 (trang in 6), B02a-DN/HN, mã số 60 «Lợi nhuận sau thuế TNDN», cột Quý 3/2026: 1.102.272.275.783 VND. Kiểm 50 + 51 + 52 = 60; khớp thư giải trình LNST trang PDF 3",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-07"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_NPAT_TOTAL",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 2873.830831502,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 12 (trang in 6), B02a-DN/HN, mã số 60 «Lợi nhuận sau thuế TNDN», cột Kỳ kế toán kết thúc ngày 30/09/2026: 2.873.830.831.502 VND. Kiểm 50 + 51 + 52 = 60",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-08"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_NPAT_PARENT",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 1118.731451578,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 13 (trang in 7), B02a-DN/HN, mã số 61 «Lợi nhuận sau thuế của Công ty mẹ», cột Quý 3/2026: 1.118.731.451.578 VND. Kiểm 61 + 62 = 60",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-09"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_NPAT_PARENT",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 2988.780736353,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 13 (trang in 7), B02a-DN/HN, mã số 61 «Lợi nhuận sau thuế của Công ty mẹ», cột Kỳ kế toán kết thúc ngày 30/09/2026: 2.988.780.736.353 VND. Kiểm 61 + 62 = 60",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-10"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_EPS_BASIC",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 466,
+  "unit": "VND/cp",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "eps_basis": "BASIC_AS_REPORTED"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 13 (trang in 7), B02a-DN/HN, mã số 70 «Lãi cơ bản trên cổ phiếu», cột Quý 3/2026: 466 VND/cp. HOLD: số cổ phần thay đổi trong kỳ: vốn góp (411) tăng từ 20.476.097.640.000 (31/12/2025) lên 24.020.679.720.000 VND (30/09/2026), thặng dư vốn (412) giảm 1.617.300.095.600 và vốn khác (414) 1.844.087.850.000 về 0 (trang PDF 11). TM 29(a) trang PDF 80 chỉ nêu bình quân 2.401.260.150 cổ phiếu cho 9 tháng 2026 (2.166.428.649 cho 9 tháng 2025), không nói mẫu số đã điều chỉnh hồi tố cho cổ phiếu phát hành từ nguồn vốn chủ sở hữu hay chưa, và không trình bày mẫu số quý. Để trống share_adjustment_basis theo lệnh 16 mục 4",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-11"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_EPS_BASIC",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 1245,
+  "unit": "VND/cp",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "eps_basis": "BASIC_AS_REPORTED"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 13 (trang in 7), B02a-DN/HN, mã số 70 «Lãi cơ bản trên cổ phiếu», cột Kỳ kế toán kết thúc ngày 30/09/2026: 1.245 VND/cp. HOLD: số cổ phần thay đổi trong kỳ: vốn góp (411) tăng từ 20.476.097.640.000 (31/12/2025) lên 24.020.679.720.000 VND (30/09/2026), thặng dư vốn (412) giảm 1.617.300.095.600 và vốn khác (414) 1.844.087.850.000 về 0 (trang PDF 11). TM 29(a) trang PDF 80 chỉ nêu bình quân 2.401.260.150 cổ phiếu cho 9 tháng 2026 (2.166.428.649 cho 9 tháng 2025), không nói mẫu số đã điều chỉnh hồi tố cho cổ phiếu phát hành từ nguồn vốn chủ sở hữu hay chưa, và không trình bày mẫu số quý. Để trống share_adjustment_basis theo lệnh 16 mục 4",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-12"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_GROSS_MARGIN",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 34.38271611783783,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 12 (trang in 6), B02a-DN/HN, mã số 20 và 10 «Lợi nhuận gộp / Doanh thu thuần», cột Quý 3/2026: 100 × 1.760.433.859.452 / 5.120.112.830.582 VND",
+  "lineage": {
+   "method": "100 * CORP_GROSS_PROFIT / CORP_REVENUE_NET, cùng kỳ, cùng bản, cùng đơn vị (VND gốc); công thức không chạy trong Registry",
+   "formula": "100 * CORP_GROSS_PROFIT / CORP_REVENUE_NET",
+   "inputs": {
+    "CORP_GROSS_PROFIT": {
+     "value": 1760433859452,
+     "unit": "VND",
+     "line": "B02a-DN/HN:20",
+     "pdf_page": 12,
+     "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-03"
+    },
+    "CORP_REVENUE_NET": {
+     "value": 5120112830582,
+     "unit": "VND",
+     "line": "B02a-DN/HN:10",
+     "pdf_page": 12,
+     "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-01"
+    }
+   },
+   "denominator": 5120112830582
+  },
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-13"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_GROSS_MARGIN",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 39.555940792222756,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 12 (trang in 6), B02a-DN/HN, mã số 20 và 10 «Lợi nhuận gộp / Doanh thu thuần», cột Kỳ kế toán kết thúc ngày 30/09/2026: 100 × 4.041.001.447.254 / 10.215.915.400.623 VND",
+  "lineage": {
+   "method": "100 * CORP_GROSS_PROFIT / CORP_REVENUE_NET, cùng kỳ, cùng bản, cùng đơn vị (VND gốc); công thức không chạy trong Registry",
+   "formula": "100 * CORP_GROSS_PROFIT / CORP_REVENUE_NET",
+   "inputs": {
+    "CORP_GROSS_PROFIT": {
+     "value": 4041001447254,
+     "unit": "VND",
+     "line": "B02a-DN/HN:20",
+     "pdf_page": 12,
+     "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-04"
+    },
+    "CORP_REVENUE_NET": {
+     "value": 10215915400623,
+     "unit": "VND",
+     "line": "B02a-DN/HN:10",
+     "pdf_page": 12,
+     "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-02"
+    }
+   },
+   "denominator": 10215915400623
+  },
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-14"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_ASSETS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 258814.769457275,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 10 (trang in 4), B01a-DN/HN, mã số 280 «Tổng tài sản», cột 30/09/2026: 258.814.769.457.275 VND. Kiểm 100 + 200 = 280 = 440",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-15"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_EQUITY_TOTAL",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 66329.033719671,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 11 (trang in 5), B01a-DN/HN, mã số 400 «Vốn chủ sở hữu», cột 30/09/2026: 66.329.033.719.671 VND. Kiểm 300 + 400 = 440; đã gồm 429 lợi ích cổ đông không kiểm soát",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-16"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_CASH_EQUIVALENTS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 3751.982824164,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 9 (trang in 3), B01a-DN/HN, mã số 110 «Tiền và các khoản tương đương tiền», cột 30/09/2026: 3.751.982.824.164 VND. Kiểm 111 + 112 = 110, khớp B03a mã số 70 trang PDF 15",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-17"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_INVENTORY_GROSS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 157666.968308884,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "GROSS_COST"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 9 (trang in 3), B01a-DN/HN, mã số 141 «Hàng tồn kho», cột 30/09/2026: 157.666.968.308.884 VND. Kiểm 141 + 142 = 140; chủ yếu bất động sản dở dang và để bán (TM 10(a))",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-18"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_INVENTORY_ALLOWANCE",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 420.708976091,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "ALLOWANCE_MAGNITUDE"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 9 (trang in 3), B01a-DN/HN, mã số 142 «Dự phòng giảm giá hàng tồn kho», cột 30/09/2026: (420.708.976.091) VND, lưu độ lớn dương. Số gốc âm in trong ngoặc, đã đối chiếu ảnh trang",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-19"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_INVENTORY_NET",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 157246.259332793,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 9 (trang in 3), B01a-DN/HN, mã số 140 «Hàng tồn kho», cột 30/09/2026: 157.246.259.332.793 VND. Kiểm 141 + 142 = 140",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-20"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_SHORT_TERM_BORROWINGS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 29749.596297894,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "CARRYING_AMOUNT",
+   "maturity_class": "current"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 11 (trang in 5), B01a-DN/HN, mã số 321 «Vay ngắn hạn», cột 30/09/2026: 29.749.596.297.894 VND. HOLD: TM 24 trang PDF 55 cho thấy dòng vay GỒM trái phiếu (ngắn hạn 12.503.413.285.455, dài hạn 9.565.123.642.300), vay bên thứ ba, vay bên liên quan và (dài hạn) «hợp tác đầu tư» 5.317.290.185.569, trừ chi phí phát hành trái phiếu, chi phí liên quan khoản vay và lãi vay trả trước; KHÔNG có khoản nợ thuê tài chính nào trong TM 24, nhãn dòng in là «Vay» chứ không phải «Vay và nợ thuê tài chính». v006 chỉ có debt_type BORROWINGS_INCL_FINANCE_LEASE nên phạm vi không khớp; để trống debt_type theo lệnh 16 mục 4, chờ Research quyết định. Kiểm tổng 311…323 = 310 và tổng các dòng TM 24(a) = 321",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-21"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_BORROWINGS_TOTAL",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 72412.829113793,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "CARRYING_AMOUNT",
+   "maturity_class": "ALL"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 11 (trang in 5), B01a-DN/HN, mã số 321 + 339 «Vay ngắn hạn + Vay dài hạn», cột 30/09/2026: 29.749.596.297.894 + 42.663.232.815.899 = 72.412.829.113.793 VND. HOLD: TM 24 trang PDF 55 cho thấy dòng vay GỒM trái phiếu (ngắn hạn 12.503.413.285.455, dài hạn 9.565.123.642.300), vay bên thứ ba, vay bên liên quan và (dài hạn) «hợp tác đầu tư» 5.317.290.185.569, trừ chi phí phát hành trái phiếu, chi phí liên quan khoản vay và lãi vay trả trước; KHÔNG có khoản nợ thuê tài chính nào trong TM 24, nhãn dòng in là «Vay» chứ không phải «Vay và nợ thuê tài chính». v006 chỉ có debt_type BORROWINGS_INCL_FINANCE_LEASE nên phạm vi không khớp; để trống debt_type theo lệnh 16 mục 4, chờ Research quyết định. Dòng 339 được in (không cần đối chiếu 330); kiểm tổng 334…343 = 330 và tổng các dòng TM 24(b) = 339",
+  "lineage": {
+   "method": "B01.321 + B01.339, cả hai dòng được in",
+   "formula": "B01a-DN/HN:321 + B01a-DN/HN:339",
+   "formula_executed_by_registry": false,
+   "document_sha256": "cc2dcc034e68f707bbe519d24736aa4ba1d43780725a8a5afb16c1628d93d2e3",
+   "pdf_page": 11,
+   "form": "B01a-DN/HN",
+   "scope": "consolidated",
+   "column": "30/09/2026",
+   "raw_unit": "VND",
+   "inputs": {
+    "321": {
+     "name_vi": "Vay ngắn hạn",
+     "raw_value": 29749596297894,
+     "nature": "REPORTED",
+     "printed": true,
+     "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-21"
+    },
+    "339": {
+     "name_vi": "Vay dài hạn",
+     "raw_value": 42663232815899,
+     "nature": "REPORTED",
+     "printed": true
+    }
+   },
+   "total_raw_vnd": 72412829113793
+  },
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-22"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_CFO",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": -5363.848694847,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 14 (trang in 8), B03a-DN/HN, mã số 20 «Lưu chuyển tiền thuần từ hoạt động kinh doanh», cột Kỳ kế toán kết thúc ngày 30/09/2026: (5.363.848.694.847) VND. Số âm in trong ngoặc, đã đối chiếu ảnh trang; kiểm 20 + 30 + 40 = 50; 60 + 50 + 61 = 70",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-23"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_CFI",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 5015.889389831,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 14 (trang in 8), B03a-DN/HN, mã số 30 «Lưu chuyển tiền thuần từ hoạt động đầu tư», cột Kỳ kế toán kết thúc ngày 30/09/2026: 5.015.889.389.831 VND. kiểm 20 + 30 + 40 = 50; 60 + 50 + 61 = 70",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-24"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_CFF",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": -252.087784224,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 15 (trang in 9), B03a-DN/HN, mã số 40 «Lưu chuyển thuần từ hoạt động tài chính», cột Kỳ kế toán kết thúc ngày 30/09/2026: (252.087.784.224) VND. Số âm in trong ngoặc, đã đối chiếu ảnh trang; kiểm 20 + 30 + 40 = 50; 60 + 50 + 61 = 70",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-25"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_CAPEX_CASH",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 448.064575298,
+  "unit": "tỷ VND",
+  "dims": {
+   "asset_class": "PPE_AND_INTANGIBLES",
+   "measurement_basis": "CASH_PAID"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 14 (trang in 8), B03a-DN/HN, mã số 21 «Tiền chi để mua sắm, xây dựng TSCĐ và các tài sản dài hạn khác», cột Kỳ kế toán kết thúc ngày 30/09/2026: (448.064.575.298) VND, lưu độ lớn dương. Số chi âm in trong ngoặc, đã đối chiếu ảnh trang. Nhãn in là nhãn chuẩn B03 mã số 21 (gồm «các tài sản dài hạn khác»), không tách được phần khác",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-26"
+ },
+ {
+  "ticker": "NVL",
+  "metric_id": "CORP_DIVIDENDS_PAID_CASH",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 10.45,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "CASH_PAID",
+   "cash_rights_basis": "CONSOLIDATED_DIVIDENDS"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-11-02",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 15 (trang in 9), B03a-DN/HN, mã số 36 «Tiền chi trả cổ tức, lợi nhuận đã trả cho chủ sở hữu», cột Kỳ kế toán kết thúc ngày 30/09/2026: (10.450.000.000) VND, lưu độ lớn dương. Số chi âm in trong ngoặc, đã đối chiếu ảnh trang. Công ty mẹ không chia cổ tức trong kỳ; khoản chi thuộc báo cáo hợp nhất (TM 19 phải trả cổ tức 215.190.178)",
+  "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-27"
+ }
+]
