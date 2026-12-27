@@ -1,0 +1,656 @@
+[
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_REVENUE_NET",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 36981.04,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 11 (trang in 7), B02a-DN/HN, mã số 10 «Doanh thu thuần», cột Từ 1/7/2026 đến 30/9/2026: 36.981.040 triệu VND. Kiểm 01 − 02 = 10. Phạm vi hợp nhất có thay đổi trong năm: B03 mã số 25 «Hợp nhất kinh doanh, đã trừ đi số dư tiền của công ty con được hợp nhất…» (232.918) triệu VND và mã số 26 thu từ thanh lý một phần lợi ích trong công ty con (trang PDF 14); số đầu năm B01 «phân loại lại»",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-01"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_REVENUE_NET",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 89118.472,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 11 (trang in 7), B02a-DN/HN, mã số 10 «Doanh thu thuần», cột Từ 1/1/2026 đến 30/9/2026: 89.118.472 triệu VND. Kiểm 01 − 02 = 10. Phạm vi hợp nhất có thay đổi trong năm: B03 mã số 25 «Hợp nhất kinh doanh, đã trừ đi số dư tiền của công ty con được hợp nhất…» (232.918) triệu VND và mã số 26 thu từ thanh lý một phần lợi ích trong công ty con (trang PDF 14); số đầu năm B01 «phân loại lại»",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-02"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_GROSS_PROFIT",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 10420.33,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 11 (trang in 7), B02a-DN/HN, mã số 20 «Lợi nhuận gộp», cột Từ 1/7/2026 đến 30/9/2026: 10.420.330 triệu VND. Kiểm 10 − 11 = 20. Phạm vi hợp nhất có thay đổi trong năm: B03 mã số 25 «Hợp nhất kinh doanh, đã trừ đi số dư tiền của công ty con được hợp nhất…» (232.918) triệu VND và mã số 26 thu từ thanh lý một phần lợi ích trong công ty con (trang PDF 14); số đầu năm B01 «phân loại lại»",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-03"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_GROSS_PROFIT",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 27237.207,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 11 (trang in 7), B02a-DN/HN, mã số 20 «Lợi nhuận gộp», cột Từ 1/1/2026 đến 30/9/2026: 27.237.207 triệu VND. Kiểm 10 − 11 = 20. Phạm vi hợp nhất có thay đổi trong năm: B03 mã số 25 «Hợp nhất kinh doanh, đã trừ đi số dư tiền của công ty con được hợp nhất…» (232.918) triệu VND và mã số 26 thu từ thanh lý một phần lợi ích trong công ty con (trang PDF 14); số đầu năm B01 «phân loại lại»",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-04"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_PBT",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 5021.251,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 11 (trang in 7), B02a-DN/HN, mã số 50 «Lợi nhuận trước thuế», cột Từ 1/7/2026 đến 30/9/2026: 5.021.251 triệu VND. Kiểm 30 + 40 = 50 và 20 + 21 + 22 − 23 + 27 − 25 − 26 = 30. Phạm vi hợp nhất có thay đổi trong năm: B03 mã số 25 «Hợp nhất kinh doanh, đã trừ đi số dư tiền của công ty con được hợp nhất…» (232.918) triệu VND và mã số 26 thu từ thanh lý một phần lợi ích trong công ty con (trang PDF 14); số đầu năm B01 «phân loại lại»",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-05"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_PBT",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 11504.198,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 11 (trang in 7), B02a-DN/HN, mã số 50 «Lợi nhuận trước thuế», cột Từ 1/1/2026 đến 30/9/2026: 11.504.198 triệu VND. Kiểm 30 + 40 = 50 và 20 + 21 + 22 − 23 + 27 − 25 − 26 = 30. Phạm vi hợp nhất có thay đổi trong năm: B03 mã số 25 «Hợp nhất kinh doanh, đã trừ đi số dư tiền của công ty con được hợp nhất…» (232.918) triệu VND và mã số 26 thu từ thanh lý một phần lợi ích trong công ty con (trang PDF 14); số đầu năm B01 «phân loại lại»",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-06"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_NPAT_TOTAL",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 4551.971,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 11 (trang in 7), B02a-DN/HN, mã số 60 «Lợi nhuận thuần sau thuế», cột Từ 1/7/2026 đến 30/9/2026: 4.551.971 triệu VND. Kiểm 50 − 51 − 52 = 60. Phạm vi hợp nhất có thay đổi trong năm: B03 mã số 25 «Hợp nhất kinh doanh, đã trừ đi số dư tiền của công ty con được hợp nhất…» (232.918) triệu VND và mã số 26 thu từ thanh lý một phần lợi ích trong công ty con (trang PDF 14); số đầu năm B01 «phân loại lại»",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-07"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_NPAT_TOTAL",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 10325.451,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 11 (trang in 7), B02a-DN/HN, mã số 60 «Lợi nhuận thuần sau thuế», cột Từ 1/1/2026 đến 30/9/2026: 10.325.451 triệu VND. Kiểm 50 − 51 − 52 = 60. Phạm vi hợp nhất có thay đổi trong năm: B03 mã số 25 «Hợp nhất kinh doanh, đã trừ đi số dư tiền của công ty con được hợp nhất…» (232.918) triệu VND và mã số 26 thu từ thanh lý một phần lợi ích trong công ty con (trang PDF 14); số đầu năm B01 «phân loại lại»",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-08"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_NPAT_PARENT",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 3670.901,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 12 (trang in 8), B02a-DN/HN, mã số 61 «Phân bổ cho chủ sở hữu của Công ty», cột Từ 1/7/2026 đến 30/9/2026: 3.670.901 triệu VND. Kiểm 61 + 62 = 60. Phạm vi hợp nhất có thay đổi trong năm: B03 mã số 25 «Hợp nhất kinh doanh, đã trừ đi số dư tiền của công ty con được hợp nhất…» (232.918) triệu VND và mã số 26 thu từ thanh lý một phần lợi ích trong công ty con (trang PDF 14); số đầu năm B01 «phân loại lại»",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-09"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_NPAT_PARENT",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 8041.863,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 12 (trang in 8), B02a-DN/HN, mã số 61 «Phân bổ cho chủ sở hữu của Công ty», cột Từ 1/1/2026 đến 30/9/2026: 8.041.863 triệu VND. Kiểm 61 + 62 = 60. Phạm vi hợp nhất có thay đổi trong năm: B03 mã số 25 «Hợp nhất kinh doanh, đã trừ đi số dư tiền của công ty con được hợp nhất…» (232.918) triệu VND và mã số 26 thu từ thanh lý một phần lợi ích trong công ty con (trang PDF 14); số đầu năm B01 «phân loại lại»",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-10"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_EPS_BASIC",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 2400,
+  "unit": "VND/cp",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "eps_basis": "BASIC_AS_REPORTED"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 12 (trang in 8), B02a-DN/HN, mã số 70 «Lãi cơ bản trên cổ phiếu», cột Từ 1/7/2026 đến 30/9/2026: 2.400 VND/cp. HOLD: TM 31 trang PDF 69 chỉ trình bày mẫu số lũy kế 9 tháng (1.524.517.186 cp), không có mẫu số quý; 3.670.901 triệu VND / 1.524.517.186 cp = 2.408, khác 2.400 in; không tái lập được, để trống share_adjustment_basis theo lệnh 18 mục 3",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-11"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_EPS_BASIC",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 5275,
+  "unit": "VND/cp",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER",
+   "eps_basis": "BASIC_AS_REPORTED",
+   "share_adjustment_basis": "TM 31 trang PDF 69: lợi nhuận thuộc cổ đông phổ thông 8.041.863 triệu VND / số cổ phiếu phổ thông bình quân gia quyền 1.524.517.186 (1.520.491.927 + 4.025.259 ảnh hưởng phát hành cổ phiếu thu tiền, TM 24) = 5.275 VND; trong kỳ chỉ có phát hành thu tiền, không có cổ phiếu thưởng"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 12 (trang in 8), B02a-DN/HN, mã số 70 «Lãi cơ bản trên cổ phiếu», cột Từ 1/1/2026 đến 30/9/2026: 5.275 VND/cp. Tái lập đúng theo TM 31 trang PDF 69",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-12"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_GROSS_MARGIN",
+  "period_type": "Q",
+  "period_start": "2026-07-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 28.177493115391023,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 11 (trang in 7), B02a-DN/HN, mã số 20 và 10 «Lợi nhuận gộp / Doanh thu thuần», cột Từ 1/7/2026 đến 30/9/2026: 100 × 10.420.330 / 36.981.040 triệu VND",
+  "lineage": {
+   "method": "100 * CORP_GROSS_PROFIT / CORP_REVENUE_NET, cùng kỳ, cùng bản, cùng đơn vị (triệu VND gốc); công thức không chạy trong Registry",
+   "formula": "100 * CORP_GROSS_PROFIT / CORP_REVENUE_NET",
+   "inputs": {
+    "CORP_GROSS_PROFIT": {
+     "value": 10420330,
+     "unit": "triệu VND",
+     "line": "B02a-DN/HN:20",
+     "pdf_page": 11,
+     "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-03"
+    },
+    "CORP_REVENUE_NET": {
+     "value": 36981040,
+     "unit": "triệu VND",
+     "line": "B02a-DN/HN:10",
+     "pdf_page": 11,
+     "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-01"
+    }
+   },
+   "denominator": 36981040
+  },
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-13"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_GROSS_MARGIN",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 30.56291966047174,
+  "unit": "%",
+  "dims": {
+   "measurement_basis": "CALCULATED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 11 (trang in 7), B02a-DN/HN, mã số 20 và 10 «Lợi nhuận gộp / Doanh thu thuần», cột Từ 1/1/2026 đến 30/9/2026: 100 × 27.237.207 / 89.118.472 triệu VND",
+  "lineage": {
+   "method": "100 * CORP_GROSS_PROFIT / CORP_REVENUE_NET, cùng kỳ, cùng bản, cùng đơn vị (triệu VND gốc); công thức không chạy trong Registry",
+   "formula": "100 * CORP_GROSS_PROFIT / CORP_REVENUE_NET",
+   "inputs": {
+    "CORP_GROSS_PROFIT": {
+     "value": 27237207,
+     "unit": "triệu VND",
+     "line": "B02a-DN/HN:20",
+     "pdf_page": 11,
+     "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-04"
+    },
+    "CORP_REVENUE_NET": {
+     "value": 89118472,
+     "unit": "triệu VND",
+     "line": "B02a-DN/HN:10",
+     "pdf_page": 11,
+     "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-02"
+    }
+   },
+   "denominator": 89118472
+  },
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-14"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_ASSETS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 150223.178,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 7 (trang in 3), B01a-DN/HN, mã số 280 «Tổng tài sản», cột 30/09/2026: 150.223.178 triệu VND. Kiểm 100 + 200 = 280 = 300 + 400. Phạm vi hợp nhất có thay đổi trong năm: B03 mã số 25 «Hợp nhất kinh doanh, đã trừ đi số dư tiền của công ty con được hợp nhất…» (232.918) triệu VND và mã số 26 thu từ thanh lý một phần lợi ích trong công ty con (trang PDF 14); số đầu năm B01 «phân loại lại»",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-15"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_EQUITY_TOTAL",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 53630.857,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 9 (trang in 5), B01a-DN/HN, mã số 400 «Vốn chủ sở hữu», cột 30/09/2026: 53.630.857 triệu VND. Kiểm 300 + 400 = 440; đã gồm 429 lợi ích cổ đông không kiểm soát 9.903.825 triệu VND",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-16"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_CASH_EQUIVALENTS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 8626.292,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 6 (trang in 2), B01a-DN/HN, mã số 110 «Tiền và các khoản tương đương tiền», cột 30/09/2026: 8.626.292 triệu VND. Kiểm 111 + 112 = 110, khớp B03 mã số 70 trang PDF 15",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-17"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_INVENTORY_GROSS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 17610.451,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "GROSS_COST"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 6 (trang in 2), B01a-DN/HN, mã số 141 «Hàng tồn kho», cột 30/09/2026: 17.610.451 triệu VND. Kiểm 141 + 142 = 140",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-18"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_INVENTORY_ALLOWANCE",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 142.527,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "ALLOWANCE_MAGNITUDE"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 6 (trang in 2), B01a-DN/HN, mã số 142 «Dự phòng giảm giá hàng tồn kho», cột 30/09/2026: (142.527) triệu VND, lưu độ lớn dương. Số gốc âm in trong ngoặc, đã đối chiếu ảnh trang",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-19"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_INVENTORY_NET",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 17467.924,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 6 (trang in 2), B01a-DN/HN, mã số 140 «Hàng tồn kho», cột 30/09/2026: 17.467.924 triệu VND. Kiểm 141 + 142 = 140",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-20"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_SHORT_TERM_BORROWINGS",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 35919.634,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "CARRYING_AMOUNT",
+   "maturity_class": "current"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 8 (trang in 4), B01a-DN/HN, mã số 321 «Vay, trái phiếu phát hành và nợ thuê tài chính ngắn hạn», cột 30/09/2026: 35.919.634 triệu VND. HOLD: dòng vay GỒM trái phiếu: TM 21 trang PDF 62 trái phiếu không có đảm bảo 5.778.905 và có đảm bảo 4.096.850 triệu VND trong tổng 49.127.242 (phần đến hạn 15.390.435 nằm ở dòng 321 theo TM 20), cùng nợ thuê tài chính 225.040; theo lệnh 18 mục 3 không xếp vào BORROWINGS_INCL_FINANCE_LEASE, để trống debt_type; kiểm tổng 311…323 = 310",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-21"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_BORROWINGS_TOTAL",
+  "period_type": "POINT",
+  "period_start": null,
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 69656.441,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "CARRYING_AMOUNT",
+   "maturity_class": "ALL"
+  },
+  "nature": "CALCULATED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 8 (trang in 4), B01a-DN/HN, mã số 321 + 339 «Vay, trái phiếu phát hành và nợ thuê tài chính ngắn hạn + Vay, trái phiếu phát hành và nợ thuê tài chính dài hạn», cột 30/09/2026: 35.919.634 + 33.736.807 = 69.656.441 triệu VND. HOLD: dòng vay GỒM trái phiếu: TM 21 trang PDF 62 trái phiếu không có đảm bảo 5.778.905 và có đảm bảo 4.096.850 triệu VND trong tổng 49.127.242 (phần đến hạn 15.390.435 nằm ở dòng 321 theo TM 20), cùng nợ thuê tài chính 225.040; theo lệnh 18 mục 3 không xếp vào BORROWINGS_INCL_FINANCE_LEASE, để trống debt_type; dòng 339 được in; kiểm tổng 331…343 = 330",
+  "lineage": {
+   "method": "B01.321 + B01.339, cả hai dòng được in",
+   "formula": "B01a-DN/HN:321 + B01a-DN/HN:339",
+   "formula_executed_by_registry": false,
+   "document_sha256": "9b12cf1a94d3c39aeab5dbe7238ed868a4442994fe858bd4c22729603743ef2a",
+   "pdf_page": 8,
+   "form": "B01a-DN/HN",
+   "scope": "consolidated",
+   "column": "30/09/2026",
+   "raw_unit": "triệu VND",
+   "inputs": {
+    "321": {
+     "name_vi": "Vay, trái phiếu phát hành và nợ thuê tài chính ngắn hạn",
+     "raw_value": 35919634,
+     "nature": "REPORTED",
+     "printed": true,
+     "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-21"
+    },
+    "339": {
+     "name_vi": "Vay, trái phiếu phát hành và nợ thuê tài chính dài hạn",
+     "raw_value": 33736807,
+     "nature": "REPORTED",
+     "printed": true
+    }
+   },
+   "scope_status": "HOLD",
+   "breakdown_note": "TM 20-21, trang PDF 62",
+   "includes_bonds": true,
+   "includes_finance_lease": true,
+   "tm20_current": {
+    "Vay ngắn hạn không có đảm bảo": 12094246,
+    "Vay ngắn hạn có đảm bảo": 8434953,
+    "Dài hạn đến hạn trả": 15390435
+   },
+   "tm21": {
+    "Vay dài hạn ngân hàng có đảm bảo": 33760821,
+    "Vay dài hạn ngân hàng không có đảm bảo": 5265626,
+    "Trái phiếu không có đảm bảo": 5778905,
+    "Trái phiếu có đảm bảo": 4096850,
+    "Thuê tài chính": 225040,
+    "Hoàn trả trong vòng 12 tháng": -15390435
+   },
+   "total_raw": 69656441
+  },
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-22"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_CFO",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 2427.728,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 14 (trang in 10), B03a-DN/HN, mã số 20 «Lưu chuyển tiền thuần từ các hoạt động kinh doanh», cột Từ 1/1/2026 đến 30/9/2026: 2.427.728 triệu VND. kiểm 20 + 30 + 40 = 50; 50 + 60 + 61 = 70",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-23"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_CFI",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": -8803.236,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 14 (trang in 10), B03a-DN/HN, mã số 30 «Lưu chuyển tiền thuần từ các hoạt động đầu tư», cột Từ 1/1/2026 đến 30/9/2026: (8.803.236) triệu VND. Số âm in trong ngoặc, đã đối chiếu ảnh trang; kiểm 20 + 30 + 40 = 50; 50 + 60 + 61 = 70; gồm mã số 25 hợp nhất kinh doanh (232.918) và 26 thanh lý một phần lợi ích trong công ty con 854.307",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-24"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_CFF",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 2870.609,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "AS_REPORTED",
+   "consolidation_basis": "AS_REPORTED_PERIMETER"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 15 (trang in 11), B03a-DN/HN, mã số 40 «Lưu chuyển tiền thuần từ các hoạt động tài chính», cột Từ 1/1/2026 đến 30/9/2026: 2.870.609 triệu VND. kiểm 20 + 30 + 40 = 50; 50 + 60 + 61 = 70",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-25"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_CAPEX_CASH",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 1794.73,
+  "unit": "tỷ VND",
+  "dims": {
+   "asset_class": "PPE_AND_INTANGIBLES",
+   "measurement_basis": "CASH_PAID"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 14 (trang in 10), B03a-DN/HN, mã số 21 «Tiền chi mua tài sản cố định và tài sản dài hạn khác», cột Từ 1/1/2026 đến 30/9/2026: (1.794.730) triệu VND, lưu độ lớn dương. Số chi âm in trong ngoặc, đã đối chiếu ảnh trang. Nhãn in là nhãn chuẩn B03 mã số 21 (gồm «tài sản dài hạn khác»), không tách được phần khác",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-26"
+ },
+ {
+  "ticker": "MSN",
+  "metric_id": "CORP_DIVIDENDS_PAID_CASH",
+  "period_type": "YTD",
+  "period_start": "2026-01-01",
+  "period_end": "2026-09-30",
+  "scope": "consolidated",
+  "value": 2678.948,
+  "unit": "tỷ VND",
+  "dims": {
+   "measurement_basis": "CASH_PAID",
+   "cash_rights_basis": "CONSOLIDATED_DIVIDENDS"
+  },
+  "nature": "REPORTED",
+  "origin": "issuer",
+  "status": "candidate",
+  "source_vintage": "MSN_FS_Q3_2026_HOSE_v001",
+  "source_disclosed_on": "2026-10-22",
+  "source_locator": "BCTC hợp nhất Q3/2026 MSN, bản HOSE tin 2506950, SHA-256 9b12cf1a94d3c39a…, trang PDF 15 (trang in 11), B03a-DN/HN, mã số 36 «Tiền chi trả cổ tức», cột Từ 1/1/2026 đến 30/9/2026: (2.678.948) triệu VND, lưu độ lớn dương. Số chi âm in trong ngoặc, đã đối chiếu ảnh trang",
+  "source_obs_id": "MSN_FS_Q3_2026_HOSE_v001-27"
+ }
+]
