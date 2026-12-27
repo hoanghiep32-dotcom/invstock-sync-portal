@@ -15,7 +15,8 @@ import { cors, json, serviceClient, requireFounder, HttpError, sha256Hex } from 
 const BUCKET = "fs-documents";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
 // TCB 2779 thêm 23/12/2026 (lệnh Founder bước 6), lấy từ api.hsx.vn/l/api/v1/1/securities/stock?code=TCB.
-const HOSE_ID: Record<string, number> = { FPT: 2129, KOS: 2223, MBB: 2481, NVL: 2219, PNJ: 2310, TCB: 2779 };
+// HPG 2458, MSN 2462 thêm 27/12/2026 (lệnh Founder 18), cùng nguồn.
+const HOSE_ID: Record<string, number> = { FPT: 2129, HPG: 2458, KOS: 2223, MBB: 2481, MSN: 2462, NVL: 2219, PNJ: 2310, TCB: 2779 };
 const MAX_BYTES = 60 * 1024 * 1024;
 
 type MediaFile = { fileName: string; fileType: string; filePath: string; publishDate: number; createdDate?: number; time: string; type: string };
