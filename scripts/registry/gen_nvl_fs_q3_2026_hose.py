@@ -1,7 +1,7 @@
 # Lệnh 16 (27/12/2026): lô NVL_FS_Q3_2026_HOSE_v001 từ BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488
-# (kho fs-documents doc_id 8, 54 trang, bản quét, SHA-256 cc2dcc03…). Đọc trực tiếp ảnh trang; số trang theo trang PDF
-# (trang in = trang PDF − 6). Bản HOSE chỉ có thuyết minh đến trang in 48 (TM 23); TM 24 (vay), TM 27 (vốn), TM 29 (EPS) không có trong file.
-# 20 mã CORP active của v006. Dòng HOLD: EPS (2), vay ngắn hạn, tổng vay (thiếu TM 24, không rõ có gồm trái phiếu/thuê tài chính).
+# (kho fs-documents doc_id 8, 94 trang, bản quét, SHA-256 cc2dcc03…). Đọc trực tiếp ảnh trang; số trang theo trang PDF
+# (trang in = trang PDF − 6; trang PDF 1-4 là công văn CBTT và giải trình LNST).
+# 20 mã CORP active của v006. Dòng HOLD: EPS (2) và vay ngắn hạn, tổng vay (phạm vi TM 24 khác debt_type duy nhất của v006).
 import json, sys
 from decimal import Decimal
 B = "NVL_FS_Q3_2026_HOSE_v001"
@@ -42,9 +42,10 @@ for m, c in [("CORP_REVENUE_NET", "10"), ("CORP_GROSS_PROFIT", "20"), ("CORP_PBT
         note = {"10": "Kiểm 01 + 02 = 10", "20": "Kiểm 10 + 11 = 20", "50": "Kiểm 30 + 40 = 50", "60": "Kiểm 50 + 51 + 52 = 60; khớp thư giải trình LNST trang PDF 3",
                 "61": "Kiểm 61 + 62 = 60"}[c] if not (c == "60" and k == 1) else "Kiểm 50 + 51 + 52 = 60"
         add(m, pt, ty(v), "tỷ VND", AR, PG[c], "B02a-DN/HN", c, LBL[c], COL[k], f"{vn(v)} VND", note=note)
-EPS_HOLD = ("HOLD: vốn góp chủ sở hữu (411) tăng từ 20.476.097.640.000 (31/12/2025) lên 24.020.679.720.000 VND (30/09/2026) và vốn khác (414) "
-            "1.844.087.850.000 về 0 (trang PDF 11), tức số cổ phần thay đổi trong kỳ; TM 29(a) căn cứ mẫu số EPS không có trong bản HOSE (file chỉ đến TM 23), "
-            "nên không xác định được EPS đã điều chỉnh hay chưa. Để trống share_adjustment_basis theo lệnh 16 mục 4")
+EPS_HOLD = ("HOLD: số cổ phần thay đổi trong kỳ: vốn góp (411) tăng từ 20.476.097.640.000 (31/12/2025) lên 24.020.679.720.000 VND (30/09/2026), "
+            "thặng dư vốn (412) giảm 1.617.300.095.600 và vốn khác (414) 1.844.087.850.000 về 0 (trang PDF 11). TM 29(a) trang PDF 80 chỉ nêu "
+            "bình quân 2.401.260.150 cổ phiếu cho 9 tháng 2026 (2.166.428.649 cho 9 tháng 2025), không nói mẫu số đã điều chỉnh hồi tố cho cổ phiếu "
+            "phát hành từ nguồn vốn chủ sở hữu hay chưa, và không trình bày mẫu số quý. Để trống share_adjustment_basis theo lệnh 16 mục 4")
 for k, pt in ((0, "Q"), (1, "YTD")):
     v = B02["70"][k]
     add("CORP_EPS_BASIC", pt, v, "VND/cp", {**AR, "eps_basis": "BASIC_AS_REPORTED"}, 13, "B02a-DN/HN", "70", LBL["70"], COL[k], f"{vn(v)} VND/cp", note=EPS_HOLD)
@@ -63,6 +64,9 @@ A = {"100": 213930995394217, "110": 3751982824164, "111": 1592304472875, "112": 
      "330": 92635910374762, "339": 42663232815899, "400": 66329033719671, "440": 258814769457275}
 L310 = [7637938315435, 23446374569448, 215190178, 2884555883645, 50388911505, 20883953962139, 1592042654, 15157752274209, 29749596297894, 32623208386, 4834707349]
 L330 = [733470483831, 219306309539, 32295892711776, 42663232815899, 16321825569565, 402182484152]
+T24A = [7958480828662, 12503413285455, 9259346191168, -24732127645, -9098821758, 62186942012]
+T24B = [24930442710825, 9565123642300, 2895130000000, 5317290185569, -13972602740, -30781120055]
+assert sum(T24A) == A["321"] and sum(T24B) == A["339"]
 assert sum(L310) == A["310"] and sum(L330) == A["330"] and A["310"] + A["330"] == A["300"]
 assert A["100"] + A["200"] == A["280"] == A["440"] == A["300"] + A["400"]
 assert A["111"] + A["112"] == A["110"] and A["141"] + A["142"] == A["140"]
@@ -74,15 +78,16 @@ add("CORP_INVENTORY_GROSS", "POINT", ty(A["141"]), "tỷ VND", {"measurement_bas
 add("CORP_INVENTORY_ALLOWANCE", "POINT", ty(-A["142"]), "tỷ VND", {"measurement_basis": "ALLOWANCE_MAGNITUDE"}, 9, "B01a-DN/HN", "142", "Dự phòng giảm giá hàng tồn kho", COLB,
     f"{vn(A['142'])} VND, lưu độ lớn dương", note="Số gốc âm in trong ngoặc, đã đối chiếu ảnh trang")
 add("CORP_INVENTORY_NET", "POINT", ty(A["140"]), "tỷ VND", AR, 9, "B01a-DN/HN", "140", "Hàng tồn kho", COLB, f"{vn(A['140'])} VND", note="Kiểm 141 + 142 = 140")
-BORROW_HOLD = ("HOLD: nhãn dòng in là «Vay ngắn hạn»/«Vay dài hạn» (không có chữ «nợ thuê tài chính»); TM 24 (chi tiết vay, trái phiếu, thuê tài chính) "
-               "không có trong bản HOSE (file 54 trang, chỉ đến TM 23 trang in 48), nên không xác định được có gồm trái phiếu và thuê tài chính hay không. "
-               "Để trống debt_type theo lệnh 16 mục 4")
+BORROW_HOLD = ("HOLD: TM 24 trang PDF 55 cho thấy dòng vay GỒM trái phiếu (ngắn hạn 12.503.413.285.455, dài hạn 9.565.123.642.300), vay bên thứ ba, "
+               "vay bên liên quan và (dài hạn) «hợp tác đầu tư» 5.317.290.185.569, trừ chi phí phát hành trái phiếu, chi phí liên quan khoản vay và lãi vay trả trước; "
+               "KHÔNG có khoản nợ thuê tài chính nào trong TM 24, nhãn dòng in là «Vay» chứ không phải «Vay và nợ thuê tài chính». "
+               "v006 chỉ có debt_type BORROWINGS_INCL_FINANCE_LEASE nên phạm vi không khớp; để trống debt_type theo lệnh 16 mục 4, chờ Research quyết định")
 add("CORP_SHORT_TERM_BORROWINGS", "POINT", ty(A["321"]), "tỷ VND", {"measurement_basis": "CARRYING_AMOUNT", "maturity_class": "current"},
-    11, "B01a-DN/HN", "321", "Vay ngắn hạn", COLB, f"{vn(A['321'])} VND", note=BORROW_HOLD + ". Kiểm tổng 311…323 = 310")
+    11, "B01a-DN/HN", "321", "Vay ngắn hạn", COLB, f"{vn(A['321'])} VND", note=BORROW_HOLD + ". Kiểm tổng 311…323 = 310 và tổng các dòng TM 24(a) = 321")
 tot = A["321"] + A["339"]
 add("CORP_BORROWINGS_TOTAL", "POINT", ty(tot), "tỷ VND", {"measurement_basis": "CARRYING_AMOUNT", "maturity_class": "ALL"},
     11, "B01a-DN/HN", "321 + 339", "Vay ngắn hạn + Vay dài hạn", COLB, f"{vn(A['321'])} + {vn(A['339'])} = {vn(tot)} VND", nature="CALCULATED",
-    note=BORROW_HOLD + ". Dòng 339 được in (không cần đối chiếu 330); kiểm tổng 334…343 = 330",
+    note=BORROW_HOLD + ". Dòng 339 được in (không cần đối chiếu 330); kiểm tổng 334…343 = 330 và tổng các dòng TM 24(b) = 339",
     lineage={"method": "B01.321 + B01.339, cả hai dòng được in", "formula": "B01a-DN/HN:321 + B01a-DN/HN:339", "formula_executed_by_registry": False,
              "document_sha256": SHA, "pdf_page": 11, "form": "B01a-DN/HN", "scope": "consolidated", "column": COLB, "raw_unit": "VND",
              "inputs": {"321": {"name_vi": "Vay ngắn hạn", "raw_value": A["321"], "nature": "REPORTED", "printed": True, "source_obs_id": "PLACEHOLDER_321"},

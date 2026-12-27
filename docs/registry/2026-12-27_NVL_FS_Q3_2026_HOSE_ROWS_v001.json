@@ -228,7 +228,7 @@
   "status": "candidate",
   "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
   "source_disclosed_on": "2026-11-02",
-  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 13 (trang in 7), B02a-DN/HN, mã số 70 «Lãi cơ bản trên cổ phiếu», cột Quý 3/2026: 466 VND/cp. HOLD: vốn góp chủ sở hữu (411) tăng từ 20.476.097.640.000 (31/12/2025) lên 24.020.679.720.000 VND (30/09/2026) và vốn khác (414) 1.844.087.850.000 về 0 (trang PDF 11), tức số cổ phần thay đổi trong kỳ; TM 29(a) căn cứ mẫu số EPS không có trong bản HOSE (file chỉ đến TM 23), nên không xác định được EPS đã điều chỉnh hay chưa. Để trống share_adjustment_basis theo lệnh 16 mục 4",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 13 (trang in 7), B02a-DN/HN, mã số 70 «Lãi cơ bản trên cổ phiếu», cột Quý 3/2026: 466 VND/cp. HOLD: số cổ phần thay đổi trong kỳ: vốn góp (411) tăng từ 20.476.097.640.000 (31/12/2025) lên 24.020.679.720.000 VND (30/09/2026), thặng dư vốn (412) giảm 1.617.300.095.600 và vốn khác (414) 1.844.087.850.000 về 0 (trang PDF 11). TM 29(a) trang PDF 80 chỉ nêu bình quân 2.401.260.150 cổ phiếu cho 9 tháng 2026 (2.166.428.649 cho 9 tháng 2025), không nói mẫu số đã điều chỉnh hồi tố cho cổ phiếu phát hành từ nguồn vốn chủ sở hữu hay chưa, và không trình bày mẫu số quý. Để trống share_adjustment_basis theo lệnh 16 mục 4",
   "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-11"
  },
  {
@@ -250,7 +250,7 @@
   "status": "candidate",
   "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
   "source_disclosed_on": "2026-11-02",
-  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 13 (trang in 7), B02a-DN/HN, mã số 70 «Lãi cơ bản trên cổ phiếu», cột Kỳ kế toán kết thúc ngày 30/09/2026: 1.245 VND/cp. HOLD: vốn góp chủ sở hữu (411) tăng từ 20.476.097.640.000 (31/12/2025) lên 24.020.679.720.000 VND (30/09/2026) và vốn khác (414) 1.844.087.850.000 về 0 (trang PDF 11), tức số cổ phần thay đổi trong kỳ; TM 29(a) căn cứ mẫu số EPS không có trong bản HOSE (file chỉ đến TM 23), nên không xác định được EPS đã điều chỉnh hay chưa. Để trống share_adjustment_basis theo lệnh 16 mục 4",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 13 (trang in 7), B02a-DN/HN, mã số 70 «Lãi cơ bản trên cổ phiếu», cột Kỳ kế toán kết thúc ngày 30/09/2026: 1.245 VND/cp. HOLD: số cổ phần thay đổi trong kỳ: vốn góp (411) tăng từ 20.476.097.640.000 (31/12/2025) lên 24.020.679.720.000 VND (30/09/2026), thặng dư vốn (412) giảm 1.617.300.095.600 và vốn khác (414) 1.844.087.850.000 về 0 (trang PDF 11). TM 29(a) trang PDF 80 chỉ nêu bình quân 2.401.260.150 cổ phiếu cho 9 tháng 2026 (2.166.428.649 cho 9 tháng 2025), không nói mẫu số đã điều chỉnh hồi tố cho cổ phiếu phát hành từ nguồn vốn chủ sở hữu hay chưa, và không trình bày mẫu số quý. Để trống share_adjustment_basis theo lệnh 16 mục 4",
   "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-12"
  },
  {
@@ -479,7 +479,7 @@
   "status": "candidate",
   "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
   "source_disclosed_on": "2026-11-02",
-  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 11 (trang in 5), B01a-DN/HN, mã số 321 «Vay ngắn hạn», cột 30/09/2026: 29.749.596.297.894 VND. HOLD: nhãn dòng in là «Vay ngắn hạn»/«Vay dài hạn» (không có chữ «nợ thuê tài chính»); TM 24 (chi tiết vay, trái phiếu, thuê tài chính) không có trong bản HOSE (file 54 trang, chỉ đến TM 23 trang in 48), nên không xác định được có gồm trái phiếu và thuê tài chính hay không. Để trống debt_type theo lệnh 16 mục 4. Kiểm tổng 311…323 = 310",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 11 (trang in 5), B01a-DN/HN, mã số 321 «Vay ngắn hạn», cột 30/09/2026: 29.749.596.297.894 VND. HOLD: TM 24 trang PDF 55 cho thấy dòng vay GỒM trái phiếu (ngắn hạn 12.503.413.285.455, dài hạn 9.565.123.642.300), vay bên thứ ba, vay bên liên quan và (dài hạn) «hợp tác đầu tư» 5.317.290.185.569, trừ chi phí phát hành trái phiếu, chi phí liên quan khoản vay và lãi vay trả trước; KHÔNG có khoản nợ thuê tài chính nào trong TM 24, nhãn dòng in là «Vay» chứ không phải «Vay và nợ thuê tài chính». v006 chỉ có debt_type BORROWINGS_INCL_FINANCE_LEASE nên phạm vi không khớp; để trống debt_type theo lệnh 16 mục 4, chờ Research quyết định. Kiểm tổng 311…323 = 310 và tổng các dòng TM 24(a) = 321",
   "source_obs_id": "NVL_FS_Q3_2026_HOSE_v001-21"
  },
  {
@@ -500,7 +500,7 @@
   "status": "candidate",
   "source_vintage": "NVL_FS_Q3_2026_HOSE_v001",
   "source_disclosed_on": "2026-11-02",
-  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 11 (trang in 5), B01a-DN/HN, mã số 321 + 339 «Vay ngắn hạn + Vay dài hạn», cột 30/09/2026: 29.749.596.297.894 + 42.663.232.815.899 = 72.412.829.113.793 VND. HOLD: nhãn dòng in là «Vay ngắn hạn»/«Vay dài hạn» (không có chữ «nợ thuê tài chính»); TM 24 (chi tiết vay, trái phiếu, thuê tài chính) không có trong bản HOSE (file 54 trang, chỉ đến TM 23 trang in 48), nên không xác định được có gồm trái phiếu và thuê tài chính hay không. Để trống debt_type theo lệnh 16 mục 4. Dòng 339 được in (không cần đối chiếu 330); kiểm tổng 334…343 = 330",
+  "source_locator": "BCTC hợp nhất Q3/2026 NVL, bản HOSE tin 2510488, SHA-256 cc2dcc034e68f707…, trang PDF 11 (trang in 5), B01a-DN/HN, mã số 321 + 339 «Vay ngắn hạn + Vay dài hạn», cột 30/09/2026: 29.749.596.297.894 + 42.663.232.815.899 = 72.412.829.113.793 VND. HOLD: TM 24 trang PDF 55 cho thấy dòng vay GỒM trái phiếu (ngắn hạn 12.503.413.285.455, dài hạn 9.565.123.642.300), vay bên thứ ba, vay bên liên quan và (dài hạn) «hợp tác đầu tư» 5.317.290.185.569, trừ chi phí phát hành trái phiếu, chi phí liên quan khoản vay và lãi vay trả trước; KHÔNG có khoản nợ thuê tài chính nào trong TM 24, nhãn dòng in là «Vay» chứ không phải «Vay và nợ thuê tài chính». v006 chỉ có debt_type BORROWINGS_INCL_FINANCE_LEASE nên phạm vi không khớp; để trống debt_type theo lệnh 16 mục 4, chờ Research quyết định. Dòng 339 được in (không cần đối chiếu 330); kiểm tổng 334…343 = 330 và tổng các dòng TM 24(b) = 339",
   "lineage": {
    "method": "B01.321 + B01.339, cả hai dòng được in",
    "formula": "B01a-DN/HN:321 + B01a-DN/HN:339",
