@@ -71,7 +71,7 @@ async function doFetch(db: any, svc: any, body: any, actor: string) {
   const tickers = (Array.isArray(body.tickers) && body.tickers.length ? body.tickers : Object.keys(HOSE_ID)).map((t: unknown) => String(t).toUpperCase());
   for (const t of tickers) if (!FETCH_ID[t]) throw new HttpError(400, `unknown_ticker:${t}`);
   // Tùy chọn: chỉ tải các tin HOSE có số trong news_ids (bỏ qua mọi file khác của mã).
-  const newsIds = Array.isArray(body.news_ids) && body.news_ids.length ? new Set(body.news_ids.map((n: unknown) => String(n))) : null;
+  const newsIds = Array.isArray(body.news_ids) && body.news_ids.length ? new Set<string>(body.news_ids.map((n: unknown) => String(n))) : null;
   if (newsIds && [...newsIds].some((n) => !/^\d+$/.test(n))) throw new HttpError(400, "invalid_news_ids");
   const year = Number(body.year ?? new Date(Date.now() + 7 * 3600e3).getUTCFullYear());
   if (!Number.isInteger(year) || year < 2015 || year > 2100) throw new HttpError(400, "invalid_year");
