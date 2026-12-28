@@ -10,7 +10,7 @@ import RegistryProposalPanel from './registryProposalAdmin.jsx'
 
 const MSTATUS = { active: 'Đang dùng', draft: 'Nháp', hold: 'Tạm giữ', deprecated: 'Ngừng dùng' }
 const KIND = { observation: 'Quan sát', derived: 'Dẫn xuất (chỉ tính)', event: 'Sự kiện / phương án', scenario: 'Kịch bản' }
-const SECTOR = { bank: 'Ngân hàng', cross: 'Dùng chung', market: 'Thị trường', real_estate: 'Bất động sản', retail_jewelry: 'Bán lẻ trang sức', technology: 'Công nghệ' }
+const SECTOR = { bank: 'Ngân hàng', cross: 'Dùng chung', market: 'Thị trường', real_estate: 'Bất động sản', retail_jewelry: 'Bán lẻ trang sức', technology: 'Công nghệ', securities: 'Chứng khoán' }
 const ACTION = {
   REUSE_EXISTING: 'Dùng mã có sẵn', NEW_DEFINITION: 'Mã mới', HOLD_DEFINITION: 'Giữ: chờ định nghĩa', HOLD_PERIOD_SCOPE: 'Giữ: chờ kỳ/phạm vi',
   HOLD_STAKE_BASIS: 'Giữ: chờ loại sở hữu', DERIVED_ONLY: 'Chỉ tính, không lưu', GAP_ONLY: 'Chỉ ghi điểm trống', EVENT_ONLY: 'Đưa vào sự kiện',
@@ -146,13 +146,15 @@ export default function RegistryAdminPanel({ session, callFn }) {
       `Khác biệt so với v${p.predecessor?.version ?? '?'}: mã thêm ${(d.metrics_added || []).length}, đổi trạng thái ${(d.metrics_status_changed || []).length}, đổi nội dung ${(d.metrics_changed || []).length}; quy tắc thêm ${(d.typed_rules_changed?.added || []).length}, bỏ ${(d.typed_rules_changed?.retired_or_removed || []).length}, sửa ${(d.typed_rules_changed?.modified || []).length}; đối tượng thêm ${(d.entities_added || []).length}; ánh xạ ${d.aliases_total_prev ?? '?'} → ${d.aliases_total ?? '?'}${d.import_scope?.added ? '; thêm khối import_scope' : ''}`,
       p.proposal ? `Đề xuất ${p.proposal.proposal_id || ''}: khi duyệt sẽ bật ${(p.proposal.activate_on_founder_approval || []).length} mã từ nháp sang active: ${(p.proposal.activate_on_founder_approval || []).join(', ')}` : '',
       p.proposal && (p.proposal.held_draft || []).length ? `Giữ nháp, không bật: ${p.proposal.held_draft.map(h => `${h.metric_id} (${h.reason})`).join('; ')}` : '',
+      p.proposal && (p.proposal.rules_switch_on_approval || []).length ? `Quy tắc mới có hiệu lực khi duyệt: ${p.proposal.rules_switch_on_approval.map(r => `${r.rule} thay ${r.replaces || 'không'}`).join('; ')}` : '',
+      p.proposal && (p.proposal.fill_guidance_on_approval || []).length ? `Hướng dẫn điền có hiệu lực khi duyệt: ${p.proposal.fill_guidance_on_approval.length} dòng (${[...new Set(p.proposal.fill_guidance_on_approval.map(g => `${g.metric_id}.${g.dim_key}`))].join(', ')})` : '',
       '', 'Sau khi duyệt, cổng nhập mở cho các ánh xạ đã chấp nhận của mã active. Việc này được ghi nhật ký.',
       `Gõ 8 ký tự cuối của sha256 (${p.sha256.slice(-8)}) để xác nhận:`
     ].filter(x => x !== '')
     const typed = window.prompt(lines.join('\n'))
     if (typed === null) return
     if (typed.trim().toLowerCase() !== p.sha256.slice(-8)) { toastError('Mã xác nhận không khớp, chưa duyệt.'); return }
-    const shown = { file_name: p.file_name, sha256: p.sha256, bytes: p.bytes, import_scope: sc, diff_summary: lines.find(l => l.startsWith('Khác biệt')), proposal: p.proposal ? { proposal_id: p.proposal.proposal_id, activate_ids: p.proposal.activate_on_founder_approval, held: p.proposal.held_draft } : null, confirmed_with: p.sha256.slice(-8) }
+    const shown = { file_name: p.file_name, sha256: p.sha256, bytes: p.bytes, import_scope: sc, diff_summary: lines.find(l => l.startsWith('Khác biệt')), proposal: p.proposal ? { proposal_id: p.proposal.proposal_id, activate_ids: p.proposal.activate_on_founder_approval, held: p.proposal.held_draft, rules_switch: (p.proposal.rules_switch_on_approval || []).map(r => r.rule) } : null, confirmed_with: p.sha256.slice(-8) }
     const r = await call({ action: 'export_approve', version: v, sha256: p.sha256, shown }, `Đã duyệt Registry v${v}`)
     if (r) load()
   }
