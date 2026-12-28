@@ -1,4 +1,4 @@
--- Hoàn tác reg_63: chỉ khi v8 chưa duyệt. Xóa bản xuất v8 for_acceptance và mục outbox chưa đẩy, xóa đề xuất lệnh 24, trả V7-07 về bản trước (lib_registry_fn_backup 'reg_63').
+-- Hoàn tác reg_63: chỉ khi v8 chưa duyệt. Xóa bản xuất v8 for_acceptance và mục outbox chưa đẩy, xóa đề xuất lệnh 24, trả V7-07 và W1 DB09 về bản trước (lib_registry_fn_backup 'reg_63').
 -- Tệp đã đẩy lên Cloud 2 (nếu có) giữ nguyên theo quy ước Cloud 2 (không xóa, không ghi đè).
 set search_path = invstock, public, extensions;
 do $do$
@@ -10,6 +10,9 @@ begin
   delete from lib_registry_proposals where proposal_id = pid and status in ('received', 'built');
   select b.def into fdef from lib_registry_fn_backup b where b.backup_key = 'reg_63' and b.fn = 'lib_registry_v007_selftest()';
   if fdef is null then raise exception 'reg_63_down: thiếu bản lưu V7-07, dừng'; end if;
+  execute fdef;
+  select b.def into fdef from lib_registry_fn_backup b where b.backup_key = 'reg_63' and b.fn = 'lib_registry_w1_selftest()';
+  if fdef is null then raise exception 'reg_63_down: thiếu bản lưu W1, dừng'; end if;
   execute fdef;
   insert into lib_registry_log (object, object_id, action, actor, before, after)
   values ('proposal', pid, 'reg_63_down', null, null, jsonb_build_object('note', 'Quay lại reg_63: bỏ bản v8 chưa duyệt và đề xuất lệnh 24'));

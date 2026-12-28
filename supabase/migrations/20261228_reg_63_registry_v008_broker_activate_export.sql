@@ -3,7 +3,9 @@
 -- 25 mã BROKER_ (nháp trong v007, quy tắc staging v1) chuyển sang active. Quy tắc giữ nguyên như v007; 57 mã active và mọi mã khác không đổi.
 -- 1) Ghi đề xuất REGISTRY_v008_FOUNDER_ORDER24_BROKER_ACTIVATE_v001 (nguồn: lệnh Founder 24, không có tệp Research mới; không có mục duyệt từng mã,
 --    không có quy tắc mới, không có hướng dẫn điền). Thân đề xuất chỉ chứa nội dung lệnh, danh sách mã, căn cứ HOSE và hai lô; không có link Cloud 1.
--- 2) Tự kiểm v007 (V7-07) đổi sang theo trạng thái: 25 mã BROKER_ là draft trước khi v008 được duyệt, active sau khi duyệt (như reg_57 làm với DB09).
+-- 2) Tự kiểm đổi sang theo trạng thái (như reg_57): v007 V7-07 (25 mã BROKER_ draft trước khi v008 được duyệt, active sau khi duyệt);
+--    W1 DB09 (ánh xạ bị chặn tới mã đã active trong một bản xuất đã duyệt không còn lý do no_approved_release_with_metric_active:
+--    v008 là bản duyệt đầu tiên có BANK_CIR, BANK_PROVISION_USED active; cổng vẫn phải đóng với cả 10 ánh xạ). Chạy thử mô phỏng sau duyệt: W1 18/19 nếu không sửa.
 -- 3) Dựng bản xuất v8 bằng lib_registry_build_export_proposal (for_acceptance); máy chủ đẩy JSON và RELEASE_MANIFEST lên Cloud 2/04_SYNC_REPORTS
 --    ở lượt quét kế tiếp. Không duyệt, không áp lô, không đổi dòng ưu tiên.
 -- Quay lại: 20261228_reg_63_registry_v008_broker_activate_export_down.sql (chỉ khi v8 chưa duyệt).
@@ -15,6 +17,10 @@ declare
   ids text[]; body jsonb; btxt text; man jsonb; reader text; d text; r record; ex lib_registry_exports; t7 jsonb;
   defs_md5 text; rules_md5 text; obs_md5 text;
   old_v707 text := $o$and d.status = 'draft' and d.sector = 'securities'$o$;
+  old_db09 text := $o$and not (lib_registry_import_gate(a2.alias_id, null, false)->'reasons' ? 'no_approved_release_with_metric_active'))$o$;
+  new_db09 text := $n$and not (lib_registry_import_gate(a2.alias_id, null, false)->'reasons' ? 'no_approved_release_with_metric_active')
+                and not exists (select 1 from lib_registry_exports e2, jsonb_array_elements(e2.body->'metrics') m2
+                      where e2.approval_status = 'approved' and m2->>'metric_id' = a2.target_metric_id and m2->>'status' = 'active'))$n$;
   new_v707 text := $n$and d.status = case when exists (select 1 from lib_registry_exports e8 where e8.version = 8 and e8.approval_status = 'approved') then 'active' else 'draft' end and d.sector = 'securities'$n$;
 begin
   -- Điều kiện
@@ -83,6 +89,11 @@ begin
   execute replace(d, old_v707, new_v707);
   t7 := lib_registry_v007_selftest();
   if (t7->>'passed')::int <> (t7->>'total')::int then raise exception 'reg_63: tự kiểm v007 sau sửa không đạt: %', t7; end if;
+  d := pg_get_functiondef('invstock.lib_registry_w1_selftest()'::regprocedure);
+  if (length(d) - length(replace(d, old_db09, ''))) / length(old_db09) <> 1 then raise exception 'reg_63: không thấy đúng một đoạn DB09, dừng'; end if;
+  insert into lib_registry_fn_backup (backup_key, fn, def) values ('reg_63', 'lib_registry_w1_selftest()', d);
+  execute replace(d, old_db09, new_db09);
+  if (lib_registry_w1_selftest()->>'passed')::int <> 19 then raise exception 'reg_63: W1 sau sửa DB09 không đạt 19/19, dừng'; end if;
 
   -- 3) Dựng v8
   select * into r from lib_registry_build_export_proposal(pid, now(), null) x limit 1;
