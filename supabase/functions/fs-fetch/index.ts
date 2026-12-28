@@ -3,7 +3,7 @@
 // Không tạo khóa mới: lượt gọi từ máy chủ dùng đúng khóa intel_scan_cron đã có (header x-cron-key, kiểm bằng service_key_ok);
 // lượt bấm tay cần tài khoản Founder. Không có lịch chạy hằng ngày.
 //
-// POST { action: "fetch", tickers?: string[], year?: number, statement?: "consolidated" | "all", max?: 1..4 }
+// POST { action: "fetch", tickers?: string[], year?: number, statement?: "consolidated" | "all", max?: 1..4, news_ids?: number[] }
 //      Đọc mục Báo cáo tài chính của từng mã trên HOSE (api.hsx.vn mediafiles/5/{relatedId}), tải file chưa có trong sổ,
 //      tính SHA-256 trên đúng các byte đã tải, lưu vào fs-documents/{MÃ}/{tin}/{tên file}, rồi ghi một dòng sổ tài liệu.
 //      Mặc định chỉ lấy BCTC hợp nhất; mỗi lượt tải tối đa `max` file để không quá thời gian chạy.
@@ -22,6 +22,10 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const HOSE_ID: Record<string, number> = { FPT: 2129, HPG: 2458, KOS: 2223, MBB: 2481, MSN: 2462, NVL: 2219, PNJ: 2310, TCB: 2779 };
 // Chỉ cho probe (lệnh 20): SSI 2204, VIX 3090 từ api.hsx.vn/l/api/v1/1/securities/stock?code=…; chưa tạo thực thể, chưa đăng ký tài liệu.
 const PROBE_ID: Record<string, number> = { SSI: 2204, VIX: 3090 };
+// Lệnh Founder 24 (28/12/2026): SSI 2204, VIX 3090 được fetch khi gọi đích danh (tickers), không thuộc lượt fetch mặc định.
+// VIX không có BCTC hợp nhất trên HOSE: gọi kèm statement "all" và news_ids để chỉ tải đúng tin đã kiểm (SSI 2510039, VIX 2506211).
+const EXPLICIT_ID: Record<string, number> = { SSI: 2204, VIX: 3090 };
+const FETCH_ID: Record<string, number> = { ...HOSE_ID, ...EXPLICIT_ID };
 const MAX_BYTES = 60 * 1024 * 1024;
 
 type MediaFile = { fileName: string; fileType: string; filePath: string; publishDate: number; createdDate?: number; time: string; type: string };
@@ -65,7 +69,10 @@ const disclosedDay = (f: MediaFile) => vnDay(Number.isFinite(f.createdDate) && (
 
 async function doFetch(db: any, svc: any, body: any, actor: string) {
   const tickers = (Array.isArray(body.tickers) && body.tickers.length ? body.tickers : Object.keys(HOSE_ID)).map((t: unknown) => String(t).toUpperCase());
-  for (const t of tickers) if (!HOSE_ID[t]) throw new HttpError(400, `unknown_ticker:${t}`);
+  for (const t of tickers) if (!FETCH_ID[t]) throw new HttpError(400, `unknown_ticker:${t}`);
+  // Tùy chọn: chỉ tải các tin HOSE có số trong news_ids (bỏ qua mọi file khác của mã).
+  const newsIds = Array.isArray(body.news_ids) && body.news_ids.length ? new Set(body.news_ids.map((n: unknown) => String(n))) : null;
+  if (newsIds && [...newsIds].some((n) => !/^\d+$/.test(n))) throw new HttpError(400, "invalid_news_ids");
   const year = Number(body.year ?? new Date(Date.now() + 7 * 3600e3).getUTCFullYear());
   if (!Number.isInteger(year) || year < 2015 || year > 2100) throw new HttpError(400, "invalid_year");
   const onlyConsolidated = body.statement !== "all";
@@ -78,7 +85,7 @@ async function doFetch(db: any, svc: any, body: any, actor: string) {
   const report: any[] = [];
   let downloads = 0;
   for (const t of tickers) {
-    const listUrl = `https://api.hsx.vn/m/api/v1/1/mediafiles/5/${HOSE_ID[t]}?pageIndex=1&pageSize=50&year=${year}`;
+    const listUrl = `https://api.hsx.vn/m/api/v1/1/mediafiles/5/${FETCH_ID[t]}?pageIndex=1&pageSize=50&year=${year}`;
     let files: MediaFile[] = [];
     try {
       const r = await fetchWithTimeout(listUrl, 20000, "application/json");
@@ -90,6 +97,7 @@ async function doFetch(db: any, svc: any, body: any, actor: string) {
       if ((f.fileType ?? "").toLowerCase() !== ".pdf") continue;
       const loc = fileUrl(f), per = periodOf(f);
       if (!loc || !per) { report.push({ ticker: t, file: f.fileName, skipped: "unparsed" }); continue; }
+      if (newsIds && !newsIds.has(loc.newsId)) continue;
       const consolidated = /hop nhat/.test(fold(f.fileName));
       if (onlyConsolidated && !consolidated) continue;
       const have = byUrl.get(loc.url);
@@ -126,9 +134,9 @@ async function doFetch(db: any, svc: any, body: any, actor: string) {
     }
   }
   const { error: le } = await db.from("lib_registry_log").insert({ action: "fs_fetch", object: "test", object_id: `FS_FETCH_${year}`,
-    actor: actor === "server" ? null : actor, after: { by: actor, year, tickers, only_consolidated: onlyConsolidated, max, downloads, report } });
+    actor: actor === "server" ? null : actor, after: { by: actor, year, tickers, news_ids: newsIds ? [...newsIds] : null, only_consolidated: onlyConsolidated, max, downloads, report } });
   if (le) console.error("fs-fetch-log", le.message);
-  return { year, tickers, downloads, report };
+  return { year, tickers, news_ids: newsIds ? [...newsIds] : null, downloads, report };
 }
 
 // Số trang: đọc cây trang bằng pdf-lib (nạp động, chỉ trong probe, để lỗi thư viện không ảnh hưởng fetch/signed_url).
