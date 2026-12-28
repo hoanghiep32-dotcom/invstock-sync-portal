@@ -7,6 +7,9 @@
 //      Đọc mục Báo cáo tài chính của từng mã trên HOSE (api.hsx.vn mediafiles/5/{relatedId}), tải file chưa có trong sổ,
 //      tính SHA-256 trên đúng các byte đã tải, lưu vào fs-documents/{MÃ}/{tin}/{tên file}, rồi ghi một dòng sổ tài liệu.
 //      Mặc định chỉ lấy BCTC hợp nhất; mỗi lượt tải tối đa `max` file để không quá thời gian chạy.
+// POST { action: "probe", tickers, year, period: "03.2026" }  (lệnh Founder 20, 28/12/2026) CHỈ ĐỌC: liệt kê tin BCTC đúng kỳ trên HOSE,
+//      tải từng PDF vào bộ nhớ, trả mã tin, tên file, số byte, SHA-256, số trang ước tính, có hợp nhất hay không. Không lưu kho,
+//      không ghi sổ tài liệu, không ghi bảng nào. Mã chỉ dùng cho probe nằm trong PROBE_ID (không thuộc lượt fetch mặc định).
 // POST { action: "list" }                          Founder: các file trong sổ có bản lưu trong kho.
 // POST { action: "signed_url", doc_id, ttl? }      khóa máy chủ hoặc Founder: link đọc ngắn hạn (60–900 giây) cho phiên trích.
 //      Link chỉ trả trong phản hồi, không ghi vào bảng nào; đọc xong phải đối chiếu SHA-256 với sổ.
@@ -17,6 +20,8 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 // TCB 2779 thêm 23/12/2026 (lệnh Founder bước 6), lấy từ api.hsx.vn/l/api/v1/1/securities/stock?code=TCB.
 // HPG 2458, MSN 2462 thêm 27/12/2026 (lệnh Founder 18), cùng nguồn.
 const HOSE_ID: Record<string, number> = { FPT: 2129, HPG: 2458, KOS: 2223, MBB: 2481, MSN: 2462, NVL: 2219, PNJ: 2310, TCB: 2779 };
+// Chỉ cho probe (lệnh 20): SSI 2204, VIX 3090 từ api.hsx.vn/l/api/v1/1/securities/stock?code=…; chưa tạo thực thể, chưa đăng ký tài liệu.
+const PROBE_ID: Record<string, number> = { SSI: 2204, VIX: 3090 };
 const MAX_BYTES = 60 * 1024 * 1024;
 
 type MediaFile = { fileName: string; fileType: string; filePath: string; publishDate: number; createdDate?: number; time: string; type: string };
@@ -126,6 +131,43 @@ async function doFetch(db: any, svc: any, body: any, actor: string) {
   return { year, tickers, downloads, report };
 }
 
+// Số trang: đọc cây trang bằng pdf-lib (nạp động, chỉ trong probe, để lỗi thư viện không ảnh hưởng fetch/signed_url).
+async function pageCount(bytes: Uint8Array): Promise<number | null> {
+  try {
+    const { PDFDocument } = await import("npm:pdf-lib@1.17.1");
+    return (await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })).getPageCount();
+  } catch { return null; }
+}
+
+async function doProbe(body: any) {
+  const ids: Record<string, number> = { ...HOSE_ID, ...PROBE_ID };
+  const tickers = (Array.isArray(body.tickers) ? body.tickers : []).map((t: unknown) => String(t).toUpperCase()).slice(0, 4);
+  if (!tickers.length) throw new HttpError(400, "tickers_required");
+  for (const t of tickers) if (!ids[t]) throw new HttpError(400, `unknown_ticker:${t}`);
+  const year = Number(body.year);
+  if (!Number.isInteger(year) || year < 2015 || year > 2100) throw new HttpError(400, "invalid_year");
+  const period = String(body.period ?? "");
+  if (!/^(0[1-4]\.\d{4}|\d{4})$/.test(period)) throw new HttpError(400, "invalid_period");
+  const out: any[] = [];
+  for (const t of tickers) {
+    const r = await fetchWithTimeout(`https://api.hsx.vn/m/api/v1/1/mediafiles/5/${ids[t]}?pageIndex=1&pageSize=50&year=${year}`, 20000, "application/json");
+    if (!r.ok) { out.push({ ticker: t, error: `hose_list_http_${r.status}` }); continue; }
+    const files = (((await r.json())?.data?.list ?? []) as MediaFile[]).filter((f) => f.time === period && (f.fileType ?? "").toLowerCase() === ".pdf");
+    if (!files.length) out.push({ ticker: t, hose_id: ids[t], period, files: 0 });
+    for (const f of files.slice(0, 4)) {
+      const loc = fileUrl(f);
+      if (!loc) { out.push({ ticker: t, file: f.fileName, skipped: "unparsed" }); continue; }
+      const p = await fetchWithTimeout(loc.url, 60000, "application/pdf,*/*;q=0.8");
+      if (!p.ok) { out.push({ ticker: t, news_id: loc.newsId, file: loc.name, error: `pdf_http_${p.status}` }); continue; }
+      const bytes = new Uint8Array(await p.arrayBuffer());
+      if (bytes.length > MAX_BYTES) { out.push({ ticker: t, news_id: loc.newsId, file: loc.name, error: "too_large" }); continue; }
+      out.push({ ticker: t, hose_id: ids[t], news_id: loc.newsId, file: loc.name, disclosed_on: disclosedDay(f), consolidated: /hop nhat/.test(fold(f.fileName)),
+        is_pdf: new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-", bytes: bytes.length, sha256: await sha256Hex(bytes), pages: await pageCount(bytes) });
+    }
+  }
+  return { year, period, read_only: true, report: out };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: { ...cors, "Access-Control-Allow-Headers": `${cors["Access-Control-Allow-Headers"]}, x-cron-key` } });
   const svc = serviceClient();
@@ -135,7 +177,7 @@ Deno.serve(async (req) => {
     const action = String(body.action ?? "");
     let actor: string;
     const key = req.headers.get("x-cron-key");
-    if (key && (action === "fetch" || action === "signed_url")) {
+    if (key && (action === "fetch" || action === "signed_url" || action === "probe")) {
       const { data } = await db.rpc("service_key_ok", { p_name: "intel_scan_cron", p_key: key });
       if (data !== true) throw new HttpError(401, "bad_key");
       actor = "server";
@@ -144,6 +186,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "fetch") return json({ success: true, ...(await doFetch(db, svc, body, actor)) });
+    if (action === "probe") return json({ success: true, ...(await doProbe(body)) }, 200, { "Cache-Control": "no-store" });
     if (action === "list") {
       const { data, error } = await db.from("lib_fs_documents")
         .select("doc_id,ticker,period_label,period_end,statement,source_page_url,hose_news_id,pdf_sha256,pdf_bytes,pdf_pages,disclosed_on,status,storage_path,file_name,fetched_at,stage_batch_key")
