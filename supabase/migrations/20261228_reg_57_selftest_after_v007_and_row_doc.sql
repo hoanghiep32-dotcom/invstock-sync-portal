@@ -2,7 +2,8 @@
 -- A) Tự kiểm W1 DB09 sau khi Founder duyệt v007 (28/12 03:29 UTC): v007 là bản đã duyệt đầu tiên ghi CORP_ASSETS ở trạng thái active (CORP_ASSETS bật khi duyệt v006,
 --    nhưng thân v006 dựng trước lúc bật nên ghi draft). Ca 'no_release' của DB09 giả định chưa bản duyệt nào có CORP_ASSETS active nên nay hỏng (W1 18/19, B35 10/11).
 --    Sửa: ca đó so với thực tế (cổng mở đúng khi và chỉ khi có bản duyệt ghi mã active), và thêm kiểm 10 ánh xạ bị chặn vẫn nhận lý do
---    no_approved_release_with_metric_active khi không mô phỏng, để vẫn thử nhánh "chưa có bản phát hành".
+--    no_approved_release_with_metric_active khi không mô phỏng, để vẫn thử nhánh "chưa có bản phát hành". Ba trong 10 ánh xạ bị chặn trỏ tới BANK_CIR,
+--    BANK_PROVISION_USED (active từ v007): vẫn phải bị chặn, chấp nhận lý do khác metric_status:draft cho mã bật qua đề xuất đã duyệt.
 -- B) fs_doc_id theo từng dòng stage (lô bổ sung gồm dòng của 5 tài liệu): cột lib_observations_stage.fs_doc_id; lib_registry_stage_batch đọc fs_doc_id;
 --    lib_write_batch_row_hash chỉ thêm fs_doc_id khi có (mã băm mọi dòng cũ không đổi); lib_write_batch_apply dùng coalesce(dòng, lô).
 -- Quay lại: 20261228_reg_57_selftest_after_v007_and_row_doc_down.sql.
@@ -36,10 +37,17 @@ declare d text; d2 text;
                 and a2.legacy_key in ('MBB-2248a8f48ad1','MBB-2bbcdb7f934d','MBB-75a53cccc87e','MBB-7b877bcbfa3f','MBB-a0dbdc6cc3bf','MBB-b6e1e8b8dc2c','MBB-ba0e553b9381','MBB-daf0617bbdb4','MBB-f5c8da553712','MBB-f75a48f8d1ca')
                 and not (lib_registry_import_gate(a2.alias_id, null, false)->'reasons' ? 'no_approved_release_with_metric_active'))
           and not (y->'obs_invalid'->>'allowed')::boolean$n$;
+  -- 3 trong 10 ánh xạ (MBB-a0dbdc6cc3bf, MBB-ba0e553b9381 → BANK_PROVISION_USED; MBB-f5c8da553712 → BANK_CIR) nay trỏ tới mã active do duyệt v007:
+  -- vẫn phải bị chặn, nhưng lý do không còn là metric_status:draft.
+  old2 text := $o$where (e->'gate'->>'allowed')::boolean or not (e->'gate'->'reasons' ? 'metric_status:draft'))$o$;
+  new2 text := $n$where (e->'gate'->>'allowed')::boolean or not (e->'gate'->'reasons' ? 'metric_status:draft'
+                or e->>'target' in (select unnest(p.activate_ids) from lib_registry_proposals p where p.status = 'approved')))$n$;
 begin
   d := pg_get_functiondef('lib_registry_w1_selftest()'::regprocedure);
   if (length(d) - length(replace(d, old1, ''))) / length(old1) <> 1 then raise exception 'reg_57: không thấy đúng một cụm DB09, dừng'; end if;
   d2 := replace(d, old1, new1);
+  if (length(d2) - length(replace(d2, old2, ''))) / length(old2) <> 1 then raise exception 'reg_57: không thấy đúng một cụm DB09 (10 ánh xạ), dừng'; end if;
+  d2 := replace(d2, old2, new2);
   execute d2;
 end $a$;
 
@@ -85,6 +93,6 @@ begin
      or (select count(*) from lib_metric_defs where status = 'active') <> 57 then raise exception 'reg_57: bất biến không giữ'; end if;
   insert into lib_registry_log (object, object_id, action, actor, before, after)
   values ('test', 'W1_DB09', 'selftest_update_after_v007_approval', null, jsonb_build_object('w1', 18, 'b35', 10),
-    jsonb_build_object('w1', 19, 'b35', 11, 'reason', 'v007 là bản duyệt đầu tiên ghi CORP_ASSETS active; ca no_release so với thực tế, thêm kiểm 10 ánh xạ chặn khi không mô phỏng',
+    jsonb_build_object('w1', 19, 'b35', 11, 'reason', 'v007 là bản duyệt đầu tiên ghi CORP_ASSETS active; ca no_release so với thực tế, thêm kiểm 10 ánh xạ chặn khi không mô phỏng; 3 ánh xạ tới BANK_CIR/BANK_PROVISION_USED (active từ v007) vẫn bị chặn nhưng không còn lý do draft',
       'row_level_fs_doc_id', true, 'founder_ref', 'cmsg_016tfZrLx9ezjKtULUQ4yNeu138iHMPCT3UtC6supDfyJS'));
 end $chk$;
