@@ -14,6 +14,9 @@
 -- Quay lại: 20261228_reg_54_registry_proposal_review_items_down.sql.
 set search_path = invstock, public, extensions;
 
+alter table lib_registry_log drop constraint if exists lib_registry_log_object_check;
+alter table lib_registry_log add constraint lib_registry_log_object_check check (object in ('metric', 'alias', 'entity', 'export', 'observation', 'relation',
+  'entity_relation', 'receipt', 'batch', 'rule', 'plan', 'test', 'proposal', 'proposal_item'));
 alter table lib_registry_proposals add column if not exists reader_text text, add column if not exists reader_sha256 text,
   add column if not exists intake jsonb, add column if not exists simulation jsonb;
 

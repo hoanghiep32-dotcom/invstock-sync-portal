@@ -13,3 +13,6 @@ drop function if exists lib_registry_proposal_intake(jsonb, jsonb);
 drop function if exists lib_registry_rule_typed(text);
 drop table if exists lib_registry_proposal_items;
 alter table lib_registry_proposals drop column if exists simulation, drop column if exists intake, drop column if exists reader_sha256, drop column if exists reader_text;
+alter table lib_registry_log drop constraint if exists lib_registry_log_object_check;
+alter table lib_registry_log add constraint lib_registry_log_object_check check (object in ('metric', 'alias', 'entity', 'export', 'observation', 'relation',
+  'entity_relation', 'receipt', 'batch', 'rule', 'plan', 'test'));
