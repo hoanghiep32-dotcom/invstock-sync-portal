@@ -13,7 +13,7 @@ begin
   if (select approval_status from lib_registry_exports where version = 7 and approval_status <> 'superseded') <> 'approved' then raise exception 'reg_57: v007 chưa duyệt, dừng'; end if;
   if md5(pg_get_functiondef('lib_registry_w1_selftest()'::regprocedure)) <> 'd5d0ae66802f31bd2fcd928167c79443'
      or md5(pg_get_functiondef('lib_registry_stage_batch(text,jsonb,text,boolean)'::regprocedure)) <> 'bea0e9d08a4ad28c321fb19d66083300'
-     or md5(pg_get_functiondef('lib_write_batch_row_hash(lib_observations_stage)'::regprocedure)) <> 'b1ed75bb13ff32036cbd2e5c1576600e'
+     or md5(pg_get_functiondef('lib_write_batch_row_hash(lib_observations_stage)'::regprocedure)) <> '7ee116c955879a70a31dc3f98dd8f815'
      or md5(pg_get_functiondef('lib_write_batch_apply(text,uuid)'::regprocedure)) <> '48924d43a1dff7eecf14c0a8172a4b62'
   then raise exception 'reg_57: thân hàm khác bản đã kiểm, dừng'; end if;
 end $pre$;
