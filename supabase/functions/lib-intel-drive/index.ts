@@ -31,6 +31,9 @@
 //      { action: "scan" }              (admin, hoặc lịch pg_cron với header x-cron-key)
 //      { action: "inventory" }         (header x-cron-key) kiểm kê Cloud 2, chỉ đọc
 //      { action: "moves", batch, group } (header x-cron-key) chuyển một nhóm trong lib_cloud2_moves (xem cloud2.ts)
+//      { action: "registry_proposal_pull", package_id, expected } (header x-cron-key, lệnh 20 ngày 28/12/2026) đọc đúng ba tệp
+//                                      <package_id>_<ngày>.json/.md/_MANIFEST.json trong 00_DATA_INTERFACE (chỉ đọc, không chuyển, không ghi),
+//                                      gửi nguyên văn cho invstock.lib_registry_proposal_intake; database kiểm mã băm so với số Founder ghi trong lệnh.
 import { cors, json, serviceClient, requireAdmin, HttpError, sha256Hex } from "../_shared/common.ts";
 import { packageOf, packageType, validate, validateV2 } from "../_shared/intel.ts";
 import { readZip } from "../../../src/zipRead.js";
@@ -274,6 +277,42 @@ async function sandboxLane(db: any, drive: Drive, sandboxId?: string) {
     }
   }
   return out;
+}
+
+/* ---------- Đề xuất Registry trong 00_DATA_INTERFACE (lệnh 20, 28/12/2026) ----------
+   Chỉ chạy khi được gọi rõ với package_id (không tự quét). Tìm đúng tệp manifest <package_id>_<YYYY-MM-DD>_MANIFEST.json,
+   rồi đúng các tệp manifest.files liệt kê (cùng thư mục, trùng tên tuyệt đối). Không chuyển, không đổi tên, không ghi gì ở Cloud 2.
+   Nội dung đi nguyên văn vào database; mọi kiểm tra (mã băm, kích thước, bản cha, cờ) làm ở invstock.lib_registry_proposal_intake. */
+const PROPOSAL_ID = /^REGISTRY_v\d{3}_PROPOSAL_[A-Z0-9_]+_v\d{3}$/;
+async function registryProposalPull(db: any, body: any) {
+  const pkg = String(body.package_id ?? "");
+  if (!PROPOSAL_ID.test(pkg)) throw new HttpError(400, "invalid_package_id");
+  const expected = body.expected && typeof body.expected === "object" ? body.expected : null;
+  if (!expected) throw new HttpError(400, "expected_sha256_required");
+  const { drive, row } = await driveFor(db);
+  const top = await drive.list(`'${q(row.root_folder_id)}' in parents and trashed = false and mimeType = '${FOLDER}' and name = '00_DATA_INTERFACE'`, "id,name");
+  if (top.length !== 1) throw new HttpError(409, "interface_folder_missing");
+  const iface = top[0].id as string;
+  const files = (await drive.list(`'${q(iface)}' in parents and trashed = false and mimeType != '${FOLDER}' and name contains '${q(pkg)}'`, "id,name,size,md5Checksum,owners(emailAddress)"))
+    .filter((f: any) => f.name.startsWith(pkg + "_"));
+  const mans = files.filter((f: any) => new RegExp(`^${pkg}_\\d{4}-\\d{2}-\\d{2}_MANIFEST\\.json$`).test(f.name));
+  if (mans.length !== 1) throw new HttpError(409, `manifest_count_${mans.length}`);
+  const dec = new TextDecoder("utf-8", { fatal: true });
+  const texts: Record<string, string> = { [mans[0].name]: dec.decode(await drive.bytes(mans[0].id)) };
+  let listed: any[] = [];
+  try { listed = JSON.parse(texts[mans[0].name]).files ?? []; } catch { throw new HttpError(409, "manifest_not_json"); }
+  if (!Array.isArray(listed) || listed.length < 1 || listed.length > 5) throw new HttpError(409, "manifest_files_invalid");
+  const meta: any[] = [{ name: mans[0].name, drive_file_id: mans[0].id, drive_md5: mans[0].md5Checksum ?? null, owner: mans[0].owners?.[0]?.emailAddress ?? null }];
+  for (const it of listed) {
+    const hits = files.filter((f: any) => f.name === it.file_name);
+    if (hits.length !== 1) throw new HttpError(409, `listed_file_count_${hits.length}:${String(it.file_name).slice(0, 120)}`);
+    texts[hits[0].name] = dec.decode(await drive.bytes(hits[0].id));
+    meta.push({ name: hits[0].name, drive_file_id: hits[0].id, drive_md5: hits[0].md5Checksum ?? null, owner: hits[0].owners?.[0]?.emailAddress ?? null });
+  }
+  const { data, error } = await db.rpc("lib_registry_proposal_intake", {
+    p_meta: { package_id: pkg, folder: "00_DATA_INTERFACE", manifest_file: mans[0].name, files: meta, expected }, p_files: texts });
+  if (error) return { package_id: pkg, status: "hold", reason: String(error.message ?? error).slice(0, 500) };
+  return { package_id: pkg, ...data };
 }
 
 /* ---------- Quét ---------- */
@@ -634,10 +673,11 @@ Deno.serve(async (req) => {
     if (req.method !== "POST") return json({ success: false, error: "method_not_allowed" }, 405);
     const body = await req.json().catch(() => ({}));
 
-    if (["scan", "inventory", "moves"].includes(body.action) && req.headers.get("x-cron-key")) {
+    if (["scan", "inventory", "moves", "registry_proposal_pull"].includes(body.action) && req.headers.get("x-cron-key")) {
       const { data } = await db.rpc("service_key_ok", { p_name: "intel_scan_cron", p_key: req.headers.get("x-cron-key") });
       if (data !== true) throw new HttpError(401, "bad_cron_key");
       if (body.action === "scan") return json({ success: true, ...(await scan(db)) });
+      if (body.action === "registry_proposal_pull") return json({ success: true, ...(await registryProposalPull(db, body)) });
       const { drive, row } = await driveFor(db);
       if (body.action === "inventory") return json({ success: true, ...(await inventory(drive, row.root_folder_id)) });
       return json({ success: true, ...(await runMoves(db, drive, row.root_folder_id, String(body.batch ?? ""), String(body.group ?? ""))) });
