@@ -14,7 +14,7 @@ Lệnh Founder 24, 28/12/2026 11:23 (giờ Việt Nam). Trạng thái: đã th�
 
 ## 1. Tài liệu
 
-- fs-fetch v6 (pin `b9b19c2`): SSI 2204 và VIX 3090 được fetch khi gọi đích danh, không vào lượt mặc định. Tham số mới `news_ids` chỉ tải đúng tin đã kiểm. VIX không có BCTC hợp nhất trên HOSE nên gọi với `statement: "all"` và `news_ids` [2510039, 2506211]. Mỗi mã tải đúng 1 file.
+- fs-fetch v6 (pin `b9b19c2`, tải hai tài liệu), sau đó v7 (pin `1b3f192`, chỉ sửa kiểu cho deno check): SSI 2204 và VIX 3090 được fetch khi gọi đích danh, không vào lượt mặc định. Tham số mới `news_ids` chỉ tải đúng tin đã kiểm. VIX không có BCTC hợp nhất trên HOSE nên gọi với `statement: "all"` và `news_ids` [2510039, 2506211]. Mỗi mã tải đúng 1 file.
 - Số trang ghi qua lib_fs_set_pages: 76 và 42. Ngày công bố theo HOSE: SSI 30/10/2026, VIX 20/10/2026.
 - SSI không có lớp chữ (ảnh trang, trang in = PDF − 3). VIX là bản scan, kèm công văn giải trình 721/2026/VIX-KT ở trang 1–2 (trang in = PDF − 4).
 
@@ -84,7 +84,7 @@ Không duyệt v008. Không áp lô. Không đổi dòng ưu tiên, mã khác, q
 
 ## Tệp
 
-- `supabase/functions/fs-fetch/index.ts` (v6)
+- `supabase/functions/fs-fetch/index.ts` (v7)
 - `scripts/registry/gen_ssi_vix_fs_q3_2026_hose.py`
 - `docs/registry/2026-12-28_SSI_FS_Q3_2026_HOSE_ROWS_v001.json` (sha `a80b5d44…`), `docs/registry/2026-12-28_VIX_FS_Q3_2026_HOSE_ROWS_v001.json` (sha `be627e2c…`)
 - `supabase/migrations/20261228_reg_61_ssi_fs_q3_stage.sql` (+ _down), áp 28/12 04:41 UTC
