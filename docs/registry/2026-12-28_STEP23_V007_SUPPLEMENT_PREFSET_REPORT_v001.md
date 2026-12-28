@@ -13,9 +13,9 @@ Lô `V007_SUPPLEMENT_Q3_2026_v001` được Founder duyệt 04:01:01 UTC và áp
 ## 2. Danh sách ưu tiên
 `PREFSET:V007_SUPPLEMENT_Q3_2026_v001`: 13 đề xuất, 0 bỏ qua. Mỗi chuỗi một dòng, không thay dòng ưu tiên cũ (không chuỗi nào đã có dòng ưu tiên):
 FPT EPS quý; MBB CIR quý, CIR lũy kế, sử dụng dự phòng lũy kế; MSN tổng nợ vay, EPS quý, vay ngắn hạn; NVL tổng nợ vay, EPS quý, vay ngắn hạn; TCB CIR quý, CIR lũy kế, sử dụng dự phòng lũy kế.
-Cờ ưu tiên chưa đổi (179). Khi Founder duyệt: 179 → 192 (đã mô phỏng trong giao dịch hoàn tác).
+Cờ ưu tiên chưa đổi lúc đề xuất (179). Founder duyệt và áp danh sách 28/12 ~11:06 VN: 179 → 192 (FPT 27, HPG 23, MBB 23, MSN 27, NVL 27, PNJ 25, TCB 40).
 
-## 3. Tự kiểm sau duyệt (reg_60, đã chuẩn bị, CHƯA chạy)
+## 3. Tự kiểm sau duyệt (reg_60, ĐÃ CHẠY 28/12 ~11:07 VN: B35 11/11, W1 19/19, md5 khớp mô phỏng)
 Chỉ chạy khi danh sách đã áp đủ 13 dòng: kiểm ưu tiên 192 và md5 kho `5859f973717b9be590b01adc033ad266` (số mô phỏng), rồi thay mốc B35-07. Duyệt một phần thì md5 khác và reg_60 dừng.
 
 ## 4. Không làm
