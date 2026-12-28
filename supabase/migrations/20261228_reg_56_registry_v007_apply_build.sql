@@ -346,7 +346,7 @@ begin
     'rules_switch_on_approval', pending, 'fill_guidance_on_approval', guide, 'founder_item_decisions', dec,
     'unchanged', jsonb_build_array('aliases', 'relations', 'entities', 'observations', 'preferred', 'FV', 'MOS', 'scorecard', 'Risk Gate'),
     'formula_exec_allowed', false, 'authorized_by', pr.authorized_by);
-  act := format('Bản này giữ %s mã active hiện có, bật thêm %s mã (%s) theo đề xuất %s khi Founder duyệt đúng sha256 trong Admin; %s quy tắc mới (%s) thay quy tắc cũ khi duyệt; %s hướng dẫn điền có hiệu lực khi duyệt. Giữ nguyên: %s. Công thức không chạy. %s mã draft khác và %s mã hold chưa nhập được.',
+  act := format('Bản này giữ %s mã active hiện có, bật thêm %s mã (%s) theo đề xuất %s khi Founder duyệt đúng sha256 trong Admin; %s quy tắc mới (%s) thay quy tắc cũ khi duyệt; %s hướng dẫn điền có hiệu lực khi duyệt. Giữ nháp, chưa bật: %s. Công thức không chạy. %s mã draft khác và %s mã hold chưa nhập được.',
     sc->'counts'->>'importable_active_now', cardinality(pr.activate_ids), coalesce(array_to_string(pr.activate_ids, ', '), ''), pr.proposal_id,
     jsonb_array_length(pending), coalesce((select string_agg(pp->>'rule', ', ') from jsonb_array_elements(pending) pp), 'không'), jsonb_array_length(guide),
     coalesce((select string_agg(x->>'metric_id', ', ') from jsonb_array_elements(pr.held) x), 'không mã nào'),
