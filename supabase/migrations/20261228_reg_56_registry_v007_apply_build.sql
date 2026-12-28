@@ -440,9 +440,9 @@ begin
   -- V7-06: v2 chỉ khác v1 ở debt_type (allowed nối thêm, hold_values) và ghi chú
   out := out || jsonb_build_object('id', 'V7-06', 'pass', (select bool_and(
       (n.dimensions #- '{required,debt_type}') = (o1.dimensions #- '{required,debt_type}')
-      and n.dimensions->'required'->'debt_type'->'allowed' @> o1.dimensions->'required'->'debt_type'->'allowed'
+      and (n.dimensions->'required'->'debt_type'->'allowed') @> (o1.dimensions->'required'->'debt_type'->'allowed')
       and jsonb_array_length(n.dimensions->'required'->'debt_type'->'allowed') = 4
-      and n.dimensions->'required'->'debt_type'->'hold_values' = '["BORROWINGS_COMPOSITION_UNVERIFIED"]'
+      and (n.dimensions->'required'->'debt_type'->'hold_values') = '["BORROWINGS_COMPOSITION_UNVERIFIED"]'::jsonb
       and n.scope_allowed = o1.scope_allowed and n.allowed_period_types = o1.allowed_period_types and n.allowed_nature = o1.allowed_nature and n.sign = o1.sign
       and n.unit = o1.unit and n.nature_basis is not distinct from o1.nature_basis and n.calculated_requires_lineage is not distinct from o1.calculated_requires_lineage)
     from lib_metric_rules n join lib_metric_rules o1 on o1.metric_id = n.metric_id and o1.rule_version = 1
@@ -496,5 +496,7 @@ begin
   if (select md5(string_agg(metric_id||':'||status||':'||definition_version, ',' order by metric_id)) from lib_metric_defs where metric_id not like 'BROKER\_%') <> 'd9d33cf61d4946a176c3300023f7919c'
      or (select md5(string_agg(metric_id||':'||rule_version||':'||status||':'||dimensions::text||':'||array_to_string(scope_allowed,'|')||':'||array_to_string(allowed_period_types,'|')||':'||array_to_string(allowed_nature,'|')||':'||sign, ',' order by metric_id, rule_version))
          from lib_metric_rules where metric_id not like 'BROKER\_%' and not (metric_id in ('CORP_SHORT_TERM_BORROWINGS','CORP_BORROWINGS_TOTAL') and rule_version = 2)) <> 'a33726d6103c5feec2e1cbc665e1d47b'
+     or (select md5(string_agg(to_jsonb(r)::text, ',' order by metric_id, rule_version)) from lib_metric_rules r
+         where cohort not in ('V007_PROPOSAL', 'V007_BROKER_PROPOSAL')) <> '3389a97b501cc82c181f9daeda093986'
   then raise exception 'reg_56: định nghĩa hoặc quy tắc hiện có bị đổi'; end if;
 end $chk$;
