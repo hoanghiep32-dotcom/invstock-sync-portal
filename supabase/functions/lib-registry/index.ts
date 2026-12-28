@@ -27,6 +27,10 @@
 //   pref_revert { change_id, reason }         (chỉ Founder) trả hai dòng về như lúc đề xuất
 //   pref_set_apply { set_key, reason }        (chỉ Founder, reg_29) đặt dòng ưu tiên đầu tiên cho cả danh sách PREFSET:<lô>
 //   pref_set_revert { set_key, reason }       (chỉ Founder, reg_29) hoàn tác cả danh sách
+// (2026-12-28, reg_54, lệnh 20) Đề xuất Registry duyệt từng mã:
+//   proposal_list                             các đề xuất đã nhận kèm từng mã (quy tắc hiện có / đề xuất / khác biệt, mô phỏng vùng thử); không trả thân gói
+//   proposal_item_decide { proposal_id, metric_id, decision: approved|rejected|pending, reason? }
+//                                             (chỉ Founder) chỉ ghi nhận quyết định và nhật ký; không đổi quy tắc, trạng thái mã, không xuất Registry
 // (2026-12-17) catalog trả thêm quan hệ mã, quan hệ đối tượng, biên nhận lô Research.
 // Ngoài batch_apply/batch_rollback (qua hàm database lib_write_batch_*): không ghi lib_observations, không sửa gói gốc, không đổi trạng thái xác minh của quan sát.
 import { cors, json, serviceClient, requireAdmin, requireFounder, HttpError, sha256Hex } from "../_shared/common.ts";
@@ -294,6 +298,27 @@ Deno.serve(async (req) => {
         throw error;
       }
       return json({ success: true, export: data });
+    }
+
+    if (a === "proposal_list") {
+      const { data, error } = await db.rpc("lib_registry_proposal_list");
+      if (error) throw error;
+      return json({ success: true, proposals: data ?? [] }, 200, { "Cache-Control": "no-store" });
+    }
+    if (a === "proposal_item_decide") {
+      const founder = await requireFounder(req, svc);
+      const pid = String(body.proposal_id ?? ""), mid = String(body.metric_id ?? ""), dec = String(body.decision ?? "");
+      if (!/^REGISTRY_v\d{3}_PROPOSAL_[A-Z0-9_]+_v\d{3}$/.test(pid)) throw new HttpError(400, "invalid_proposal_id");
+      if (!/^[A-Z][A-Z0-9_]{2,60}$/.test(mid)) throw new HttpError(400, "invalid_metric_id");
+      if (!["approved", "rejected", "pending"].includes(dec)) throw new HttpError(400, "invalid_decision");
+      const { data, error } = await db.rpc("lib_registry_proposal_item_decide", { p_proposal: pid, p_metric: mid, p_decision: dec, p_actor: founder, p_reason: text(body.reason, 500) });
+      if (error) {
+        const m = String(error.message ?? "");
+        const k = ["not_founder", "proposal_not_found", "item_not_found", "proposal_not_open", "reason_required", "invalid_decision"].find((x) => m.includes(x));
+        if (k) throw new HttpError(k === "not_founder" ? 403 : k.endsWith("not_found") ? 404 : 409, k);
+        throw error;
+      }
+      return json({ success: true, result: data });
     }
 
     if (a === "batch_list") {
